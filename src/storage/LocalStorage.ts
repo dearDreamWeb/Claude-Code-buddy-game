@@ -6,6 +6,8 @@ import fs from 'fs';
 import path from 'path';
 import { randomUUID } from 'crypto';
 import { StorageAdapter } from './StorageAdapter.js';
+import type { LoadOptions } from './StorageAdapter.js';
+import type { SaveData } from '../types/game.js';
 import { getSavePath, getLegacySaveCandidates } from '../utils/path.js';
 import { normalizeSaveData, SAVE_VERSION } from '../models/SaveData.js';
 import { encryptSave, decryptSave } from '../utils/saveCrypto.js';
@@ -13,13 +15,16 @@ import { writeSaveFile } from '../utils/saveFile.js';
 import { checkIntegrity } from '../services/SaveIntegrityService.js';
 
 export class LocalStorage extends StorageAdapter {
+  readonly savePath: string;
+  readonly previousPath: string;
+
   constructor(savePath = getSavePath()) {
     super();
     this.savePath = savePath;
     this.previousPath = `${savePath}.previous`;
   }
 
-  async load({ readOnly = false } = {}) {
+  async load({ readOnly = false }: LoadOptions = {}): Promise<SaveData | null> {
     if (readOnly) {
       try {
         return parseSave(fs.readFileSync(this.savePath, 'utf-8'));
@@ -36,21 +41,22 @@ export class LocalStorage extends StorageAdapter {
     }
     if (!fs.existsSync(this.savePath) && !fs.existsSync(this.previousPath)) return null;
 
-    let raw;
-    let normalized;
+    let raw: string | Buffer | undefined;
+    let normalized: SaveData;
     try {
       // 恢复时按字节保留损坏文件，避免 UTF-8 解码替换原始内容。
       raw = fs.readFileSync(this.savePath);
       normalized = parseSave(raw.toString('utf-8'));
     } catch (err) {
       // 版本不匹配或文件访问失败时，应保留原档。
-      if (err.code === 'SAVE_VERSION_MISMATCH' || (raw === undefined && err.code !== 'ENOENT')) throw err;
-      let previousRaw;
+      const code = getErrorCode(err);
+      if (code === 'SAVE_VERSION_MISMATCH' || (raw === undefined && code !== 'ENOENT')) throw err;
+      let previousRaw: string;
       try {
         previousRaw = fs.readFileSync(this.previousPath, 'utf-8');
         normalized = parseSave(previousRaw);
       } catch {
-        throw new Error(`${err.message}；没有可恢复的自动备份。`);
+        throw new Error(`${getErrorMessage(err)}；没有可恢复的自动备份。`);
       }
       if (raw !== undefined) {
         const backupPath = `${this.savePath}.broken-${randomUUID()}.json`;
@@ -64,7 +70,7 @@ export class LocalStorage extends StorageAdapter {
 
     // 合理性校验（异常只告警，不自动重置）
     const { saveData: finalSave, verdict, wasFlagged, reasons, backupPath } = checkIntegrity(
-      normalized, raw, this.savePath
+      normalized, raw ?? null, this.savePath
     );
     if (wasFlagged) {
       const title = verdict === 'severe'
@@ -77,7 +83,7 @@ export class LocalStorage extends StorageAdapter {
     return finalSave;
   }
 
-  async save(data) {
+  async save(data: SaveData): Promise<boolean> {
     try {
       const normalized = normalizeSaveData(data);
       if (!normalized) throw new Error('存档结构无效');
@@ -93,18 +99,18 @@ export class LocalStorage extends StorageAdapter {
       writeSaveFile(this.savePath, encrypted);
       return true;
     } catch (err) {
-      console.error('存档保存失败：', err.message);
+      console.error('存档保存失败：', getErrorMessage(err));
       return false;
     }
   }
 
-  async delete() {
+  async delete(): Promise<boolean> {
     try {
       if (fs.existsSync(this.previousPath)) fs.unlinkSync(this.previousPath);
       if (fs.existsSync(this.savePath)) fs.unlinkSync(this.savePath);
       return true;
     } catch (err) {
-      console.error('存档删除失败：', err.message);
+      console.error('存档删除失败：', getErrorMessage(err));
       return false;
     }
   }
@@ -118,21 +124,30 @@ export class LocalStorage extends StorageAdapter {
   }
 }
 
-function parseSave(raw) {
+function getErrorCode(error: unknown): unknown {
+  return error !== null && typeof error === 'object' && 'code' in error ? error.code : undefined;
+}
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function parseSave(raw: string): SaveData {
   const { data, tampered } = decryptSave(raw);
   if (tampered) throw new Error('存档完整性校验失败（HMAC 或解密失败）');
   if (!data || data.saveVersion == null) throw new Error('存档内容无法解析');
   if (data.saveVersion !== SAVE_VERSION) {
-    const error = new Error(`存档版本不匹配（需 ${SAVE_VERSION}，当前 ${data.saveVersion ?? '无'}）`);
-    error.code = 'SAVE_VERSION_MISMATCH';
-    throw error;
+    throw Object.assign(
+      new Error(`存档版本不匹配（需 ${SAVE_VERSION}，当前 ${data.saveVersion ?? '无'}）`),
+      { code: 'SAVE_VERSION_MISMATCH' },
+    );
   }
   const normalized = normalizeSaveData(data);
   if (!normalized) throw new Error('存档结构无效');
   return normalized;
 }
 
-function hydrateLegacySaveIfNeeded(savePath) {
+function hydrateLegacySaveIfNeeded(savePath: string): string | null {
   if (fs.existsSync(savePath)) return null;
 
   const profileName = extractProfileName(savePath);
@@ -146,7 +161,7 @@ function hydrateLegacySaveIfNeeded(savePath) {
   return candidates[0];
 }
 
-function extractProfileName(savePath) {
+function extractProfileName(savePath: string): string {
   const baseName = path.basename(savePath, '.json');
   if (baseName === 'save') return '';
   if (baseName.startsWith('save.')) return baseName.slice(5);

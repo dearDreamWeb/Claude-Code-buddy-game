@@ -197,7 +197,7 @@ export const PERSONALITY_NAMES = {
   timid: '胆小',
 };
 
-/** 初始资源 */
+/** @type {import('../types/game.js').Resources} 初始资源 */
 export const INITIAL_RESOURCES = {
   gold: 200,
   food: 20,
@@ -212,6 +212,8 @@ export const INITIAL_RESOURCES = {
   chests: 0,             // 宝箱
   potions: 0,            // 恢复药剂
   lightConeCores: 0,     // 光锥核心
+  breakthroughMats: 0,  // 突破材料
+  awakeningCores: 0,    // 觉醒核心
   relicDust: 0,          // 遗器尘埃（分解遗器获得，用于强化消耗）
   divineSigils: 0,       // 神兽印记（神兽契约资源）
   starRailPass: 0,       // 星轨通票（常驻/新手跃迁）
@@ -220,7 +222,7 @@ export const INITIAL_RESOURCES = {
   characterMaterials: 0, // 凝缩以太（角色/宠物经验材料）
 };
 
-/** 每日签到奖励（按连续天数，循环取模） */
+/** 每日签到奖励（按连续天数，循环取模） @type {import('../types/game.js').ResourceAmounts[]} */
 export const DAILY_CHECKIN_REWARDS = [
   { gold: 50, food: 3, trainingTickets: 1 },
   { gold: 60, food: 3, trainingTickets: 1 },

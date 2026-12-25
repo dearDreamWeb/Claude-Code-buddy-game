@@ -164,8 +164,8 @@ const BOND_RULES = [
 
 /**
  * 计算当前存档中所有宠物激活的羁绊
- * @param {PetData[]} pets
- * @returns {{ activeBonds: BondRule[], totalBonus: object }}
+ * @param {import('../types/game.js').Pet[]} pets
+ * @returns {{ activeBonds: (typeof BOND_RULES[number])[], totalBonus: Record<string, number> }}
  */
 export function calcBonds(pets) {
   if (!Array.isArray(pets) || pets.length === 0) {
@@ -173,6 +173,7 @@ export function calcBonds(pets) {
   }
 
   const activeBonds = BOND_RULES.filter(rule => rule.check(pets));
+  /** @type {Record<string, number>} */
   const totalBonus = {};
 
   for (const bond of activeBonds) {

@@ -9,14 +9,24 @@ import { executeSkill } from './battleSkill.js';
 import { runFollowUpChain } from './battleFollowUp.js';
 import { ensureCombatantEnergy } from './battleSpEnergy.js';
 import { buildSkillDeclaration } from '../services/BattleLogger.js';
+import type { BattleContext, Combatant } from '../types/battle.js';
 
-function pickTargetPlayer(playerCombatants) {
+const skillCatalog: Record<string, { type: string; name: string }> = SKILLS;
+
+interface UltimateInterruptOptions {
+  playerCombatants: Combatant[];
+  enemyFrontline: Combatant[];
+  battleCtx: BattleContext | null;
+  maxBurst?: number;
+}
+
+function pickTargetPlayer(playerCombatants: Combatant[]): Combatant | null {
   const living = playerCombatants.filter(u => u.currentHp > 0);
   if (living.length === 0) return null;
   return [...living].sort((a, b) => a.currentHp - b.currentHp || b.spd - a.spd)[0];
 }
 
-function pickTargetEnemy(enemyFrontline) {
+function pickTargetEnemy(enemyFrontline: Combatant[]): Combatant | null {
   const living = enemyFrontline.filter(u => u.currentHp > 0);
   if (living.length === 0) return null;
   return [...living].sort((a, b) => a.currentHp - b.currentHp || b.spd - a.spd)[0];
@@ -27,18 +37,19 @@ export function flushUltimateInterrupts({
   enemyFrontline,
   battleCtx,
   maxBurst = 6,
-}) {
-  const logs = [];
+}: UltimateInterruptOptions): string[] {
+  const logs: string[] = [];
   if (!battleCtx) return logs;
 
   let burst = 0;
   while (burst < maxBurst) {
     burst++;
     const pool = [...playerCombatants, ...enemyFrontline].filter(u => u.currentHp > 0 && u.ultimateSkill);
-    const ready = [];
+    const ready: Combatant[] = [];
     for (const u of pool) {
       ensureCombatantEnergy(u);
-      const sk = getEffectiveSkill(u.ultimateSkill, u) || SKILLS[u.ultimateSkill];
+      if (!u.ultimateSkill) continue;
+      const sk = getEffectiveSkill(u.ultimateSkill, u) || skillCatalog[u.ultimateSkill];
       if (sk && sk.type === 'ultimate' && u.currentEnergy >= u.maxEnergy) ready.push(u);
     }
     if (ready.length === 0) break;
@@ -50,8 +61,8 @@ export function flushUltimateInterrupts({
 
     const unit = ready[0];
     const skillId = unit.ultimateSkill;
-    const skill = getEffectiveSkill(skillId, unit) || SKILLS[skillId];
-    if (!skill || skill.type !== 'ultimate') {
+    const skill = skillId ? getEffectiveSkill(skillId, unit) || skillCatalog[skillId] : null;
+    if (!skillId || !skill || skill.type !== 'ultimate') {
       unit.currentEnergy = Math.max(0, unit.currentEnergy - 1);
       continue;
     }

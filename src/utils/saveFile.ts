@@ -3,7 +3,7 @@ import path from 'path';
 import { randomUUID } from 'crypto';
 
 /** 先写入同目录的独立临时文件，再原子替换目标存档。 */
-export function writeSaveFile(savePath, content) {
+export function writeSaveFile(savePath: string, content: string | Buffer): void {
   fs.mkdirSync(path.dirname(savePath), { recursive: true });
   const tmpPath = `${savePath}.${randomUUID()}.tmp`;
   try {

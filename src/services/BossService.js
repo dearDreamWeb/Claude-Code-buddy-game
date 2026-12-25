@@ -101,7 +101,6 @@ export class BossService {
 
   /**
    * 执行每日Boss挑战
-   * @returns {{ success, message, battleResult, settlement, updatedBossRecord }}
    */
   static async challengeDailyBoss(pet, resources, bossRecord, onTurn = null, inventory = null, allPets = null) {
     const currentTime = now();

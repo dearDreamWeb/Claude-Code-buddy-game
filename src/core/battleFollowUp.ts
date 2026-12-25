@@ -6,8 +6,9 @@ import { t } from '../i18n/index.js';
 import { executeSkill } from './battleSkill.js';
 import { PATH_IDS } from '../config/paths.config.js';
 import { BATTLE_EVENT_TYPES } from './battleEventBus.js';
+import type { Combatant, FollowUpContext, SkillResult } from '../types/battle.js';
 
-function isSameCombatant(a, b) {
+function isSameCombatant(a: Combatant | null, b: Combatant | null): boolean {
   if (!a || !b) return false;
   if (a === b) return true;
   const ia = a.entityId ?? a.id;
@@ -16,9 +17,9 @@ function isSameCombatant(a, b) {
   return false;
 }
 
-export function runFollowUpChain(ctx, actor, target, skillId, skillResult) {
-  const logs = [];
-  if (ctx?.skipFollowUp || actor._skipFollowUpChain) return logs;
+export function runFollowUpChain(ctx: FollowUpContext, actor: Combatant, target: Combatant | null, _skillId: string, skillResult: SkillResult | null): string[] {
+  const logs: string[] = [];
+  if (ctx.skipFollowUp || actor._skipFollowUpChain) return logs;
   if (!skillResult || (skillResult.damage || 0) <= 0) return logs;
   if (!actor.isPlayer) return logs;
 

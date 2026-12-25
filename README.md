@@ -378,6 +378,25 @@ wm reset        # 重置存档
 
 ---
 
+## 源码开发与 TypeScript 迁移
+
+开发环境建议使用 Node.js 22（项目的发布产物仍支持 Node.js 18+），用 pnpm 安装依赖。
+
+```bash
+pnpm install
+pnpm start
+pnpm check
+pnpm build
+```
+
+- `pnpm lint` 检查未定义变量、变量遮蔽等问题。
+- `pnpm typecheck` 对已迁移的 TypeScript 模块启用严格类型检查。
+- `pnpm checkjs` 扫描现存 JavaScript，和 `checkjs-baseline.json` 对比，新增类型诊断会让检查失败。
+- `pnpm checkjs:report` 列出完整的历史诊断，供下一批迁移时逐项修复。
+- `pnpm test` 运行回归测试。源码使用 tsx 执行，发布构建由 esbuild 输出普通 JavaScript。
+
+共享数据与战斗类型位于 `src/types/`。源代码 ESM 引用继续使用 `.js` 后缀，tsx 与 esbuild 会解析到已迁移的 `.ts` 文件。迁移模块后重新运行检查和测试，并只在已确认历史诊断减少时更新基线。
+
 ## 项目结构
 
 ```text

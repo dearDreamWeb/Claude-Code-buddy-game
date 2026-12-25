@@ -22,6 +22,7 @@ test('每日首次互动奖励只将数字资源写入存档', () => {
   });
   const expected = normalizeSaveData(save).player.resources;
   const legacy = { ...save.player.resources, message: '0First feed reward' };
+  // @ts-expect-error 人为构造历史版本混入提示文字的存档
   save.player.resources = legacy;
   assert.deepEqual(normalizeSaveData(save).player.resources, expected);
   assert.equal(legacy.message, '0First feed reward');

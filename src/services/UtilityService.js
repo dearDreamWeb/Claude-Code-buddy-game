@@ -28,7 +28,7 @@ export function parseStockCode(input) {
 /**
  * 从腾讯行情 API 拉取单只股票数据
  * @param {string} code - 规范化后的代码，如 sh600009
- * @returns {object|null} 解析后的行情字段数组，失败返回 null
+ * @returns {Promise<object|null>} 解析后的行情字段数组，失败返回 null
  */
 export async function fetchStock(code) {
   const url = `https://qt.gtimg.cn/q=${code}&_=${Date.now()}`;
@@ -169,7 +169,6 @@ export function calculate(expr) {
     return { result: null, error: '只支持数字和运算符 + - * / ( ) %' };
   }
   try {
-    // eslint-disable-next-line no-new-func
     const result = Function('"use strict"; return (' + sanitized + ')')();
     if (!Number.isFinite(result)) return { result: null, error: '计算结果无效（如除以零）' };
     return { result, error: null };

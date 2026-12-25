@@ -25,7 +25,6 @@ import { t } from '../../../i18n/index.js';
 
 /**
  * 主 run 循环
- * @returns {{ run, completed, aborted, signal? }}
  */
 export async function runLoop(run, teamPets, saveData) {
   return withPromptSaveContext(

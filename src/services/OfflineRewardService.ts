@@ -3,14 +3,30 @@
  */
 
 import { OFFLINE_REWARD_CAP_HOURS, MOOD_MULTIPLIER } from '../config/game.config.js';
-import { hoursBetween, now, formatDuration } from '../utils/time.js';
+import { now, formatDuration } from '../utils/time.js';
 import { addExpForPet, calcLevelFromExpForPet } from '../core/experience.js';
-import { randInt, chance } from '../utils/random.js';
+import { chance } from '../utils/random.js';
 import { calcPlayerOfflineExp } from './PlayerProgressionService.js';
+import type { Pet, SaveData } from '../types/game.js';
+
+interface OfflineRewards {
+  exp: number;
+  playerExp: number;
+  gold: number;
+  food: number;
+  crystals: number;
+  offlineHours: number;
+  cappedAt: boolean;
+  rawHours: number;
+}
+
+type OfflineRewardResult =
+  | { rewards: null; updatedPet: Pet; offlineHours: number; leveledUp?: never; newLevel?: never }
+  | { rewards: OfflineRewards; updatedPet: Pet; offlineHours: number; leveledUp: boolean; newLevel: number };
 
 export class OfflineRewardService {
   /** 启动时累计离线时长，避免进入其他菜单后的自动保存覆盖待领取收益。 */
-  static collectOfflineTime(saveData, currentTime = now()) {
+  static collectOfflineTime(saveData: SaveData, currentTime = now()): SaveData {
     const pending = Math.max(0, saveData.offlineRewardMillis || 0);
     const elapsed = saveData.lastExitTime ? Math.max(0, currentTime - saveData.lastExitTime) : 0;
     const offlineRewardMillis = pending + elapsed;
@@ -23,7 +39,7 @@ export class OfflineRewardService {
    * @param {number} lastExitTime - 上次退出时间戳
    * @returns {{ rewards, updatedPet, offlineHours }}
    */
-  static calculate(pet, lastExitTime, currentTime = now()) {
+  static calculate(pet: Pet, lastExitTime: number, currentTime = now()): OfflineRewardResult {
     const offlineMs = Math.max(0, currentTime - lastExitTime);
     const rawHours = offlineMs / (1000 * 60 * 60);
 
@@ -43,11 +59,12 @@ export class OfflineRewardService {
     const baseFoodPerHour = 0.5;
 
     // 稀有度加成
-    const rarityBonus = { common: 1.0, rare: 1.2, sr: 1.5, epic: 2.0, legendary: 3.0, mythic: 5.0 };
+    const rarityBonus: Record<string, number> = { common: 1.0, rare: 1.2, sr: 1.5, epic: 2.0, legendary: 3.0, mythic: 5.0 };
     const rarityMult = rarityBonus[pet.rarity] || 1.0;
 
     // 心情加成
-    const moodMult = MOOD_MULTIPLIER[pet.mood] || 1.0;
+    const moodMultipliers: Record<string, number> = MOOD_MULTIPLIER;
+    const moodMult = moodMultipliers[pet.mood] || 1.0;
 
     // 天赋加成
     const idleTalent = pet.talents?.find(t => t.id === 'idle_bonus');
@@ -88,7 +105,7 @@ export class OfflineRewardService {
   /**
    * 格式化收益展示文本
    */
-  static formatRewards(rewards) {
+  static formatRewards(rewards: OfflineRewards | null): string {
     if (!rewards) return '离线时间太短，没有收益';
     const lines = [
       `离线时长：${formatDuration(rewards.offlineHours * 3600 * 1000)}${rewards.cappedAt ? `（已达上限 ${OFFLINE_REWARD_CAP_HOURS} 小时）` : ''}`,

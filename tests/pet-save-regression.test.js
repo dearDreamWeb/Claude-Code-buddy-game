@@ -167,6 +167,19 @@ test('a partially corrupted pet list recovers from the last complete save instea
   assert.deepEqual((await storage.load()).pets.map(p => p.id), original.pets.map(p => p.id));
 });
 
+test('non-numeric resource balances are rejected and recoverable from the previous save', async context => {
+  const savePath = path.join(temporaryDirectory(context), 'save.json');
+  const storage = new LocalStorage(savePath);
+  const original = makeSave();
+  assert.equal(await storage.save(original), true);
+  const broken = { ...original, player: { ...original.player, resources: { ...original.player.resources, gold: '200bonus' } } };
+  // @ts-expect-error 人为模拟坏档中的非数字资源
+  assert.equal(await storage.save(broken), false);
+  fs.writeFileSync(savePath, encryptSave(broken));
+  const recovered = await storage.load();
+  assert.equal(recovered.player.resources.gold, original.player.resources.gold);
+});
+
 test('controlled exit reports failure when the final save cannot be written', async () => {
   const save = makeSave();
   assert.equal(await handleExit(save, { save: async () => false }), false);
@@ -200,13 +213,13 @@ test('version command leaves even a damaged save intact and play stops safely', 
   const savePath = path.join(dataDir, 'save.json');
   fs.writeFileSync(savePath, 'broken');
   const env = { ...process.env, HOME: dir, USERPROFILE: dir, WANGMIAO_DEV_PROFILE: '' };
-  const version = spawnSync(process.execPath, ['bin/pet-game.js', '--version'], { env, encoding: 'utf-8' });
+  const version = spawnSync(process.execPath, [...process.execArgv, 'bin/pet-game.js', '--version'], { env, encoding: 'utf-8' });
   assert.equal(version.status, 0, version.stderr);
   assert.match(version.stdout.trim(), /^\d+\.\d+\.\d+$/);
   assert.equal(version.stderr, '');
   assert.equal(fs.readFileSync(savePath, 'utf-8'), 'broken');
 
-  const play = spawnSync(process.execPath, ['bin/pet-game.js'], { env, encoding: 'utf-8', timeout: 10_000 });
+  const play = spawnSync(process.execPath, [...process.execArgv, 'bin/pet-game.js'], { env, encoding: 'utf-8', timeout: 10_000 });
   assert.equal(play.status, 1, play.stderr);
   assert.match(play.stderr, /已停止启动以保护存档/);
   assert.equal(fs.readFileSync(savePath, 'utf-8'), 'broken');
@@ -219,7 +232,7 @@ test('Ctrl+C during the pet menu saves an interaction before exiting the CLI', {
   original.settings.language = 'zh';
   assert.equal(await storage.save(original), true);
   const env = { ...process.env, HOME: dir, USERPROFILE: dir, WANGMIAO_DEV_PROFILE: '', NO_COLOR: '1' };
-  const child = spawn(process.execPath, ['bin/pet-game.js'], { env, stdio: 'pipe' });
+  const child = spawn(process.execPath, [...process.execArgv, 'bin/pet-game.js'], { env, stdio: 'pipe' });
   let output = '';
   let closed = false;
   child.stdout.setEncoding('utf8').on('data', chunk => { output += chunk; });

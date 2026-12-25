@@ -18,7 +18,7 @@ import { calcPetLevelFromExp } from '../config/starRailLeveling.js';
 import { syncPlayerLevelFromTotalExpField } from '../services/PlayerProgressionService.js';
 import { migrateSave } from '../utils/Migrator.js';
 import {
-  isPlainObject,
+  isPlainObject as isLegacyPlainObject,
   normalizeNumber,
   normalizeFortune,
   normalizeChallengeRecords,
@@ -30,8 +30,16 @@ import {
 import { migrateElement } from '../core/elementRegistry.js';
 import { PET_TEMPLATES } from '../config/pets.config.js';
 import { getPathForSpecies, PATH_META } from '../config/paths.config.js';
+import type { DailyData, EndgameState, GameSettings, LightConeRef, Pet, Player, RelicRef, RelicSlot, Resources, SaveData, Talent } from '../types/game.js';
 
-function normalizeEndgameState(eg) {
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(isLegacyPlainObject(value));
+}
+
+const petTemplates: Record<string, { id: string; characterTemplateId?: string | null }> = PET_TEMPLATES;
+const pathMeta: Record<string, unknown> = PATH_META;
+
+function normalizeEndgameState(eg: unknown): EndgameState {
   const d = createEndgameState();
   if (!isPlainObject(eg)) return d;
   return {
@@ -42,16 +50,26 @@ function normalizeEndgameState(eg) {
   };
 }
 
-function normalizePlayer(player, fallbackName = '开拓者') {
+function normalizePlayer(player: unknown, fallbackName = '开拓者'): Player | null {
   if (!isPlainObject(player)) return null;
 
-  const normalized = {
+  const newFields = new Set(['evolutionStones', 'skillBooks', 'mythicFragments', 'bossTokens', 'chests', 'potions', 'lightConeCores', 'breakthroughMats', 'awakeningCores', 'relicDust', 'divineSigils', 'starRailPass', 'starRailSpecialPass', 'travelerGuides', 'characterMaterials']);
+  const resources: Resources = { ...INITIAL_RESOURCES };
+  if (isPlainObject(player.resources)) {
+    for (const [key, value] of Object.entries(player.resources)) {
+      // 兼容旧版本误写入的奖励提示，以及尚未初始化的新增材料。
+      if (key === 'message' || (newFields.has(key) && value == null)) continue;
+      // 数字资源不可拼接文本。损坏的字段由存档恢复流程处理。
+      if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+      resources[key] = value;
+    }
+  }
+
+  const normalized: Player = {
     id: typeof player.id === 'string' && player.id ? player.id : uuidv4(),
     name: typeof player.name === 'string' && player.name.trim() ? player.name.trim() : fallbackName,
-    resources: {
-      ...INITIAL_RESOURCES,
-      ...(isPlainObject(player.resources) ? player.resources : {}),
-    },
+    resources,
+    playerExpCurveVersion: 1,
     playerLevel: normalizeNumber(player.playerLevel, 1),
     playerTotalExp: normalizeNumber(player.playerTotalExp, 0),
     consecutiveLoginDays: normalizeNumber(player.consecutiveLoginDays, 1),
@@ -66,26 +84,41 @@ function normalizePlayer(player, fallbackName = '开拓者') {
     normalized.totalLoginDays = normalized.consecutiveLoginDays;
   }
 
-  const newFields = ['evolutionStones', 'skillBooks', 'mythicFragments', 'bossTokens', 'chests', 'potions', 'lightConeCores', 'breakthroughMats', 'awakeningCores', 'relicDust', 'divineSigils', 'starRailPass', 'starRailSpecialPass', 'travelerGuides', 'characterMaterials'];
-  // 旧版每日首次互动奖励误把战报消息写入资源表。
-  delete normalized.resources.message;
-  for (const field of newFields) {
-    if (normalized.resources[field] == null) {
-      normalized.resources[field] = INITIAL_RESOURCES[field] ?? 0;
-    }
-  }
-
-  normalized.playerExpCurveVersion = 1;
-
   return normalized;
 }
 
-function syncPetLevelFromExp(pet) {
+function syncPetLevelFromExp(pet: Pet): Pet {
   const synced = calcPetLevelFromExp(pet.totalExp || 0, pet.breakthroughStage ?? 0);
   return { ...pet, level: synced.level };
 }
 
-function normalizePet(pet) {
+function isTalent(value: unknown): value is Talent {
+  return isPlainObject(value) && typeof value.id === 'string' &&
+    typeof value.name === 'string' && typeof value.description === 'string' &&
+    typeof value.value === 'number' && Number.isFinite(value.value);
+}
+
+function normalizeUnlocks(value: unknown): Record<string, boolean> {
+  return isPlainObject(value)
+    ? Object.fromEntries(Object.entries(value).map(([key, unlocked]) => [key, Boolean(unlocked)]))
+    : {};
+}
+
+function normalizeItemRef(value: unknown): RelicRef & LightConeRef | null {
+  if (!isPlainObject(value)) return null;
+  return {
+    id: typeof value.id === 'string' ? value.id : null,
+    setId: typeof value.setId === 'string' ? value.setId : null,
+    templateId: typeof value.templateId === 'string' ? value.templateId : null,
+    stars: typeof value.stars === 'number' ? value.stars : null,
+    level: typeof value.level === 'number' ? value.level : null,
+    mainStatKey: typeof value.mainStatKey === 'string' ? value.mainStatKey : null,
+    superimposition: typeof value.superimposition === 'number' ? value.superimposition : null,
+    createdAt: typeof value.createdAt === 'number' ? value.createdAt : null,
+  };
+}
+
+function normalizePet(pet: unknown): Pet | null {
   if (!isPlainObject(pet)) return null;
   if (typeof pet.id !== 'string' || !pet.id) return null;
   if (typeof pet.name !== 'string' || !pet.name) return null;
@@ -94,14 +127,17 @@ function normalizePet(pet) {
   if (typeof pet.personality !== 'string' || !pet.personality) return null;
   if (typeof pet.element !== 'string' || !pet.element) return null;
 
-  const equippedRelics = {
-    ...createEmptyEquipmentSlots(),
-    ...(isPlainObject(pet.equippedRelics) ? pet.equippedRelics : {}),
-  };
-  const equippedRelicRefs = {
-    ...createEmptyEquipmentSlots(),
-    ...(isPlainObject(pet.equippedRelicRefs) ? pet.equippedRelicRefs : {}),
-  };
+  const equippedRelics = createEmptyEquipmentSlots<string>();
+  const equippedRelicRefs = createEmptyEquipmentSlots<RelicRef>();
+  for (const slot of Object.keys(equippedRelics) as RelicSlot[]) {
+    const id = isPlainObject(pet.equippedRelics) ? pet.equippedRelics[slot] : null;
+    const ref = isPlainObject(pet.equippedRelicRefs) ? pet.equippedRelicRefs[slot] : null;
+    equippedRelics[slot] = typeof id === 'string' ? id : null;
+    equippedRelicRefs[slot] = normalizeItemRef(ref);
+  }
+  const skills: unknown[] = Array.isArray(pet.skills) ? pet.skills : [];
+  const talents: unknown[] = Array.isArray(pet.talents) ? pet.talents : [];
+  if (!skills.every((skill): skill is string => typeof skill === 'string') || !talents.every(isTalent)) return null;
 
   const skillLevels = isPlainObject(pet.skillLevels)
     ? Object.fromEntries(
@@ -111,8 +147,13 @@ function normalizePet(pet) {
       )
     : {};
 
-  const raw = {
+  const raw: Pet = {
     ...pet,
+    id: pet.id,
+    name: pet.name,
+    speciesId: pet.speciesId,
+    rarity: pet.rarity,
+    personality: pet.personality,
     element: migrateElement(pet.element),
     totalExp: normalizeNumber(pet.totalExp, 0),
     level: normalizeNumber(pet.level, 1),
@@ -124,49 +165,47 @@ function normalizePet(pet) {
     chatCount: normalizeNumber(pet.chatCount, 0),
     companionDays: normalizeNumber(pet.companionDays, 0),
     evolutionStage: normalizeNumber(pet.evolutionStage, 0),
-    skills: Array.isArray(pet.skills) ? pet.skills : [],
-    ultimateSkill: pet.ultimateSkill ?? null,
+    skills,
+    ultimateSkill: typeof pet.ultimateSkill === 'string' ? pet.ultimateSkill : null,
     skillLevels,
     specialization: typeof pet.specialization === 'string' && pet.specialization
       ? pet.specialization
       : 'balanced',
-    talents: Array.isArray(pet.talents) ? pet.talents : [],
+    talents,
     equippedRelics,
     equippedRelicRefs,
     equippedLightCone: typeof pet.equippedLightCone === 'string' && pet.equippedLightCone ? pet.equippedLightCone : null,
-    equippedLightConeRef: isPlainObject(pet.equippedLightConeRef) ? pet.equippedLightConeRef : null,
+    equippedLightConeRef: normalizeItemRef(pet.equippedLightConeRef),
     breakthroughStage: normalizeNumber(pet.breakthroughStage, 0),
     awakeningPassive: typeof pet.awakeningPassive === 'string' ? pet.awakeningPassive : null,
     levelBossWins: normalizeNumber(pet.levelBossWins, 0),
     chainWins: normalizeNumber(pet.chainWins, 0),
     lastInteractAt: normalizeNumber(pet.lastInteractAt, now()),
     createdAt: normalizeNumber(pet.createdAt, now()),
-    battlePath: typeof pet.battlePath === 'string' && PATH_META[pet.battlePath]
+    battlePath: typeof pet.battlePath === 'string' && pathMeta[pet.battlePath]
       ? pet.battlePath
       : getPathForSpecies(pet.speciesId),
     eidolon: normalizeNumber(pet.eidolon, 0),
     characterTemplateId: typeof pet.characterTemplateId === 'string' && pet.characterTemplateId
       ? pet.characterTemplateId
-      : (PET_TEMPLATES[pet.speciesId]?.characterTemplateId ?? null),
-    traceMajorUnlocks: isPlainObject(pet.traceMajorUnlocks) ? pet.traceMajorUnlocks : {},
-    extraTalentUnlocks: isPlainObject(pet.extraTalentUnlocks) ? pet.extraTalentUnlocks : {},
+      : (petTemplates[pet.speciesId]?.characterTemplateId ?? null),
+    traceMajorUnlocks: normalizeUnlocks(pet.traceMajorUnlocks),
+    extraTalentUnlocks: normalizeUnlocks(pet.extraTalentUnlocks),
   };
 
   return syncPetLevelFromExp(raw);
 }
 
-function normalizeDaily(daily) {
+function normalizeDaily(value: unknown): DailyData {
+  const daily = isPlainObject(value) ? value : {};
   const base = createDailyData(
     typeof daily?.date === 'string' && daily.date ? daily.date : todayStr()
   );
 
-  if (!isPlainObject(daily)) {
-    return base;
-  }
-
   return {
     ...base,
     ...daily,
+    date: base.date,
     battleCount: normalizeNumber(daily.battleCount, base.battleCount),
     battleTarget: normalizeNumber(daily.battleTarget, base.battleTarget),
     checkedIn: Boolean(daily.checkedIn),
@@ -177,10 +216,11 @@ function normalizeDaily(daily) {
   };
 }
 
-function normalizeSettings(settings) {
+function normalizeSettings(value: unknown): GameSettings {
+  const settings = isPlainObject(value) ? value : {};
   return {
     debug: Boolean(settings?.debug),
-    language: typeof settings?.language === 'string' && ['zh', 'en'].includes(settings.language)
+    language: settings.language === 'zh' || settings.language === 'en'
       ? settings.language
       : 'zh',
     todayEatChoices: Array.isArray(settings?.todayEatChoices)
@@ -191,14 +231,14 @@ function normalizeSettings(settings) {
   };
 }
 
-function extractRawPets(data) {
+function extractRawPets(data: Record<string, unknown>): unknown[] {
   if (Array.isArray(data.pets) && data.pets.length > 0) {
     return data.pets;
   }
   return [];
 }
 
-export function normalizeSaveData(data) {
+export function normalizeSaveData(data: unknown): SaveData | null {
   if (!isPlainObject(data)) return null;
   if (data.saveVersion !== SAVE_VERSION) return null;
 
@@ -210,15 +250,14 @@ export function normalizeSaveData(data) {
   let player = normalizePlayer(data.player, legacyPlayerName);
   if (!player) return null;
   player = syncPlayerLevelFromTotalExpField(player);
+  if (!player) return null;
 
   const pets = extractRawPets(data).map(normalizePet);
-  if (pets.length === 0 || pets.some(pet => !pet)) {
+  if (pets.length === 0 || !pets.every((pet): pet is Pet => pet !== null)) {
     return null;
   }
 
-  const activePetId = pets.some(pet => pet.id === data.activePetId)
-    ? data.activePetId
-    : pets[0].id;
+  const activePetId = pets.find(pet => pet.id === data.activePetId)?.id ?? pets[0].id;
 
   const lastExitTime = normalizeNumber(data.lastExitTime, now());
 

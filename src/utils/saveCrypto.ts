@@ -14,6 +14,16 @@ const ALGO = 'aes-256-gcm';
 const SALT = 'pet-cli-v1-integrity-salt-2026';
 const ENVELOPE_VERSION = 1;
 
+interface DecryptResult {
+  data: Record<string, unknown> | null;
+  wasPlaintext: boolean;
+  tampered: boolean;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
 /**
  * 派生加密密钥（32 bytes）
  * 基于机器特征，不可跨机器直接复制存档（但离线单机可接受）
@@ -28,7 +38,7 @@ function deriveKey() {
  * @param {object} saveData
  * @returns {string}
  */
-export function encryptSave(saveData) {
+export function encryptSave(saveData: object): string {
   const key = deriveKey();
   const iv = crypto.randomBytes(12);
   const plaintext = JSON.stringify(saveData);
@@ -58,15 +68,15 @@ export function encryptSave(saveData) {
  * @param {string} raw
  * @returns {{ data: object|null, wasPlaintext: boolean, tampered: boolean }}
  */
-export function decryptSave(raw) {
-  let parsed;
+export function decryptSave(raw: string): DecryptResult {
+  let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
     return { data: null, wasPlaintext: false, tampered: false };
   }
 
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+  if (!isRecord(parsed)) {
     return { data: null, wasPlaintext: false, tampered: false };
   }
 
@@ -90,6 +100,9 @@ export function decryptSave(raw) {
   }
 
   try {
+    if (typeof parsed.iv !== 'string' || typeof parsed.tag !== 'string' || typeof parsed.data !== 'string') {
+      return { data: null, wasPlaintext: false, tampered: true };
+    }
     const iv = Buffer.from(parsed.iv, 'base64');
     const tag = Buffer.from(parsed.tag, 'base64');
     const encrypted = Buffer.from(parsed.data, 'base64');
@@ -97,7 +110,8 @@ export function decryptSave(raw) {
     const decipher = crypto.createDecipheriv(ALGO, key, iv);
     decipher.setAuthTag(tag);
     const plaintext = Buffer.concat([decipher.update(encrypted), decipher.final()]).toString('utf8');
-    return { data: JSON.parse(plaintext), wasPlaintext: false, tampered: false };
+    const data: unknown = JSON.parse(plaintext);
+    return { data: isRecord(data) ? data : null, wasPlaintext: false, tampered: !isRecord(data) };
   } catch {
     return { data: null, wasPlaintext: false, tampered: true };
   }

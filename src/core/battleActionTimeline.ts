@@ -4,10 +4,11 @@
 
 import { applyBuffs } from './stats.js';
 import { t } from '../i18n/index.js';
+import type { TimelineUnit } from '../types/battle.js';
 
 export const ACTION_THRESHOLD = 10000;
 
-export function getTimelineSpeed(unit) {
+export function getTimelineSpeed(unit: TimelineUnit): number {
   const base = unit.spd || 1;
   const buffed = applyBuffs({ spd: base }, [...(unit.buffs || []), ...(unit.debuffs || [])]).spd;
   return Math.max(1, Math.floor(buffed));
@@ -17,7 +18,7 @@ export function getTimelineSpeed(unit) {
  * 推进时间轴并选出下一个行动者；返回推进量用于日志
  * @param {{ actionKind?: 'main'|'extra'|'re_action' }} [options]
  */
-export function advanceTimelineAndPickActor(units, options = {}) {
+export function advanceTimelineAndPickActor<T extends TimelineUnit>(units: T[], options: { actionKind?: 'main' | 'extra' | 're_action' } = {}): { actor: T | null; deltaVirtual: number; logs: string[] } {
   const alive = units.filter(u => u.currentHp > 0);
   if (alive.length === 0) return { actor: null, deltaVirtual: 0, logs: [] };
 
@@ -25,8 +26,8 @@ export function advanceTimelineAndPickActor(units, options = {}) {
   for (const u of alive) {
     const spd = getTimelineSpeed(u);
     const g = u.actionGauge ?? 0;
-    const t = (ACTION_THRESHOLD - g) / spd;
-    if (t < minT) minT = t;
+    const untilTurn = (ACTION_THRESHOLD - g) / spd;
+    if (untilTurn < minT) minT = untilTurn;
   }
   if (!Number.isFinite(minT) || minT < 0) minT = 0;
 
@@ -35,7 +36,7 @@ export function advanceTimelineAndPickActor(units, options = {}) {
     u.actionGauge = (u.actionGauge ?? 0) + spd * minT;
   }
 
-  const ready = alive.filter(u => u.actionGauge >= ACTION_THRESHOLD - 1e-6);
+  const ready = alive.filter(u => (u.actionGauge ?? 0) >= ACTION_THRESHOLD - 1e-6);
   ready.sort((a, b) => {
     const ds = getTimelineSpeed(b) - getTimelineSpeed(a);
     if (ds !== 0) return ds;
@@ -44,7 +45,8 @@ export function advanceTimelineAndPickActor(units, options = {}) {
   });
 
   const actor = ready[0];
-  actor.actionGauge -= ACTION_THRESHOLD;
+  if (!actor) return { actor: null, deltaVirtual: minT, logs: [] };
+  actor.actionGauge = (actor.actionGauge ?? 0) - ACTION_THRESHOLD;
   const overflow = actor.actionGauge > 0;
   const spd = getTimelineSpeed(actor);
   const deltaApprox = minT * spd;
@@ -67,7 +69,7 @@ export function advanceTimelineAndPickActor(units, options = {}) {
   return { actor, deltaVirtual: minT, logs };
 }
 
-export function formatTimelineSnapshot(units) {
+export function formatTimelineSnapshot(units: TimelineUnit[]): string {
   const parts = units
     .filter(u => u.currentHp > 0)
     .map(u => {
@@ -79,7 +81,7 @@ export function formatTimelineSnapshot(units) {
 }
 
 /** 行动提前（拉条）：增加行动值进度 */
-export function applyActionForward(unit, ratio, logs = null) {
+export function applyActionForward(unit: TimelineUnit, ratio: number, logs: string[] | null = null): void {
   const r = Math.max(0, Math.min(0.95, ratio));
   const before = unit.actionGauge ?? 0;
   unit.actionGauge = Math.min(ACTION_THRESHOLD * 0.99, before + ACTION_THRESHOLD * r);
@@ -94,7 +96,7 @@ export function applyActionForward(unit, ratio, logs = null) {
 }
 
 /** 行动延后（推条）：减少行动值进度 */
-export function applyActionDelay(unit, ratio, logs = null) {
+export function applyActionDelay(unit: TimelineUnit, ratio: number, logs: string[] | null = null): void {
   const r = Math.max(0, Math.min(0.95, ratio));
   const before = unit.actionGauge ?? 0;
   unit.actionGauge = Math.max(0, before - ACTION_THRESHOLD * r);

@@ -20,6 +20,7 @@ export function buildInitiativeLine(player, enemy, playerFirst, playerSpeed, ene
   });
 }
 
+/** @param {import('../types/battle.js').BattleContext | null} [battleCtx] */
 export function buildBattleStateLine(player, enemy, battleCtx = null) {
   const enExtra = formatEnemyToughnessBrief(enemy);
   let pEn = '';
@@ -86,6 +87,12 @@ function skillTypeLabel(type) {
   return key ? t(key) : t('battle.skill.type.fallback');
 }
 
+/**
+ * @param {import('../types/battle.js').Combatant} actor
+ * @param {import('../types/battle.js').Combatant} target
+ * @param {string} skillId
+ * @param {import('../types/battle.js').BattleContext | null} [battleCtx]
+ */
 export function buildSkillDeclaration(actor, target, skillId, battleCtx = null) {
   const skill = SKILLS[skillId];
   if (!skill) return [t('battle.declare.fallback', { name: actor.name })];

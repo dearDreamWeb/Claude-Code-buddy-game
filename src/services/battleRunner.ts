@@ -16,19 +16,24 @@ import { runFollowUpChain } from '../core/battleFollowUp.js';
 import { createBattleResourceContext } from '../core/battleResourceContext.js';
 import { flushUltimateInterrupts } from '../core/battleUltimateInterrupt.js';
 import { t } from '../i18n/index.js';
+import type { BattleContext, BattleRenderer, BattleResult, BattleWinner, Combatant } from '../types/battle.js';
 
 const MAX_ACTIONS = 200;
 
-export async function runBattle(playerCombatant, enemyCombatant, onTurn = null, autoSelectSkill, battleCtx = null) {
-  const allLogs = [];
+export async function runBattle(
+  playerCombatant: Combatant, enemyCombatant: Combatant, onTurn: BattleRenderer | null = null,
+  autoSelectSkill: (actor: Combatant, target: Combatant, context: BattleContext) => string,
+  battleCtx: BattleContext | null = null,
+): Promise<BattleResult> {
+  const allLogs: string[] = [];
   let actionIdx = 0;
   const ctxSp = battleCtx ?? createBattleResourceContext();
 
   playerCombatant.actionGauge = playerCombatant.actionGauge ?? 0;
   enemyCombatant.actionGauge = enemyCombatant.actionGauge ?? 0;
 
-  const emitLogs = async (...items) => {
-    const lines = items.flat().filter(line => line && `${line}`.trim());
+  const emitLogs = async (...items: (string | string[] | null | undefined)[]) => {
+    const lines = items.flat().filter((line): line is string => Boolean(line && line.trim()));
     if (lines.length === 0) return;
     allLogs.push(...lines);
     if (onTurn) await onTurn(lines);
@@ -99,7 +104,7 @@ export async function runBattle(playerCombatant, enemyCombatant, onTurn = null, 
     await emitLogs(buildBattleStateLine(playerCombatant, enemyCombatant, ctxSp), buildStatusLine(playerCombatant, enemyCombatant));
   }
 
-  let winner;
+  let winner: BattleWinner;
   if (playerCombatant.currentHp <= 0 && enemyCombatant.currentHp <= 0) winner = 'draw';
   else if (playerCombatant.currentHp <= 0) winner = 'enemy';
   else if (enemyCombatant.currentHp <= 0) winner = 'player';

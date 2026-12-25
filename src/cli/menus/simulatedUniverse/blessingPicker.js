@@ -9,7 +9,6 @@ import { listDifficulties } from '../../../config/simulatedUniverse/difficulty.j
 
 /**
  * 让玩家从 3 个祝福中选 1 个
- * @returns {{ blessing, signal? }}
  */
 export async function promptBlessingPick(choices) {
   if (!choices || choices.length === 0) {

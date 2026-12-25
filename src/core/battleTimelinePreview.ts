@@ -4,12 +4,13 @@
 
 import { ACTION_THRESHOLD, getTimelineSpeed } from './battleActionTimeline.js';
 import { t } from '../i18n/index.js';
+import type { TimelineUnit } from '../types/battle.js';
 
 /**
  * @param {Array<{ currentHp:number, actionGauge?:number, name?:string }>} units
  * @param {number} max 最多展示几个名字
  */
-export function formatUpcomingActors(units, max = 6) {
+export function formatUpcomingActors(units: TimelineUnit[], max = 6): string {
   const alive = units.filter(u => u && u.currentHp > 0);
   if (alive.length === 0) return '';
 

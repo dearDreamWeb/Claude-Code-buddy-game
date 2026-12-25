@@ -10,6 +10,12 @@ import {
 import { pickBossRotationSkill } from './battleBoss.js';
 import { getAvailableSkills } from './battleSkill.js';
 
+/**
+ * @param {import('../types/battle.js').Combatant} enemy
+ * @param {import('../types/battle.js').Combatant} player
+ * @param {import('../types/battle.js').BattleContext | null} [battleCtx]
+ * @returns {string}
+ */
 export function aiChooseSkill(enemy, player, battleCtx = null) {
   const available = getAvailableSkills(enemy, battleCtx);
   if (available.length === 0) return 'basic_attack';

@@ -45,7 +45,7 @@ function stripTradeOffer(run) {
 }
 
 /**
- * @returns {Promise<{ run: object, signal?: symbol }>}
+ * @returns {Promise<{ run: object, signal?: string }>}
  */
 export async function handleTradeNodeLoop(run) {
   run = ensureTradeOffer(run);

@@ -45,6 +45,7 @@ function formatWeakList(weaknesses) {
 /**
  * 单次攻击段结算减韧 / 击破（仅敌方为目标）
  */
+/** @param {import('../types/battle.js').BattleContext | null} [battleCtx] */
 export function applyToughnessOnHit(attacker, defender, skill, logs, applyIncomingDamage, ctx = {}, battleCtx = null) {
   if (defender.isPlayer || (defender.maxToughness || 0) <= 0) return;
 

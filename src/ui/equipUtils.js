@@ -22,6 +22,7 @@ export function fmtStat(key, value) {
   return `${name}: ${chalk.yellow(valStr)}`;
 }
 
+/** @param {boolean | { equipped?: boolean; occupantName?: string }} [options] */
 export function fmtRelic(relic, options = false) {
   const opts = typeof options === 'boolean' ? { equipped: options } : (options || {});
   const tag = opts.equipped ? chalk.green(' [已装备]') : '';

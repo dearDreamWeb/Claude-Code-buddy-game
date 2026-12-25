@@ -8,6 +8,7 @@ import { processElementalStatuses } from './battleElemental.js';
 import { recoverEnemyToughnessAfterBreak } from './battleToughness.js';
 import { applyIncomingDamage } from './battleIncoming.js';
 import { ensureCombatantEnergy } from './battleSpEnergy.js';
+import type { Combatant } from '../types/battle.js';
 
 export { executeSkill, getAvailableSkills } from './battleSkill.js';
 export { aiChooseSkill } from './battleSkillAi.js';
@@ -15,8 +16,8 @@ export { applyIncomingDamage } from './battleIncoming.js';
 export { createCombatant } from './battleCombatant.js';
 export { getBossOpeningLogs, checkBossPhaseTransition } from './battleBoss.js';
 
-export function processActorTurnStart(combatant) {
-  const logs = [];
+export function processActorTurnStart(combatant: Combatant): string[] {
+  const logs: string[] = [];
   if (combatant.currentHp <= 0) return logs;
   recoverEnemyToughnessAfterBreak(combatant, logs);
   tickDotsAtTurnStart(combatant, applyIncomingDamage, logs);
@@ -31,8 +32,8 @@ export function processActorTurnStart(combatant) {
   return logs;
 }
 
-export function processActorTurnEnd(combatant) {
-  const logs = [];
+export function processActorTurnEnd(combatant: Combatant): string[] {
+  const logs: string[] = [];
   if (combatant.currentHp <= 0) return logs;
 
   for (const skillId in combatant.skillCooldowns) {
@@ -69,6 +70,6 @@ export function processActorTurnEnd(combatant) {
 }
 
 /** @deprecated 使用 processActorTurnEnd；保留兼容旧引用 */
-export function processTurnEnd(combatant) {
+export function processTurnEnd(combatant: Combatant): string[] {
   return processActorTurnEnd(combatant);
 }

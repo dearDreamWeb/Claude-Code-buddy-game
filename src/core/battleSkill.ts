@@ -41,8 +41,11 @@ import {
 import { runSkillScriptBefore, runSkillScriptAfter } from './skillScriptRuntime.js';
 import { applyEnvOutgoingDamage } from './battleEnvironment.js';
 import { computeWarpCrit, computeWarpHitCount } from './battleSkillWarp.js';
+import type { AvailableSkill, BattleContext, Combatant, SkillDefinition, SkillResult } from '../types/battle.js';
 
-function applySkillMpRegen(attacker, skill, logs) {
+const skillCatalog: Record<string, SkillDefinition> = SKILLS;
+
+function applySkillMpRegen(attacker: Combatant, skill: SkillDefinition, logs: string[]): void {
   if (skill.type === 'normal' || !attacker.skillMpRegen) return;
   const prevMp = attacker.currentMp;
   attacker.currentMp = Math.min(attacker.maxMp, attacker.currentMp + attacker.skillMpRegen);
@@ -51,14 +54,18 @@ function applySkillMpRegen(attacker, skill, logs) {
   }
 }
 
-export function getAvailableSkills(combatant, battleCtx = null) {
-  const available = [];
+/**
+ * @param {import('../types/battle.js').Combatant} combatant
+ * @param {import('../types/battle.js').BattleContext | null} [battleCtx]
+ */
+export function getAvailableSkills(combatant: Combatant, battleCtx: BattleContext | null = null): AvailableSkill[] {
+  const available: AvailableSkill[] = [];
   const uniqueSkillIds = [...new Set([
     ...combatant.skills,
     ...(combatant.ultimateSkill ? [combatant.ultimateSkill] : []),
   ])];
   for (const skillId of uniqueSkillIds) {
-    const skill = getEffectiveSkill(skillId, combatant) || SKILLS[skillId];
+    const skill: SkillDefinition | undefined = getEffectiveSkill(skillId, combatant) || skillCatalog[skillId];
     if (!skill || skill.type === 'passive') continue;
     const cd = combatant.skillCooldowns[skillId] || 0;
     if (cd > 0) continue;
@@ -74,14 +81,22 @@ export function getAvailableSkills(combatant, battleCtx = null) {
 }
 
 /**
- * @param {{ skipEnergyGain?: boolean }} [execOpts] — 插队终结技等为 true 时不触发本段技能的回能/击杀回能/普攻回点
+ * @param {import('../types/battle.js').Combatant} attacker
+ * @param {import('../types/battle.js').Combatant} defender
+ * @param {string} skillId
+ * @param {import('../types/battle.js').BattleContext | null} [battleCtx]
+ * @param {{ skipEnergyGain?: boolean } | null} [execOpts] - 插队终结技等为 true 时不触发本段技能的回能/击杀回能/普攻回点
+ * @returns {import('../types/battle.js').SkillResult}
  */
-export function executeSkill(attacker, defender, skillId, battleCtx = null, execOpts = null) {
-  const skill = getEffectiveSkill(skillId, attacker) || SKILLS[skillId];
+export function executeSkill(
+  attacker: Combatant, defender: Combatant, skillId: string,
+  battleCtx: BattleContext | null = null, execOpts: { skipEnergyGain?: boolean } | null = null,
+): SkillResult {
+  const skill: SkillDefinition | undefined = getEffectiveSkill(skillId, attacker) || skillCatalog[skillId];
   if (!skill) return { logs: [t('battle.skill.unknown')], damage: 0, hadCrit: false };
 
   const skipEnergyGain = Boolean(execOpts?.skipEnergyGain);
-  const logs = [];
+  const logs: string[] = [];
   let totalDamage = 0;
   let hadCrit = false;
 
@@ -213,7 +228,7 @@ export function executeSkill(attacker, defender, skillId, battleCtx = null, exec
         triggerLastStand(defender, logs);
         applyToughnessOnHit(attacker, defender, skill, logs, applyIncomingDamage, {}, battleCtx);
         const brokeNow = !defender.isPlayer && (defender.maxToughness || 0) > 0
-          && toughBeforeHit > 0 && defender.toughness === 0;
+          && (toughBeforeHit ?? 0) > 0 && defender.toughness === 0;
         if (!defender.isPlayer && defender.isBroken && (defender.maxToughness || 0) > 0
           && defender.toughness === 0 && !brokeNow) {
           const sbMult = Math.max(0, (attacker.breakDmg || 0) * SUPER_BREAK_BREAK_DMG_COEFF
@@ -289,7 +304,7 @@ export function executeSkill(attacker, defender, skillId, battleCtx = null, exec
       applyPrimaryModifier(attacker, defender, skill.effect, logs);
       applySecondaryModifiers(attacker, defender, skill.effect, logs);
       applyElementalAnomaly(attacker, defender, skill, logs, applyIncomingDamage);
-      if (skill.effect.healPercent) {
+      if (skill.effect?.healPercent) {
         const healAmt = Math.floor(attacker.maxHp * skill.effect.healPercent);
         attacker.currentHp = Math.min(attacker.maxHp, attacker.currentHp + healAmt);
         logs.push(t('battle.heal.generic', { name: attacker.name, n: healAmt }));

@@ -3,11 +3,12 @@
  */
 
 import { createBattleEventBus } from './battleEventBus.js';
+import type { BattleContext } from '../types/battle.js';
 
 export const DEFAULT_MAX_SP = 5;
 export const DEFAULT_START_SP = 3;
 
-export function createBattleResourceContext(overrides = {}) {
+export function createBattleResourceContext(overrides: Partial<BattleContext> = {}): BattleContext {
   return {
     playerSp: overrides.playerSp ?? DEFAULT_START_SP,
     maxPlayerSp: overrides.maxPlayerSp ?? DEFAULT_MAX_SP,
@@ -17,15 +18,17 @@ export function createBattleResourceContext(overrides = {}) {
   };
 }
 
-export function getSp(attacker, ctx) {
+type BattleSide = { isPlayer: boolean };
+
+export function getSp(attacker: BattleSide, ctx: BattleContext): number {
   return attacker.isPlayer ? ctx.playerSp : ctx.enemySp;
 }
 
-export function getMaxSp(attacker, ctx) {
+export function getMaxSp(attacker: BattleSide, ctx: BattleContext): number {
   return attacker.isPlayer ? ctx.maxPlayerSp : ctx.maxEnemySp;
 }
 
-export function addSp(attacker, ctx, amount) {
+export function addSp(attacker: BattleSide, ctx: BattleContext, amount: number): void {
   if (attacker.isPlayer) {
     ctx.playerSp = Math.min(ctx.maxPlayerSp, ctx.playerSp + amount);
   } else {
@@ -33,7 +36,7 @@ export function addSp(attacker, ctx, amount) {
   }
 }
 
-export function consumeSp(attacker, ctx, amount) {
+export function consumeSp(attacker: BattleSide, ctx: BattleContext, amount: number): boolean {
   if (amount <= 0) return true;
   if (getSp(attacker, ctx) < amount) return false;
   if (attacker.isPlayer) ctx.playerSp -= amount;

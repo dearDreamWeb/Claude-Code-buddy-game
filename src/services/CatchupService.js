@@ -13,7 +13,7 @@ function daysBetween(dateStrA, dateStrB) {
   if (!dateStrA || !dateStrB) return 0;
   const a = new Date(dateStrA + 'T00:00:00');
   const b = new Date(dateStrB + 'T00:00:00');
-  return Math.floor((b - a) / (1000 * 60 * 60 * 24));
+  return Math.floor((b.getTime() - a.getTime()) / (1000 * 60 * 60 * 24));
 }
 
 export class CatchupService {

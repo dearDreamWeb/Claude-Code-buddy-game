@@ -30,7 +30,7 @@ export function isConsecutiveDay(prevDateStr, curDateStr) {
   const [curYear, curMonth, curDay] = curDateStr.split('-').map(Number);
   const prev = new Date(prevYear, prevMonth - 1, prevDay);
   const cur = new Date(curYear, curMonth - 1, curDay);
-  const diff = (cur - prev) / (1000 * 60 * 60 * 24);
+  const diff = (cur.getTime() - prev.getTime()) / (1000 * 60 * 60 * 24);
 
   return diff === 1;
 }

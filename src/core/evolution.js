@@ -26,8 +26,8 @@ export function getNextRarity(currentRarity) {
 
 /**
  * 检查宠物是否满足进化条件
- * @param {object} pet - 宠物数据
- * @returns {{ canEvolve: boolean, missing: string[] }}
+ * @param {import('../types/game.js').Pet} pet - 宠物数据
+ * @returns {{ canEvolve: boolean, missing: string[], nextRarity?: string }}
  */
 export function checkEvolutionRequirements(pet) {
   const nextRarity = getNextRarity(pet.rarity);

@@ -13,9 +13,15 @@
     "README.md"
   ],
   "scripts": {
-    "start": "node bin/pet-game.js",
-    "debug": "node --inspect bin/pet-game.js",
-    "build": "node build.js",
+    "start": "tsx bin/pet-game.js",
+    "debug": "tsx --inspect bin/pet-game.js",
+    "test": "tsx --test",
+    "lint": "eslint src bin tests scripts build.js eslint.config.js",
+    "typecheck": "tsc -p tsconfig.json",
+    "checkjs": "node scripts/check-js.mjs",
+    "checkjs:report": "tsc -p tsconfig.checkjs.json",
+    "check": "npm run lint && npm run typecheck && npm run checkjs && npm test",
+    "build": "npm run lint && npm run typecheck && npm run checkjs && node build.js",
     "prepublishOnly": "npm run build"
   },
   "engines": {
@@ -38,12 +44,22 @@
     "iconv-lite": "^0.6.3",
     "inquirer": "^9.3.7",
     "ora": "^8.1.1",
+    "rxjs": "7.8.2",
     "terminal-image": "^4.2.0",
     "uuid": "^10.0.0"
   },
   "devDependencies": {
+    "@types/inquirer": "^9.0.10",
+    "@types/node": "^18.19.130",
+    "@types/uuid": "^10.0.0",
+    "@typescript-eslint/eslint-plugin": "8.46.4",
+    "@typescript-eslint/parser": "8.46.4",
     "esbuild": "^0.24.0",
-    "javascript-obfuscator": "^5.4.1"
+    "eslint": "9.39.1",
+    "globals": "16.5.0",
+    "javascript-obfuscator": "^5.4.1",
+    "tsx": "4.21.0",
+    "typescript": "~5.9.3"
   },
   "keywords": [
     "cli",

@@ -3,6 +3,7 @@
  */
 
 import { t } from '../i18n/index.js';
+import type { BattleEvent, BattleEventBus, BattleEventPayloads, BattleEventType } from '../types/battle.js';
 
 export const BATTLE_EVENT_TYPES = {
   FOLLOW_UP: 'follow_up',
@@ -14,17 +15,18 @@ export const BATTLE_EVENT_TYPES = {
   ACTION_DELAY: 'action_delay',
   DOT_DETONATE: 'dot_detonate',
   SUMMON_SYNERGY: 'summon_synergy',
-};
+} as const;
 
-export function createBattleEventBus() {
-  const history = [];
+export function createBattleEventBus(): BattleEventBus {
+  const history: BattleEvent[] = [];
   return {
     /**
      * @returns {string} 可直接 push 到战斗日志的一行
      */
-    emit(type, payload = {}) {
-      const line = formatBattleEventLine(type, payload);
-      if (line) history.push({ type, payload, line, t: Date.now() });
+    emit<K extends BattleEventType>(type: K, payload?: BattleEventPayloads[K]) {
+      const fields = payload ?? {};
+      const line = formatBattleEventLine(type, fields);
+      if (line) history.push({ type, payload: fields, line, t: Date.now() } as BattleEvent);
       return line || '';
     },
     getHistory() {
@@ -33,7 +35,12 @@ export function createBattleEventBus() {
   };
 }
 
-function formatBattleEventLine(type, p) {
+type EventFields = {
+  ally?: string; target?: string; defender?: string; attacker?: string;
+  dmg?: number; extra?: number; ratio?: number; name?: string; bonus?: number;
+};
+
+function formatBattleEventLine(type: BattleEventType, p: EventFields): string {
   switch (type) {
     case BATTLE_EVENT_TYPES.FOLLOW_UP:
       return t('battle.event.follow', { ally: p.ally || '?', t: p.target || '?' });

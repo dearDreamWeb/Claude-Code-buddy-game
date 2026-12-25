@@ -100,6 +100,7 @@ function labelDot(type) {
   return key ? t(key) : type;
 }
 
+/** @param {import('../types/battle.js').BattleContext | null} [battleCtx] */
 export function detonateDotsOnTarget(defender, attacker, mult, applyIncomingDamage, logs, battleCtx = null) {
   const stacks = ensureDotStacks(defender);
   let sum = 0;

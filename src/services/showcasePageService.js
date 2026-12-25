@@ -3,7 +3,7 @@
  */
 
 import { analyzeBuild, buildSynergyLines } from './BuildAnalysisService.js';
-import { detectArchetypeScores, pickPrimaryArchetype } from './archetypeDetect.js';
+import { detectArchetypeScores, pickPrimaryArchetype, ARCHETYPE_LABELS } from './archetypeDetect.js';
 import { buildUnitLinkageProfile } from '../config/unitLinkageRegistry.js';
 import { ENEMY_TEMPLATES } from '../config/enemies.config.js';
 import { getPathLabel, inferEnemyPath } from '../config/paths.config.js';
@@ -21,7 +21,7 @@ export function buildPetShowcaseLines(pet, inventory, allPets) {
     link ? `联动 ID：${link.unitId} ｜ 技能包：${link.skillPack?.slice(0, 6).join('、')}等` : '',
     link ? `语义标签：${link.semanticTags?.join(' / ') || '—'}` : '',
     link ? `光锥适配：${link.lcFitNotes}` : '',
-    `推荐队友：与编队共鸣分析一致，优先补「${primary?.label || '均衡'}」缺位`,
+    `推荐队友：与编队共鸣分析一致，优先补「${ARCHETYPE_LABELS[primary] || '均衡'}」缺位`,
   ];
   return lines.filter(Boolean);
 }

@@ -29,35 +29,35 @@ export function createTurnRenderer() {
   return async (turnLogs) => {
     for (const line of turnLogs) {
       printBattleLog([line]);
-      const t = typeof line === 'string' ? line.trimStart() : '';
-      if (t.includes('── 第') || /^──\s*Turn\s+\d/i.test(t) || line === '【回合结束】' || line === '【Round End】' || t.startsWith('【战斗结束】') || t.startsWith('【Battle End】')) {
+      const trimmedLine = typeof line === 'string' ? line.trimStart() : '';
+      if (trimmedLine.includes('── 第') || /^──\s*Turn\s+\d/i.test(trimmedLine) || line === '【回合结束】' || line === '【Round End】' || trimmedLine.startsWith('【战斗结束】') || trimmedLine.startsWith('【Battle End】')) {
         await sleep(phaseDelay);
-      } else if (t.startsWith('── 行动 #') || /^──\s*Action\s*#/i.test(t)) {
+      } else if (trimmedLine.startsWith('── 行动 #') || /^──\s*Action\s*#/i.test(trimmedLine)) {
         await sleep(phaseDelay);
-      } else if (t.startsWith('【蓄力】') || t.startsWith('【蓄势】') || t.startsWith('【技能宣言】') || t.startsWith('【Charge】') || t.startsWith('【Build-up】') || t.startsWith('【Cast】')) {
+      } else if (trimmedLine.startsWith('【蓄力】') || trimmedLine.startsWith('【蓄势】') || trimmedLine.startsWith('【技能宣言】') || trimmedLine.startsWith('【Charge】') || trimmedLine.startsWith('【Build-up】') || trimmedLine.startsWith('【Cast】')) {
         await sleep(dramaticDelay);
       } else if (
-        t.startsWith('【行动值·插队终结技】')
-        || t.startsWith('【行动值·追击补位】')
-        || t.startsWith('【行动值·再动补位】')
-        || t.startsWith('【行动条·插队终结技】')
-        || t.startsWith('【行动条·追击补位】')
-        || t.startsWith('【行动条·再动补位】')
-        || (t.startsWith('【AV·') && t.includes('Queue Ult'))
-        || (t.startsWith('【AV·') && (t.includes('Follow-up') || t.includes('Re-act')))
-        || t.startsWith('【终结技激活】')
-        || t.startsWith('【终结技施放】')
-        || t.startsWith('【终结技喊话】')
-        || t.startsWith('【战技喊话】')
-        || t.startsWith('【秘技喊话】')
-        || t.startsWith('【战斗胜利】')
-        || t.startsWith('【击破】')
-        || t.startsWith('【Break】')
-        || t.startsWith('【韧性】')
-        || t.startsWith('【Tgh】')
+        trimmedLine.startsWith('【行动值·插队终结技】')
+        || trimmedLine.startsWith('【行动值·追击补位】')
+        || trimmedLine.startsWith('【行动值·再动补位】')
+        || trimmedLine.startsWith('【行动条·插队终结技】')
+        || trimmedLine.startsWith('【行动条·追击补位】')
+        || trimmedLine.startsWith('【行动条·再动补位】')
+        || (trimmedLine.startsWith('【AV·') && trimmedLine.includes('Queue Ult'))
+        || (trimmedLine.startsWith('【AV·') && (trimmedLine.includes('Follow-up') || trimmedLine.includes('Re-act')))
+        || trimmedLine.startsWith('【终结技激活】')
+        || trimmedLine.startsWith('【终结技施放】')
+        || trimmedLine.startsWith('【终结技喊话】')
+        || trimmedLine.startsWith('【战技喊话】')
+        || trimmedLine.startsWith('【秘技喊话】')
+        || trimmedLine.startsWith('【战斗胜利】')
+        || trimmedLine.startsWith('【击破】')
+        || trimmedLine.startsWith('【Break】')
+        || trimmedLine.startsWith('【韧性】')
+        || trimmedLine.startsWith('【Tgh】')
       ) {
         await sleep(dramaticDelay);
-      } else if (t.startsWith('【我方行动】') || t.startsWith('【敌方行动】') || t.startsWith('【先手判定】') || t.startsWith('【Initiative】')) {
+      } else if (trimmedLine.startsWith('【我方行动】') || trimmedLine.startsWith('【敌方行动】') || trimmedLine.startsWith('【先手判定】') || trimmedLine.startsWith('【Initiative】')) {
         await sleep(actionDelay);
       } else {
         await sleep(lineDelay);

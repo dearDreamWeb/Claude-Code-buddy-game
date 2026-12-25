@@ -35,7 +35,7 @@ function pickEnemyPool(level, elite) {
 }
 
 /**
- * @returns {{ ok: boolean, message?: string, report?: object, resources?: object }}
+ * @returns {Promise<{ ok: boolean, message?: string, report?: object, resources?: import('../types/game.js').Resources, newResources?: import('../types/game.js').Resources, updatedPets?: import('../types/game.js').Pet[] }>}
  */
 export async function runEndgameMode(modeId, saveData, teamPets, renderTurn) {
   const mode = ENDGAME_MODES[modeId];
@@ -200,9 +200,11 @@ async function runFiction(mode, teamPets, resources, level, optsBase, renderTurn
     label: '虚构叙事',
   };
 
+  const newResources = ResourceService.add(resources, { gold: bonusGold });
   return {
     ok: true,
-    resources: ResourceService.add(resources, { gold: bonusGold }),
+    resources: newResources,
+    newResources,
     report,
     updatedPets: settlement.updatedPets,
   };

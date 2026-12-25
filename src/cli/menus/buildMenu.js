@@ -111,7 +111,7 @@ async function handleSkillUpgrade(saveData, pet) {
   }
 
   const sorted = [...skills].sort((a, b) => {
-    const o = (t) => ({ normal: 0, active: 1, buff: 2, debuff: 3, heal: 4, ultimate: 5 }[t] ?? 9);
+    const o = (type) => ({ normal: 0, active: 1, buff: 2, debuff: 3, heal: 4, ultimate: 5 }[type] ?? 9);
     return o(a.type) - o(b.type);
   });
 

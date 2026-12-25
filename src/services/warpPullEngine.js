@@ -73,7 +73,7 @@ function beginnerRoll5(rng) {
 }
 
 /**
- * @returns {{ tier, reward: object, nextPity5: number, nextPity4: number, guaranteeChar?: boolean, guaranteeLc?: boolean }}
+ * @returns {{ tier: number, reward: object, nextPity5: number, nextPity4: number, guaranteeNext: boolean }}
  */
 export function simulatePull(ctx) {
   const {

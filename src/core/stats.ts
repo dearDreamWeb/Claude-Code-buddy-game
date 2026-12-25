@@ -4,6 +4,18 @@
  */
 
 import { RARITY_MULTIPLIER } from '../config/game.config.js';
+import type { BattleModifier } from '../types/battle.js';
+
+interface BaseStats {
+  hp: number;
+  atk: number;
+  def: number;
+  spd: number;
+  crit: number;
+  critDmg: number;
+  elementAffinity?: number;
+  growth?: number;
+}
 
 /** 等级系数（每级增长比例） */
 const LEVEL_COEFFICIENT = 0.015;
@@ -15,8 +27,9 @@ const LEVEL_COEFFICIENT = 0.015;
  * @param {string} rarity - 稀有度
  * @returns {number}
  */
-export function calcStat(baseValue, level, rarity) {
-  const rarityMult = RARITY_MULTIPLIER[rarity] || 1.0;
+export function calcStat(baseValue: number, level: number, rarity: string): number {
+  const multipliers: Record<string, number> = RARITY_MULTIPLIER;
+  const rarityMult = multipliers[rarity] || 1.0;
   return Math.floor(baseValue * (1 + LEVEL_COEFFICIENT * (level - 1) * rarityMult));
 }
 
@@ -27,7 +40,7 @@ export function calcStat(baseValue, level, rarity) {
  * @param {string} rarity - 稀有度
  * @returns {object} 计算后的属性对象
  */
-export function calcAllStats(baseStats, level, rarity) {
+export function calcAllStats(baseStats: BaseStats, level: number, rarity: string) {
   return {
     hp: calcStat(baseStats.hp, level, rarity),
     atk: calcStat(baseStats.atk, level, rarity),
@@ -35,7 +48,7 @@ export function calcAllStats(baseStats, level, rarity) {
     spd: calcStat(baseStats.spd, level, rarity),
     crit: Math.min(baseStats.crit + Math.floor(level * 0.05), 75), // 暴击率上限75%
     critDmg: baseStats.critDmg + Math.floor(level * 0.3),          // 暴击伤害随等级微增
-    elementAffinity: Math.min(baseStats.elementAffinity + Math.floor(level * 0.1), 100),
+    elementAffinity: Math.min((baseStats.elementAffinity ?? 0) + Math.floor(level * 0.1), 100),
     growth: baseStats.growth,
   };
 }
@@ -46,14 +59,15 @@ export function calcAllStats(baseStats, level, rarity) {
  * @param {Array} buffs - buff 列表 [{stat, value, duration}]
  * @returns {object} 应用 buff 后的属性
  */
-export function applyBuffs(stats, buffs) {
-  const result = { ...stats };
+export function applyBuffs<T extends Record<string, number | undefined>>(stats: T, buffs: BattleModifier[]): T {
+  const result: Record<string, number | undefined> = { ...stats };
   for (const buff of buffs) {
-    if (buff.duration > 0 && result[buff.stat] !== undefined) {
-      result[buff.stat] = Math.floor(result[buff.stat] * (1 + buff.value));
+    const value = result[buff.stat];
+    if (buff.duration > 0 && value !== undefined) {
+      result[buff.stat] = Math.floor(value * (1 + buff.value));
     }
   }
-  return result;
+  return { ...stats, ...result };
 }
 
 /**
@@ -67,7 +81,7 @@ export function applyBuffs(stats, buffs) {
  * @param {number} defPenetration - 防御穿透（0-1）
  * @returns {{ damage, isCrit }}
  */
-export function calcDamage(atk, def, damageMult, critRate, critDmg, elementMult = 1.0, defPenetration = 0) {
+export function calcDamage(atk: number, def: number, damageMult: number, critRate: number, critDmg: number, elementMult = 1.0, defPenetration = 0): { damage: number; isCrit: boolean } {
   const effectiveDef = def * (1 - defPenetration);
   const baseDamage = Math.max(1, atk * damageMult - effectiveDef * 0.5);
   const isCrit = Math.random() * 100 < critRate;

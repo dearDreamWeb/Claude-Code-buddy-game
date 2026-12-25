@@ -2,7 +2,17 @@
  * 受击伤害与护盾结算（供 battleSkill / DoT / 击破等复用）
  */
 
-export function applyIncomingDamage(defender, amount) {
+interface DamageTarget {
+  isPlayer: boolean;
+  currentHp: number;
+  shield: number;
+  ignoreDamage?: boolean;
+  untargetable?: boolean;
+  _envIncomingMult?: number;
+  _envDamageTakenMult?: number;
+}
+
+export function applyIncomingDamage(defender: DamageTarget, amount: number): { hpDamage: number; absorbed: number; shieldBroken: boolean } {
   if (defender.ignoreDamage || defender.untargetable) {
     return { hpDamage: 0, absorbed: 0, shieldBroken: false };
   }

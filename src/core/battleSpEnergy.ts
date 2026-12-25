@@ -4,6 +4,25 @@
 
 import { t } from '../i18n/index.js';
 import { addSp, consumeSp, getSp, getMaxSp } from './battleResourceContext.js';
+import type { BattleContext } from '../types/battle.js';
+
+interface EnergyUnit {
+  currentEnergy?: number;
+  maxEnergy?: number;
+}
+
+interface ActingUnit extends EnergyUnit {
+  name: string;
+  isPlayer: boolean;
+  currentHp: number;
+  isSummon?: boolean;
+  warpEnergyRegenMult?: number;
+}
+
+interface SkillCost {
+  type: string;
+  spCost?: number | null;
+}
 
 export const DEFAULT_MAX_ENERGY = 100;
 /** HSR 口径：每次行动一次性回能；非按 hit 计 */
@@ -17,23 +36,23 @@ export const ENERGY_ON_KILL = 10;
 export const ENERGY_ON_HIT_ATTACK = 20;
 export const ENERGY_ON_HIT_TAKEN = 10;
 
-export function getSpCost(skill) {
+export function getSpCost(skill: SkillCost | null | undefined): number {
   if (!skill) return 0;
   if (skill.type === 'normal' || skill.type === 'passive' || skill.type === 'ultimate') return 0;
   return skill.spCost != null ? skill.spCost : 1;
 }
 
-export function ensureCombatantEnergy(unit) {
+export function ensureCombatantEnergy<T extends EnergyUnit>(unit: T): asserts unit is T & Required<EnergyUnit> {
   if (unit.maxEnergy == null) unit.maxEnergy = DEFAULT_MAX_ENERGY;
   if (unit.currentEnergy == null) unit.currentEnergy = 0;
 }
 
-export function addEnergy(unit, amount) {
+export function addEnergy(unit: EnergyUnit, amount: number): void {
   ensureCombatantEnergy(unit);
   unit.currentEnergy = Math.min(unit.maxEnergy, unit.currentEnergy + amount);
 }
 
-export function canAffordSkill(attacker, skill, battleCtx) {
+export function canAffordSkill(attacker: ActingUnit, skill: SkillCost, battleCtx: BattleContext): boolean {
   ensureCombatantEnergy(attacker);
   if (skill.type === 'ultimate') {
     return attacker.currentEnergy >= attacker.maxEnergy;
@@ -46,7 +65,7 @@ export function canAffordSkill(attacker, skill, battleCtx) {
 /**
  * 尝试扣除战技点或能量；成功则返回 true
  */
-export function commitSkillCost(attacker, skill, battleCtx) {
+export function commitSkillCost(attacker: ActingUnit, skill: SkillCost, battleCtx: BattleContext): boolean {
   ensureCombatantEnergy(attacker);
   if (skill.type === 'ultimate') {
     if (attacker.currentEnergy < attacker.maxEnergy) return false;
@@ -58,7 +77,7 @@ export function commitSkillCost(attacker, skill, battleCtx) {
   return consumeSp(attacker, battleCtx, cost);
 }
 
-export function grantSpOnNormal(attacker, battleCtx, logs) {
+export function grantSpOnNormal(attacker: ActingUnit, battleCtx: BattleContext, logs: string[]): void {
   const prev = getSp(attacker, battleCtx);
   addSp(attacker, battleCtx, 1);
   const next = getSp(attacker, battleCtx);
@@ -78,7 +97,7 @@ export function grantSpOnNormal(attacker, battleCtx, logs) {
  *   普攻 +20 / 战技 +30 / 终结技 +5 / 受击 +10
  * skillType 取自 skill.type：'normal' | 'active' | 'ultimate' | 其他（同战技处理）
  */
-export function grantEnergyFromAction(attacker, defender, battleCtx, skillType, totalHpDamage, logs) {
+export function grantEnergyFromAction(attacker: ActingUnit, defender: ActingUnit, battleCtx: BattleContext | null, skillType: string, totalHpDamage: number, logs: string[]): void {
   if (!battleCtx) return;
   ensureCombatantEnergy(attacker);
   ensureCombatantEnergy(defender);
@@ -116,11 +135,11 @@ export function grantEnergyFromAction(attacker, defender, battleCtx, skillType, 
 }
 
 /** @deprecated 向后兼容：转发到 grantEnergyFromAction（按行动一次） */
-export function grantEnergyFromHits(attacker, defender, battleCtx, _hitCount, totalHpDamage, logs) {
+export function grantEnergyFromHits(attacker: ActingUnit, defender: ActingUnit, battleCtx: BattleContext | null, _hitCount: number, totalHpDamage: number, logs: string[]): void {
   grantEnergyFromAction(attacker, defender, battleCtx, 'active', totalHpDamage, logs);
 }
 
-export function grantEnergyOnKill(killer, battleCtx, logs) {
+export function grantEnergyOnKill(killer: ActingUnit, battleCtx: BattleContext | null, logs: string[]): void {
   if (!battleCtx) return;
   ensureCombatantEnergy(killer);
   const before = killer.currentEnergy;

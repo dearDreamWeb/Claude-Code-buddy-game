@@ -10,13 +10,24 @@
 import fs from 'fs';
 import path from 'path';
 import { validateSave, VERDICT } from '../utils/saveValidation.js';
+import type { SaveVerdict } from '../utils/saveValidation.js';
 import { getDataDir, ensureDataDir } from '../utils/path.js';
+import type { SaveData } from '../types/game.js';
+
+interface IntegrityResult {
+  saveData: SaveData;
+  verdict: SaveVerdict;
+  reasons: string[];
+  wasReset: boolean;
+  wasFlagged: boolean;
+  backupPath: string | null;
+}
 
 /**
  * 备份被篡改的存档到 ~/.pet-cli/save.tampered-<timestamp>.json
  * @param {string} rawContent - 原始文件内容（字符串）
  */
-function backupTamperedSave(rawContent) {
+function backupTamperedSave(rawContent: string | Buffer): string | null {
   try {
     ensureDataDir();
     const ts = new Date().toISOString().replace(/[:.]/g, '-');
@@ -44,7 +55,7 @@ function backupTamperedSave(rawContent) {
  *   backupPath: string|null // 备份路径
  * }}
  */
-export function checkIntegrity(saveData, rawContent, savePath, nowTs = Date.now()) {
+export function checkIntegrity(saveData: SaveData, rawContent: string | Buffer | null, savePath: string, nowTs = Date.now()): IntegrityResult {
   const { verdict, reasons } = validateSave(saveData, nowTs);
 
   if (verdict === VERDICT.CLEAN) {
@@ -59,7 +70,7 @@ export function checkIntegrity(saveData, rawContent, savePath, nowTs = Date.now(
     verdict,
     reasons,
     wasReset: false,
-    wasFlagged: verdict !== VERDICT.CLEAN,
+    wasFlagged: true,
     backupPath,
   };
 }

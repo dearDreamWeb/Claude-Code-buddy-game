@@ -21,27 +21,30 @@ import {
 } from '../core/battleEnvironment.js';
 import { t } from '../i18n/index.js';
 import { buildTeamBattleStateLines } from './teamBattleRunnerUi.js';
+import type { BattleContext, BattleRenderer, Combatant, TeamBattleResult } from '../types/battle.js';
+import type { Pet } from '../types/game.js';
 
 const MAX_ACTIONS = 320;
+const skillCatalog: Record<string, { targetSide?: string }> = SKILLS;
 
-function pickTarget(units) {
+function pickTarget(units: Combatant[]): Combatant {
   const pool = units.filter(u => !u.untargetable);
   const base = pool.length ? pool : units;
   return [...base].sort((a, b) => a.currentHp - b.currentHp || b.spd - a.spd)[0];
 }
 
-function pickAllyForBuff(playerCombatants, playerSummons, self) {
+function pickAllyForBuff(playerCombatants: Combatant[], playerSummons: Combatant[], self: Combatant): Combatant {
   const pool = [...playerCombatants, ...playerSummons]
     .filter(u => u && u.currentHp > 0 && u !== self && !u.untargetable);
   if (pool.length === 0) return self;
   return pool.sort((a, b) => b.atk - a.atk)[0];
 }
 
-function pruneFrontline(frontline) {
+function pruneFrontline(frontline: Combatant[]): Combatant[] {
   return frontline.filter(unit => unit.currentHp > 0);
 }
 
-function autoSelectPlayerSkill(player, enemy, battleCtx) {
+function autoSelectPlayerSkill(player: Combatant, enemy: Combatant, battleCtx: BattleContext): string {
   const available = getAvailableSkills(player, battleCtx);
   if (available.length === 0) return 'basic_attack';
   const heal = available.find(skill => skill.type === 'heal');
@@ -53,7 +56,11 @@ function autoSelectPlayerSkill(player, enemy, battleCtx) {
   return available[0].id;
 }
 
-export async function runTeamBattle(playerCombatants, enemyFrontline, enemyReserve, onTurn = null, options = {}) {
+export async function runTeamBattle(
+  playerCombatants: Combatant[], enemyFrontline: Combatant[], enemyReserve: Combatant[],
+  onTurn: BattleRenderer | null = null,
+  options: { maxFrontEnemies?: number; battleCtx?: BattleContext; teamPets?: Pet[] } = {},
+): Promise<TeamBattleResult> {
   const { maxFrontEnemies = 5 } = options;
   const battleCtx = options.battleCtx ?? createBattleResourceContext();
   if (options.teamPets) battleCtx.teamPets = options.teamPets;
@@ -62,8 +69,8 @@ export async function runTeamBattle(playerCombatants, enemyFrontline, enemyReser
   battleCtx._enemyFrontline = enemyFrontline;
   battleCtx._enemySummons = null;
 
-  const playerSummons = [];
-  const enemySummons = [];
+  const playerSummons: Combatant[] = [];
+  const enemySummons: Combatant[] = [];
   battleCtx.summonState = { playerSummons, enemySummons };
   battleCtx._playerSummons = playerSummons;
   battleCtx._enemySummons = enemySummons;
@@ -97,19 +104,20 @@ export async function runTeamBattle(playerCombatants, enemyFrontline, enemyReser
     battleCtx.playerSp = Math.min(battleCtx.maxPlayerSp, battleCtx.playerSp + 2);
   }
 
-  const allLogs = [];
+  const allLogs: string[] = [];
   let actionIdx = 0;
 
-  const refillEnemies = (frontline, reserve, logs) => {
+  const refillEnemies = (frontline: Combatant[], reserve: Combatant[], logs: string[]) => {
     while (frontline.length < maxFrontEnemies && reserve.length > 0) {
       const nextEnemy = reserve.shift();
+      if (!nextEnemy) break;
       frontline.push(nextEnemy);
       logs.push(t('battle.summon.reinforce', { name: nextEnemy.name }));
     }
   };
 
-  const emitLogs = async (...items) => {
-    const lines = items.flat().filter(Boolean);
+  const emitLogs = async (...items: (string | string[] | null | undefined)[]) => {
+    const lines = items.flat().filter((line): line is string => Boolean(line));
     if (lines.length === 0) return;
     allLogs.push(...lines);
     if (onTurn) await onTurn(lines);
@@ -211,7 +219,7 @@ export async function runTeamBattle(playerCombatants, enemyFrontline, enemyReser
 
     const tempTarget = pickTarget(opponents);
     const skillId = actor.isPlayer ? autoSelectPlayerSkill(actor, tempTarget, battleCtx) : aiChooseSkill(actor, tempTarget, battleCtx);
-    const skillPreview = getEffectiveSkill(skillId, actor) || SKILLS[skillId];
+    const skillPreview = getEffectiveSkill(skillId, actor) || skillCatalog[skillId];
     let target = tempTarget;
     if (actor.isPlayer && skillPreview?.targetSide === 'ally') {
       target = pickAllyForBuff(playerCombatants, playerSummons, actor);
@@ -288,6 +296,6 @@ export async function runTeamBattle(playerCombatants, enemyFrontline, enemyReser
   };
 }
 
-function getLiving(units) {
+function getLiving(units: Combatant[]): Combatant[] {
   return units.filter(unit => unit.currentHp > 0);
 }

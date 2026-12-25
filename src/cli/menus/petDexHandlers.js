@@ -39,7 +39,7 @@ export async function handlePetDex(saveData) {
   if (series === 'back') return saveData;
 
   saveData = updateCollectionViewState(saveData, { petSeries: series });
-  const templates = series === 'all' ? ALL_TEMPLATES : ALL_TEMPLATES.filter(t => t.series === series);
+  const templates = series === 'all' ? ALL_TEMPLATES : ALL_TEMPLATES.filter(template => template.series === series);
 
   console.log(chalk.bold.cyan(`\n── 宠物图鉴 · ${series === 'all' ? '全部系列' : getCollectionSeriesName(series)} ──`));
   printPetDexList(templates, ownedSpeciesIds, saveData.pets);

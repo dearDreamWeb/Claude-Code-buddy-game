@@ -6,11 +6,15 @@ import { v4 as uuidv4 } from 'uuid';
 import { INITIAL_RESOURCES, MOOD } from '../config/game.config.js';
 import { todayStr, now, getWeeklyResetStart } from '../utils/time.js';
 import { TEAM_SIZE, DEFAULT_TEAM_NAME } from '../services/TeamService.js';
+import type {
+  BossRecord, ChallengeRecords, CollectionViewState, DailyData, EndgameState,
+  EquipmentSlots, Inventory, Pet, PetTemplate, Player, RelicRef, SaveData, Talent, WarpState,
+} from '../types/game.js';
 
 /** v1.0.47 起仅接受此版本；旧档不迁移 */
 export const SAVE_VERSION = 14;
 
-export function createEmptyEquipmentSlots() {
+export function createEmptyEquipmentSlots<T = string>(): EquipmentSlots<T> {
   return {
     head: null,
     hand: null,
@@ -21,7 +25,7 @@ export function createEmptyEquipmentSlots() {
   };
 }
 
-export function createEmptyInventory() {
+export function createEmptyInventory(): Inventory {
   return {
     relics: [],
     lightCones: [],
@@ -31,7 +35,7 @@ export function createEmptyInventory() {
 /**
  * 创建新玩家数据
  */
-export function createPlayer(name) {
+export function createPlayer(name: string): Player {
   return {
     id: uuidv4(),
     name,
@@ -53,7 +57,7 @@ export function createPlayer(name) {
  * @param {string} rarity - 稀有度
  * @param {string} personality - 性格
  */
-export function createPet(template, petName, rarity, personality) {
+export function createPet(template: PetTemplate, petName: string, rarity: string, personality: string): Pet {
   return {
     id: uuidv4(),
     name: petName,
@@ -81,7 +85,7 @@ export function createPet(template, petName, rarity, personality) {
     specialization: 'balanced',
     talents: generateTalents(rarity),
     equippedRelics: createEmptyEquipmentSlots(),
-    equippedRelicRefs: createEmptyEquipmentSlots(),
+    equippedRelicRefs: createEmptyEquipmentSlots<RelicRef>(),
     equippedLightCone: null,
     equippedLightConeRef: null,
     breakthroughStage: 0,
@@ -96,8 +100,8 @@ export function createPet(template, petName, rarity, personality) {
 /**
  * 根据稀有度生成天赋
  */
-export function generateTalents(rarity) {
-  const talentPool = {
+export function generateTalents(rarity: string): Talent[] {
+  const talentPool: Record<string, Talent[]> = {
     common: [
       { id: 'exp_bonus', name: '经验加成', description: '获得经验 +10%', value: 0.1 },
     ],
@@ -137,7 +141,7 @@ export function generateTalents(rarity) {
 /**
  * 创建 Boss 挑战记录
  */
-export function createBossRecord() {
+export function createBossRecord(): BossRecord {
   return {
     dailyBoss: {
       lastChallengeTime: 0,
@@ -156,7 +160,7 @@ export function createBossRecord() {
 /**
  * 创建每日任务数据
  */
-export function createDailyData(date) {
+export function createDailyData(date: string): DailyData {
   return {
     date,
     checkedIn: false,
@@ -169,7 +173,7 @@ export function createDailyData(date) {
   };
 }
 
-export function createChallengeRecords(ts = now()) {
+export function createChallengeRecords(ts = now()): ChallengeRecords {
   const weeklyPeriodKey = String(getWeeklyResetStart(ts, 1, 4));
   const dungeonBestTiers = {
     relic_realm: 0,
@@ -213,7 +217,7 @@ export function createChallengeRecords(ts = now()) {
   };
 }
 
-export function createCollectionViewState() {
+export function createCollectionViewState(): CollectionViewState {
   return {
     lastSection: 'overview',
     petSeries: 'all',
@@ -221,7 +225,7 @@ export function createCollectionViewState() {
   };
 }
 
-export function createEndgameState() {
+export function createEndgameState(): EndgameState {
   return {
     periodKey: '',
     chaos: { bestStars: 0, bestTurns: 9999, attempts: 0 },
@@ -230,7 +234,7 @@ export function createEndgameState() {
   };
 }
 
-export function createWarpState() {
+export function createWarpState(): WarpState {
   return {
     beginner: { pity4: 0, pity5: 0, pullsUsed: 0, completed: false },
     standard: { pity4: 0, pity5: 0 },
@@ -243,9 +247,9 @@ export function createWarpState() {
  * 创建完整存档数据（多宠编队，slots 前 N 位填满）
  * @param {object[]} pets 至少 1 只，顺序即编队顺序
  */
-export function createSaveDataFromPets(player, pets) {
+export function createSaveDataFromPets(player: Player, pets: Pet[]): SaveData {
   if (!pets?.length) throw new Error('createSaveDataFromPets: 至少需要一只宠物');
-  const teamSlots = new Array(TEAM_SIZE).fill(null);
+  const teamSlots: (string | null)[] = new Array<string | null>(TEAM_SIZE).fill(null);
   for (let i = 0; i < Math.min(TEAM_SIZE, pets.length); i++) {
     teamSlots[i] = pets[i].id;
   }

@@ -26,7 +26,6 @@ export class EvolutionService {
 
   /**
    * 执行进化
-   * @returns {{ success, message, updatedPet, newResources }}
    */
   static evolve(pet, resources) {
     const { canEvolve, missing, nextRarity } = checkEvolutionRequirements(pet);

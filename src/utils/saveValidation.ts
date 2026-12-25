@@ -14,12 +14,26 @@
 import { getDailyResetStart } from './time.js';
 import { INITIAL_RESOURCES, MAX_LEVEL, MAX_STAMINA_OVERFLOW } from '../config/game.config.js';
 import { SYSTEM_MAILS } from '../services/mailCatalog.js';
+import type { Pet, ResourceAmounts, SaveData } from '../types/game.js';
 
 export const VERDICT = {
   CLEAN: 'clean',
   SUSPICIOUS: 'suspicious',
   SEVERE: 'severe',
-};
+} as const;
+
+export type SaveVerdict = typeof VERDICT[keyof typeof VERDICT];
+
+export interface SaveValidationResult {
+  verdict: SaveVerdict;
+  reasons: string[];
+}
+
+interface ValidationIssue {
+  verdict: SaveVerdict;
+  reason: string | null;
+  fatal?: boolean;
+}
 
 // 每日产出上限（保守估算，留较大余量防误判）
 const DAILY_GOLD_CAP = 100_000;       // 包含金币副本、兑换码及其他奖励
@@ -39,7 +53,7 @@ const ABS_STAMINA_MAX = MAX_STAMINA_OVERFLOW * 2; // 正常上限 2400，2× 才
  * @param {number} nowTs - 当前时间戳
  * @returns {number} 天数（最少 1）
  */
-function accountAgeDays(createdAt, nowTs) {
+function accountAgeDays(createdAt: number, nowTs: number): number {
   if (!createdAt || createdAt <= 0) return 1;
   const createdReset = getDailyResetStart(createdAt);
   const nowReset = getDailyResetStart(nowTs);
@@ -51,8 +65,8 @@ function accountAgeDays(createdAt, nowTs) {
  * 检查单个资源是否超出合理范围
  * @returns {{ verdict, reason, fatal?: boolean }}
  */
-function checkResource(name, value, dailyCap, ageDays, claimedMailRewards) {
-  if (!Number.isSafeInteger(value) || value < 0) {
+function checkResource(name: string, value: unknown, dailyCap: number, ageDays: number, claimedMailRewards: ResourceAmounts): ValidationIssue {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
     return { verdict: VERDICT.SUSPICIOUS, reason: `${name} 值非法: ${value}` };
   }
   const guaranteed = (INITIAL_RESOURCES[name] || 0) + (claimedMailRewards[name] || 0);
@@ -71,8 +85,8 @@ function checkResource(name, value, dailyCap, ageDays, claimedMailRewards) {
 /**
  * 检查宠物进度合理性
  */
-function checkPetProgress(pet, ageDays, nowTs) {
-  const issues = [];
+function checkPetProgress(pet: Pet, ageDays: number, nowTs: number): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
 
   // 等级上限
   if (pet.level > MAX_LEVEL) {
@@ -122,14 +136,14 @@ function checkPetProgress(pet, ageDays, nowTs) {
  * @param {number} nowTs - 当前时间戳（默认 Date.now()）
  * @returns {{ verdict: string, reasons: string[] }}
  */
-export function validateSave(saveData, nowTs = Date.now()) {
-  const reasons = [];
-  const suspiciousReasons = [];
-  const severeReasons = [];
-  const fatalReasons = [];
+export function validateSave(saveData: SaveData | null | undefined, nowTs = Date.now()): SaveValidationResult {
+  const reasons: string[] = [];
+  const suspiciousReasons: string[] = [];
+  const severeReasons: string[] = [];
+  const fatalReasons: string[] = [];
 
-  function record(result) {
-    if (!result || result.verdict === VERDICT.CLEAN) return;
+  function record(result: ValidationIssue) {
+    if (!result || result.verdict === VERDICT.CLEAN || result.reason === null) return;
     reasons.push(result.reason);
     if (result.verdict === VERDICT.SEVERE) {
       severeReasons.push(result.reason);
@@ -140,14 +154,14 @@ export function validateSave(saveData, nowTs = Date.now()) {
   }
 
   const player = saveData?.player;
-  if (!player) return { verdict: VERDICT.SEVERE, reasons: ['存档缺少 player 字段'] };
+  if (!saveData || !player) return { verdict: VERDICT.SEVERE, reasons: ['存档缺少 player 字段'] };
 
   const createdAt = player.createdAt || nowTs;
   const ageDays = accountAgeDays(createdAt, nowTs);
-  const res = player.resources || {};
+  const res: ResourceAmounts = player.resources || {};
 
   // 邮箱奖励可以在创建账号当天一次性领取，不受日常产出节奏限制。
-  const claimedMailRewards = {};
+  const claimedMailRewards: ResourceAmounts = {};
   for (const mail of SYSTEM_MAILS) {
     if (!saveData.mailbox?.claimed?.[mail.id]) continue;
     for (const [key, amount] of Object.entries(mail.rewards || {})) {
@@ -221,7 +235,7 @@ export function validateSave(saveData, nowTs = Date.now()) {
     record({ verdict: VERDICT.SEVERE, reason: `账号创建时间在未来`, fatal: true });
   }
 
-  let verdict = VERDICT.CLEAN;
+  let verdict: SaveVerdict = VERDICT.CLEAN;
   if (fatalReasons.length > 0 || severeReasons.length >= 2) {
     verdict = VERDICT.SEVERE;
   } else if (severeReasons.length > 0 || suspiciousReasons.length > 0) {

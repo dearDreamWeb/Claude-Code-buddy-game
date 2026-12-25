@@ -93,7 +93,7 @@ export function createCombatant(entity, isPlayer = false, opts = {}) {
   const skills = [...new Set(entity.skills || entity.template?.skills || ['basic_attack'])];
   const passiveEffects = collectPassiveEffects(skills, SKILLS);
   const critTalentBonus = isPlayer
-    ? (entity.talents?.find(t => t.id === 'crit_bonus')?.value || 0) * 100
+    ? (entity.talents?.find(talent => talent.id === 'crit_bonus')?.value || 0) * 100
     : 0;
   const bossDamageBonus = getLightConeEffectValue(equipmentSummary.lcEffects, 'boss_dmg')?.value || 0;
   const skillMpRegen = getLightConeEffectValue(equipmentSummary.lcEffects, 'skill_mp_regen')?.value || 0;

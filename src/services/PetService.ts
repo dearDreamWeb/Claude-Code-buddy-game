@@ -15,13 +15,28 @@ import { ResourceService } from './ResourceService.js';
 import { todayStr, now } from '../utils/time.js';
 import { randInt, chance } from '../utils/random.js';
 import { t } from '../i18n/index.js';
+import type { Pet, Resources } from '../types/game.js';
+
+type PetActionResult = { success: false; message: string } | {
+  success: true;
+  message: string;
+  expGained: number;
+  intimacyGained: number;
+  moodChange?: string | null;
+  leveledUp: boolean;
+  newLevel: number;
+  updatedPet: Pet;
+  newResources: Resources;
+};
+
+const petTemplates: Record<string, { series: string; battlePath?: string }> = PET_TEMPLATES;
 
 export class PetService {
   /**
    * 喂食宠物
    * @returns {{ success, message, expGained, intimacyGained, moodChange }}
    */
-  static feed(pet, resources) {
+  static feed(pet: Pet, resources: Resources): PetActionResult {
     if (!ResourceService.hasEnough(resources, { food: FEED_FOOD_COST })) {
       return { success: false, message: t('svc.pet.foodInsufficient') };
     }
@@ -31,10 +46,10 @@ export class PetService {
     // 喂食收益
     const expGained = randInt(10, 25);
     const intimacyGained = randInt(2, 5);
-    let moodChange = null;
+    let moodChange: string | null = null;
 
     // 心情变化
-    const moodMap = {
+    const moodMap: Record<string, string> = {
       [MOOD.SAD]: MOOD.CALM,
       [MOOD.TIRED]: MOOD.CALM,
       [MOOD.CALM]: chance(0.3) ? MOOD.HAPPY : MOOD.CALM,
@@ -72,9 +87,9 @@ export class PetService {
    * 训练宠物
    * @returns {{ success, message, expGained, loyaltyChange }}
    */
-  static train(pet, resources) {
+  static train(pet: Pet, resources: Resources): PetActionResult {
     // 检查训练券（考虑训练折扣天赋）
-    const discountTalent = pet.talents?.find(t => t.id === 'train_discount');
+    const discountTalent = pet.talents?.find(talent => talent.id === 'train_discount');
     const discount = discountTalent ? discountTalent.value : 0;
     const ticketCost = Math.max(1, Math.floor(TRAIN_TICKET_COST * (1 - discount)));
 
@@ -97,7 +112,7 @@ export class PetService {
     const intimacyGained = randInt(1, 3);
 
     // 训练后心情变化（训练消耗心情）
-    const moodAfterTrain = {
+    const moodAfterTrain: Record<string, string> = {
       [MOOD.EXCITED]: MOOD.HAPPY,
       [MOOD.HAPPY]: chance(0.4) ? MOOD.CALM : MOOD.HAPPY,
       [MOOD.CALM]: chance(0.2) ? MOOD.TIRED : MOOD.CALM,
@@ -131,7 +146,7 @@ export class PetService {
   /**
    * 更新宠物陪伴天数（每天首次登录时调用）
    */
-  static updateCompanionDays(pet, lastLoginDate) {
+  static updateCompanionDays(pet: Pet, lastLoginDate: string): Pet {
     const today = todayStr();
     if (lastLoginDate !== today) {
       return {
@@ -145,7 +160,7 @@ export class PetService {
   /**
    * 获取亲密度等级标签
    */
-  static getIntimacyLabel(intimacy) {
+  static getIntimacyLabel(intimacy: number): string {
     for (const level of INTIMACY_LEVELS) {
       if (intimacy >= level.min && intimacy <= level.max) {
         return level.label;
@@ -157,13 +172,13 @@ export class PetService {
   /**
    * 获取宠物当前等级信息
    */
-  static getLevelInfo(pet) {
+  static getLevelInfo(pet: Pet) {
     return calcLevelFromExpForPet(pet);
   }
 }
 
-function getFeedMessage(pet) {
-  const template = PET_TEMPLATES[pet.speciesId];
+function getFeedMessage(pet: Pet): string {
+  const template = petTemplates[pet.speciesId];
   if (template?.series === 'warp_lane') {
     const pathLabel = getPathLabel(pet.battlePath || template.battlePath || getPathForSpecies(pet.speciesId));
     const keys = ['svc.pet.feed.warp.1', 'svc.pet.feed.warp.2', 'svc.pet.feed.warp.3'];
@@ -175,8 +190,8 @@ function getFeedMessage(pet) {
   return t(`svc.pet.feed.${p}.${idx}`, { name: pet.name });
 }
 
-function getTrainMessage(pet) {
-  const template = PET_TEMPLATES[pet.speciesId];
+function getTrainMessage(pet: Pet): string {
+  const template = petTemplates[pet.speciesId];
   if (template?.series === 'warp_lane') {
     const pathLabel = getPathLabel(pet.battlePath || template.battlePath || getPathForSpecies(pet.speciesId));
     const keys = ['svc.pet.train.warp.1', 'svc.pet.train.warp.2', 'svc.pet.train.warp.3'];

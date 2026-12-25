@@ -6,13 +6,17 @@ import { DAILY_CHECKIN_REWARDS, DAILY_BATTLE_TARGET } from '../config/game.confi
 import { todayStr, isConsecutiveDay } from '../utils/time.js';
 import { createDailyData } from '../models/SaveData.js';
 import { t } from '../i18n/index.js';
+import type { DailyData, Player, ResourceAmounts, SaveData } from '../types/game.js';
+
+type DailyAction = 'firstChat' | 'firstFeed' | 'firstTrain';
+type Failure = { success: false; message: string };
 
 export class DailyService {
   /**
    * 检查并重置每日数据（每天首次登录时调用）
    * @returns {{ isNewDay, updatedDaily, updatedPlayer }}
    */
-  static checkNewDay(saveData) {
+  static checkNewDay(saveData: SaveData) {
     const today = todayStr();
     const daily = saveData.daily;
     const player = saveData.player;
@@ -44,7 +48,7 @@ export class DailyService {
    * 执行签到
    * @returns {{ success, reward, consecutiveDays }}
    */
-  static checkIn(daily, player) {
+  static checkIn(daily: DailyData, player: Player): Failure | { success: true; reward: ResourceAmounts; consecutiveDays: number; updatedDaily: DailyData; message: string } {
     if (daily.checkedIn) {
       return { success: false, message: t('svc.daily.alreadyCheckedIn') };
     }
@@ -67,17 +71,17 @@ export class DailyService {
   /**
    * 标记每日首次行为
    */
-  static markFirstAction(daily, action) {
+  static markFirstAction(daily: DailyData, action: DailyAction): { alreadyDone: true; updatedDaily: DailyData; reward: null; message?: never } | { alreadyDone: false; updatedDaily: DailyData; reward: ResourceAmounts; message: string } {
     // action: 'firstChat' | 'firstFeed' | 'firstTrain'
     if (daily[action]) return { alreadyDone: true, updatedDaily: daily, reward: null };
 
-    const rewards = {
-      firstChat: { gold: 20, message: t('svc.daily.firstChat') },
-      firstFeed: { gold: 15, food: 1, message: t('svc.daily.firstFeed') },
-      firstTrain: { gold: 25, trainingTickets: 1, message: t('svc.daily.firstTrain') },
+    const rewards: Record<DailyAction, { reward: ResourceAmounts; message: string }> = {
+      firstChat: { reward: { gold: 20 }, message: t('svc.daily.firstChat') },
+      firstFeed: { reward: { gold: 15, food: 1 }, message: t('svc.daily.firstFeed') },
+      firstTrain: { reward: { gold: 25, trainingTickets: 1 }, message: t('svc.daily.firstTrain') },
     };
 
-    const { message, ...reward } = rewards[action];
+    const { message, reward } = rewards[action];
     const updatedDaily = { ...daily, [action]: true };
 
     return { alreadyDone: false, updatedDaily, reward, message };
@@ -86,7 +90,7 @@ export class DailyService {
   /**
    * 记录战斗次数，检查是否完成每日战斗任务
    */
-  static recordBattle(daily) {
+  static recordBattle(daily: DailyData) {
     const newCount = (daily.battleCount || 0) + 1;
     const completed = newCount >= DAILY_BATTLE_TARGET && !daily.battleRewardClaimed;
     const updatedDaily = { ...daily, battleCount: newCount };
@@ -97,7 +101,7 @@ export class DailyService {
   /**
    * 领取每日战斗任务奖励
    */
-  static claimBattleReward(daily) {
+  static claimBattleReward(daily: DailyData): Failure | { success: true; reward: { gold: number; trainingTickets: number; exp: number }; updatedDaily: DailyData } {
     if (daily.battleCount < DAILY_BATTLE_TARGET) {
       return { success: false, message: t('svc.daily.battleNotDone', { progress: `${daily.battleCount}/${DAILY_BATTLE_TARGET}` }) };
     }
@@ -114,7 +118,7 @@ export class DailyService {
   /**
    * 获取每日任务状态摘要
    */
-  static getSummary(daily, player) {
+  static getSummary(daily: DailyData, player: Player) {
     return {
       date: daily.date,
       checkedIn: daily.checkedIn,

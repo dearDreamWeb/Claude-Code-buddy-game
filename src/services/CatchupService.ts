@@ -5,11 +5,12 @@
 import { todayStr } from '../utils/time.js';
 import { ResourceService } from './ResourceService.js';
 import { calcLevelFromExpForPet } from '../core/experience.js';
+import type { ResourceAmounts, SaveData } from '../types/game.js';
 
 const MIN_ABSENT_DAYS = 7;
 const MAX_ABSENT_DAYS = 30;
 
-function daysBetween(dateStrA, dateStrB) {
+function daysBetween(dateStrA: string | null | undefined, dateStrB: string | null | undefined): number {
   if (!dateStrA || !dateStrB) return 0;
   const a = new Date(dateStrA + 'T00:00:00');
   const b = new Date(dateStrB + 'T00:00:00');
@@ -17,7 +18,7 @@ function daysBetween(dateStrA, dateStrB) {
 }
 
 export class CatchupService {
-  static checkEligibility(saveData) {
+  static checkEligibility(saveData: SaveData) {
     const lastLogin = saveData.player?.lastLoginDate;
     const today = todayStr();
     const absentDays = daysBetween(lastLogin, today);
@@ -29,7 +30,7 @@ export class CatchupService {
     };
   }
 
-  static calculateRewards(absentDays, petLevel) {
+  static calculateRewards(absentDays: number, petLevel: number) {
     const days = Math.min(absentDays, MAX_ABSENT_DAYS);
     const levelMult = 1 + Math.floor(petLevel / 50) * 0.2;
     return {
@@ -42,7 +43,7 @@ export class CatchupService {
     };
   }
 
-  static claimCatchup(saveData) {
+  static claimCatchup(saveData: SaveData) {
     const pet = saveData.pets?.find(p => p.id === saveData.activePetId);
     const level = pet ? calcLevelFromExpForPet(pet).level : 1;
     const { absentDays } = this.checkEligibility(saveData);
@@ -63,7 +64,7 @@ export class CatchupService {
     };
   }
 
-  static formatRewards(rewards) {
+  static formatRewards(rewards: ResourceAmounts): string {
     const lines = [];
     if (rewards.gold) lines.push(`💰 金币 ×${rewards.gold}`);
     if (rewards.food) lines.push(`🍖 食物 ×${rewards.food}`);

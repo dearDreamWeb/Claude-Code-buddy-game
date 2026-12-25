@@ -3,8 +3,14 @@
  */
 
 import { getCharacterTemplate } from '../config/characterTemplates.js';
+import type { BaseStats, Pet, PetTemplate } from '../types/game.js';
 
-export function applyEidolonToBaseStats(entity, stats) {
+type ProgressionEntity = Partial<Pick<Pet, 'characterTemplateId' | 'eidolon' | 'traceMajorUnlocks' | 'extraTalentUnlocks' | 'level'>> & {
+  template?: Pick<PetTemplate, 'characterTemplateId'>;
+};
+type ProgressionStats = BaseStats & { _eidolonEffectHit?: number };
+
+export function applyEidolonToBaseStats<T extends ProgressionStats>(entity: ProgressionEntity, stats: T): T & ProgressionStats {
   const tid = entity.characterTemplateId || (entity.template?.characterTemplateId);
   const tpl = getCharacterTemplate(tid);
   const n = Math.min(6, Math.max(0, Number(entity.eidolon) || 0));
@@ -23,7 +29,7 @@ export function applyEidolonToBaseStats(entity, stats) {
   return next;
 }
 
-export function applyTraceMajorToStats(entity, stats) {
+export function applyTraceMajorToStats<T extends BaseStats>(entity: ProgressionEntity, stats: T) {
   const tid = entity.characterTemplateId || entity.template?.characterTemplateId;
   const tpl = getCharacterTemplate(tid);
   const unlocks = entity.traceMajorUnlocks || {};
@@ -40,7 +46,7 @@ export function applyTraceMajorToStats(entity, stats) {
   return { stats: next, traceEffectHit: extraHit };
 }
 
-export function applyExtraTalentToStats(entity, stats) {
+export function applyExtraTalentToStats<T extends BaseStats>(entity: ProgressionEntity, stats: T): T {
   const tid = entity.characterTemplateId || entity.template?.characterTemplateId;
   const tpl = getCharacterTemplate(tid);
   const unlocks = entity.extraTalentUnlocks || {};
@@ -56,7 +62,7 @@ export function applyExtraTalentToStats(entity, stats) {
 }
 
 /** 跃迁首批角色固定行迹（按模板叠加，不依赖行迹解锁） */
-export function applyWarpTraceToStats(entity, stats) {
+export function applyWarpTraceToStats<T extends BaseStats>(entity: ProgressionEntity, stats: T) {
   const tid = entity.characterTemplateId || entity.template?.characterTemplateId;
   const tpl = getCharacterTemplate(tid);
   const wt = tpl.warpTrace;
@@ -76,7 +82,7 @@ export function applyWarpTraceToStats(entity, stats) {
 }
 
 /** 专精之后、最终 HP 前调用 */
-export function applyTemplateProgression(entity, stats) {
+export function applyTemplateProgression<T extends ProgressionStats>(entity: ProgressionEntity, stats: T) {
   let s = applyEidolonToBaseStats(entity, stats);
   const eidolonHit = s._eidolonEffectHit || 0;
   delete s._eidolonEffectHit;
@@ -92,7 +98,7 @@ export function applyTemplateProgression(entity, stats) {
   };
 }
 
-export function describeEidolonForPet(pet) {
+export function describeEidolonForPet(pet: ProgressionEntity): string[] {
   const tid = pet.characterTemplateId || pet.template?.characterTemplateId;
   const tpl = getCharacterTemplate(tid);
   const n = Math.min(6, Math.max(0, Number(pet.eidolon) || 0));

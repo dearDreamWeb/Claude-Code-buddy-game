@@ -3,8 +3,20 @@
  */
 
 import { MOOD } from '../config/game.config.js';
+import type { TimeOfDay } from '../utils/time.js';
 
-export const DIALOGUES = {
+interface DialogueBank {
+  timeOfDay: Record<TimeOfDay, string[]>;
+  personality: Record<string, { normal: string[]; highIntimacy?: string[] }>;
+  mood: Record<string, string[]>;
+  element: Record<string, string[]>;
+  growth: Record<'early' | 'rising' | 'veteran' | 'peak', string[]>;
+  companionship: Record<'new' | 'familiar' | 'close' | 'bonded', string[]>;
+  events: Record<'longAbsence' | 'consecutiveLogin' | 'afterBattleWin' | 'afterBattleLose' | 'levelUp' | 'overTraining', string[]>;
+  highIntimacy: string[];
+}
+
+export const DIALOGUES: DialogueBank = {
   timeOfDay: {
     morning: ['早上好！今天也要元气满满哦！','早安～昨晚睡得好吗？','新的一天开始了，一起加油！','早上好！我已经迫不及待要开始今天的冒险了！'],
     afternoon: ['下午好！有没有好好吃午饭？','午后的阳光真舒服，想打个盹。','下午了，要不要一起训练一下？','这个时间最适合战斗了，精力充沛！'],

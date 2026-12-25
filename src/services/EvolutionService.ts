@@ -7,8 +7,9 @@ import { getPetRarityDisplayName } from '../utils/petDisplayRarity.js';
 import { PET_TEMPLATES } from '../config/pets.config.js';
 import { ResourceService } from './ResourceService.js';
 import { t } from '../i18n/index.js';
+import type { Pet, Resources } from '../types/game.js';
 
-const EVOLUTION_CRYSTAL_COST = {
+const EVOLUTION_CRYSTAL_COST: Record<string, number> = {
   common: 0,
   rare: 2,
   sr: 5,
@@ -20,14 +21,14 @@ export class EvolutionService {
   /**
    * 检查进化条件
    */
-  static check(pet) {
+  static check(pet: Pet) {
     return checkEvolutionRequirements(pet);
   }
 
   /**
    * 执行进化
    */
-  static evolve(pet, resources) {
+  static evolve(pet: Pet, resources: Resources) {
     const { canEvolve, missing, nextRarity } = checkEvolutionRequirements(pet);
 
     if (!canEvolve) {
@@ -73,7 +74,7 @@ export class EvolutionService {
   /**
    * 获取进化所需星琼数量
    */
-  static getCrystalCost(rarity) {
+  static getCrystalCost(rarity: string): number {
     return EVOLUTION_CRYSTAL_COST[rarity] || 0;
   }
 }

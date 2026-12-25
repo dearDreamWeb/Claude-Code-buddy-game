@@ -14,19 +14,22 @@ import {
 import { ResourceService } from './ResourceService.js';
 import { breakthrough } from './BreakthroughService.js';
 import { EXP_PER_TRAVELER_GUIDE, EXP_PER_CHARACTER_MATERIAL } from '../config/growthMaterials.config.js';
+import type { Pet, Player, Resources } from '../types/game.js';
+
+export type GrowthMode = 'plus1' | 'plus10' | 'materialCap' | 'maxLevel';
 
 /** 宠物批量升级内层循环安全上限（晋阶 + 多段吃材料），防止异常数据死循环 */
 const MAX_PET_GROWTH_INNER_STEPS = 3000;
 
 export { EXP_PER_TRAVELER_GUIDE, EXP_PER_CHARACTER_MATERIAL };
 
-function syncPetLevel(pet) {
+function syncPetLevel(pet: Pet): Pet {
   const synced = calcPetLevelFromExp(pet.totalExp || 0, pet.breakthroughStage ?? 0);
   return { ...pet, level: synced.level };
 }
 
 /** 开拓者：消耗漫游指南，增加累计经验（1 本 = EXP_PER_TRAVELER_GUIDE） */
-export function applyTravelerGuides(player, resources, guidesToUse) {
+export function applyTravelerGuides(player: Player, resources: Resources, guidesToUse: number) {
   const g = Math.max(0, Math.floor(guidesToUse || 0));
   const have = Math.floor(resources.travelerGuides || 0);
   const use = Math.min(g, have);
@@ -61,7 +64,7 @@ export function applyTravelerGuides(player, resources, guidesToUse) {
  * mode: plus1 | plus10 | materialCap | maxLevel
  * materialCap：用尽漫游指南；maxLevel：仅消耗升到 Lv.80 所需本数
  */
-export function applyPlayerGrowthMode(player, resources, mode) {
+export function applyPlayerGrowthMode(player: Player, resources: Resources, mode: GrowthMode) {
   const totalExp = player.playerTotalExp || 0;
   const cur = calcPlayerLevelFromTotalExp(totalExp);
   const guides = resources.travelerGuides || 0;
@@ -88,7 +91,7 @@ export function applyPlayerGrowthMode(player, resources, mode) {
 }
 
 /** 宠物：消耗凝缩以太；必要时自动晋阶（breakthrough）直到可继续升级或材料耗尽 */
-export function applyPetGrowthMode(pet, resources, mode) {
+export function applyPetGrowthMode(pet: Pet, resources: Resources, mode: GrowthMode) {
   let p = { ...pet };
   let r = { ...resources };
   if ((r.characterMaterials || 0) <= 0) {
@@ -98,7 +101,7 @@ export function applyPetGrowthMode(pet, resources, mode) {
   }
 
   const startLv = calcPetLevelFromExp(p.totalExp || 0, p.breakthroughStage ?? 0).level;
-  let targetLevel = PET_LC_MAX_LEVEL;
+  let targetLevel: number = PET_LC_MAX_LEVEL;
   if (mode === 'plus1') targetLevel = Math.min(PET_LC_MAX_LEVEL, startLv + 1);
   else if (mode === 'plus10') targetLevel = Math.min(PET_LC_MAX_LEVEL, startLv + 10);
 

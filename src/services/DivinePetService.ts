@@ -4,8 +4,17 @@ import { createPet } from '../models/SaveData.js';
 import { ResourceService } from './ResourceService.js';
 import { pickRandom } from '../utils/random.js';
 import { t } from '../i18n/index.js';
+import type { PetSpeciesTemplate, Rarity, ResourceAmounts, SaveData } from '../types/game.js';
 
-const DIVINE_CONTRACTS = [
+interface DivineContract {
+  speciesId: string;
+  monsterId: string;
+  requiredKills: number;
+  cost: ResourceAmounts;
+  sourceHintKey: string;
+}
+
+const DIVINE_CONTRACTS: DivineContract[] = [
   {
     speciesId: 'qilin',
     monsterId: 'thunder_qilin',
@@ -64,24 +73,24 @@ const DIVINE_CONTRACTS = [
   },
 ];
 
-function getRecruitRarity(template) {
+function getRecruitRarity(template: PetSpeciesTemplate | null | undefined): Rarity {
   const bias = template?.rarityBias || 'sr';
   return ['rare', 'sr', 'epic', 'legendary', 'mythic'].includes(bias) ? bias : 'sr';
 }
 
-function getOwnedSpecies(saveData) {
+function getOwnedSpecies(saveData: SaveData): Set<string> {
   return new Set((saveData.pets || []).map(pet => pet.speciesId));
 }
 
-export function getDivineContractStatus(saveData) {
+export function getDivineContractStatus(saveData: SaveData) {
   const resources = saveData.player?.resources || {};
   const monsterDex = saveData.monsterDex || {};
   const ownedSpecies = getOwnedSpecies(saveData);
 
   return DIVINE_CONTRACTS.map(contract => {
     const template = PET_TEMPLATES[contract.speciesId];
-    const monsterState = monsterDex[contract.monsterId] || {};
-    const currentKills = monsterState.defeatedCount || 0;
+    const monsterState = monsterDex[contract.monsterId];
+    const currentKills = monsterState?.defeatedCount || 0;
     const unlocked = currentKills >= contract.requiredKills;
     const affordable = ResourceService.hasEnough(resources, contract.cost);
     const owned = ownedSpecies.has(contract.speciesId);
@@ -99,7 +108,7 @@ export function getDivineContractStatus(saveData) {
   });
 }
 
-export function recruitDivinePet(saveData, speciesId, petName = '') {
+export function recruitDivinePet(saveData: SaveData, speciesId: string, petName = '') {
   const contract = getDivineContractStatus(saveData).find(item => item.speciesId === speciesId);
   if (!contract || !contract.template) {
     return { success: false, message: t('svc.divine.notFound') };
@@ -119,7 +128,7 @@ export function recruitDivinePet(saveData, speciesId, petName = '') {
     contract.template,
     finalName,
     getRecruitRarity(contract.template),
-    pickRandom(PERSONALITIES)
+    pickRandom(PERSONALITIES) ?? 'calm'
   );
 
   return {

@@ -4,20 +4,33 @@
 
 import { SKILLS } from '../config/skills.config.js';
 import { SPECIALIZATIONS } from './skillGrowthData.js';
+import type { SkillDefinition, SkillEffect } from '../types/battle.js';
+import type { Pet } from '../types/game.js';
+
+type SkillGrowthEntity = Partial<Pick<Pet, 'skillLevels' | 'specialization'>>;
+const skillCatalog: Record<string, SkillDefinition> = SKILLS;
+
+export interface EffectiveSkill extends SkillDefinition {
+  baseDamageMult: number;
+  skillLevel: number;
+  specializationId: string;
+}
 
 export function getSpecializationConfig(id = 'balanced') {
   return SPECIALIZATIONS[id] || SPECIALIZATIONS.balanced;
 }
 
-function cloneEffect(effect) {
+function cloneEffect(effect: SkillEffect): SkillEffect;
+function cloneEffect(effect: SkillEffect | null): SkillEffect | null;
+function cloneEffect(effect: SkillEffect | null): SkillEffect | null {
   return effect ? JSON.parse(JSON.stringify(effect)) : null;
 }
 
-function roundNumber(value, precision = 3) {
+function roundNumber(value: number, precision = 3): number {
   return Number(value.toFixed(precision));
 }
 
-function getUpgradeProfile(skill) {
+function getUpgradeProfile(skill: Pick<SkillDefinition, 'type'>) {
   switch (skill.type) {
     case 'ultimate': return { damage: 0.14, heal: 0.12, potency: 0.1, ailmentChance: 0.03, durationAt: [3, 5] };
     case 'heal':     return { damage: 0.04, heal: 0.12, potency: 0.1, ailmentChance: 0.02, durationAt: [4] };
@@ -28,49 +41,53 @@ function getUpgradeProfile(skill) {
   }
 }
 
-function calcDurationBonus(level, profile) {
+function calcDurationBonus(level: number, profile: ReturnType<typeof getUpgradeProfile>): number {
   return profile.durationAt.filter(threshold => level >= threshold).length;
 }
 
-function scaleEffectValue(value, multiplier) {
+function scaleEffectValue(value: number, multiplier: number): number {
   if (!Number.isFinite(value)) return value;
   return Math.abs(value) <= 1
     ? roundNumber(value * multiplier, 4)
     : roundNumber(value * multiplier, 2);
 }
 
-function applyScaledEffects(effect, multiplier, chanceBonus, durationBonus) {
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function applyScaledEffects(effect: SkillEffect | null, multiplier: number, chanceBonus: number, durationBonus: number): SkillEffect | null {
   if (!effect) return effect;
   const next = cloneEffect(effect);
-  if (Number.isFinite(next.healPercent)) next.healPercent = roundNumber(next.healPercent * multiplier, 4);
-  if (Number.isFinite(next.value))       next.value = scaleEffectValue(next.value, multiplier);
-  if (Number.isFinite(next.atkBuff))     next.atkBuff = roundNumber(next.atkBuff * multiplier, 4);
-  if (Number.isFinite(next.spdBuff))     next.spdBuff = roundNumber(next.spdBuff * multiplier, 4);
-  if (Number.isFinite(next.spdDebuff))   next.spdDebuff = roundNumber(next.spdDebuff * multiplier, 4);
-  if (Number.isFinite(next.critBuff))    next.critBuff = Math.round(next.critBuff * multiplier);
-  if (Number.isFinite(next.enemyDefDebuff)) next.enemyDefDebuff = roundNumber(next.enemyDefDebuff * multiplier, 4);
-  if (Number.isFinite(next.burnDmgRate)) next.burnDmgRate = roundNumber(next.burnDmgRate * (1 + (multiplier - 1) * 0.8), 4);
-  if (Number.isFinite(next.stunChance))  next.stunChance = Math.min(1, roundNumber(next.stunChance + chanceBonus, 4));
-  if (Number.isFinite(next.burnChance))  next.burnChance = Math.min(1, roundNumber(next.burnChance + chanceBonus, 4));
-  if (Number.isFinite(next.duration))    next.duration += durationBonus;
-  if (Number.isFinite(next.buffDuration)) next.buffDuration += durationBonus;
-  if (Number.isFinite(next.stunDuration) && durationBonus > 0) next.stunDuration += 1;
-  if (Number.isFinite(next.burnDuration) && durationBonus > 0) next.burnDuration += durationBonus;
+  if (isFiniteNumber(next.healPercent)) next.healPercent = roundNumber(next.healPercent * multiplier, 4);
+  if (isFiniteNumber(next.value))       next.value = scaleEffectValue(next.value, multiplier);
+  if (isFiniteNumber(next.atkBuff))     next.atkBuff = roundNumber(next.atkBuff * multiplier, 4);
+  if (isFiniteNumber(next.spdBuff))     next.spdBuff = roundNumber(next.spdBuff * multiplier, 4);
+  if (isFiniteNumber(next.spdDebuff))   next.spdDebuff = roundNumber(next.spdDebuff * multiplier, 4);
+  if (isFiniteNumber(next.critBuff))    next.critBuff = Math.round(next.critBuff * multiplier);
+  if (isFiniteNumber(next.enemyDefDebuff)) next.enemyDefDebuff = roundNumber(next.enemyDefDebuff * multiplier, 4);
+  if (isFiniteNumber(next.burnDmgRate)) next.burnDmgRate = roundNumber(next.burnDmgRate * (1 + (multiplier - 1) * 0.8), 4);
+  if (isFiniteNumber(next.stunChance))  next.stunChance = Math.min(1, roundNumber(next.stunChance + chanceBonus, 4));
+  if (isFiniteNumber(next.burnChance))  next.burnChance = Math.min(1, roundNumber(next.burnChance + chanceBonus, 4));
+  if (isFiniteNumber(next.duration))    next.duration += durationBonus;
+  if (isFiniteNumber(next.buffDuration)) next.buffDuration += durationBonus;
+  if (isFiniteNumber(next.stunDuration) && durationBonus > 0) next.stunDuration += 1;
+  if (isFiniteNumber(next.burnDuration) && durationBonus > 0) next.burnDuration += durationBonus;
   return next;
 }
 
-export function getSkillLevel(entity, skillId) {
+export function getSkillLevel(entity: SkillGrowthEntity | null | undefined, skillId: string): number {
   return Math.max(0, Math.min(5, Number(entity?.skillLevels?.[skillId] || 0)));
 }
 
-export function getEffectiveSkill(skillId, entity) {
-  const base = SKILLS[skillId];
+export function getEffectiveSkill(skillId: string, entity: SkillGrowthEntity | null | undefined): EffectiveSkill | null {
+  const base = skillCatalog[skillId];
   if (!base) return null;
 
   const level = getSkillLevel(entity, skillId);
   const specialization = getSpecializationConfig(entity?.specialization);
   const profile = getUpgradeProfile(base);
-  const next = {
+  const next: EffectiveSkill = {
     ...base,
     effect: cloneEffect(base.effect),
     baseDamageMult: base.damageMult,
@@ -100,8 +117,8 @@ export function getEffectiveSkill(skillId, entity) {
   return next;
 }
 
-export function buildSkillGrowthSummary(skillId, entity) {
-  const base = SKILLS[skillId];
+export function buildSkillGrowthSummary(skillId: string, entity: SkillGrowthEntity | null | undefined) {
+  const base = skillCatalog[skillId];
   const effective = getEffectiveSkill(skillId, entity);
   if (!base || !effective) return null;
   return {
@@ -113,7 +130,7 @@ export function buildSkillGrowthSummary(skillId, entity) {
   };
 }
 
-export function summarizeSkillGrowth(base, effective) {
+export function summarizeSkillGrowth(base: SkillDefinition, effective: SkillDefinition): string {
   const parts = [];
   if ((base.damageMult || 0) !== (effective.damageMult || 0) && effective.damageMult) {
     parts.push(`倍率 ${(base.damageMult || 0).toFixed(2)} → ${(effective.damageMult || 0).toFixed(2)}`);
@@ -122,7 +139,7 @@ export function summarizeSkillGrowth(base, effective) {
     parts.push(`治疗 ${(base.effect.healPercent * 100).toFixed(0)}% → ${(effective.effect.healPercent * 100).toFixed(0)}%`);
   }
   if (base.effect?.value !== undefined && effective.effect?.value !== undefined && base.effect.value !== effective.effect.value) {
-    const fmt = v => Math.abs(v) <= 1 ? `${Math.round(v * 100)}%` : `${v}`;
+    const fmt = (v: number) => Math.abs(v) <= 1 ? `${Math.round(v * 100)}%` : `${v}`;
     parts.push(`效果 ${fmt(base.effect.value)} → ${fmt(effective.effect.value)}`);
   }
   if (base.effect?.stunChance !== undefined && base.effect.stunChance !== effective.effect?.stunChance) {

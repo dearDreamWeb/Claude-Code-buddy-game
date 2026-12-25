@@ -4,13 +4,16 @@
 
 import { getPathForSpecies, getPathLabel } from '../config/paths.config.js';
 import { t } from '../i18n/index.js';
+import type { Pet, PetSpeciesTemplate } from '../types/game.js';
+
+type SeriesTemplate = Pick<PetSpeciesTemplate, 'series' | 'battlePath'> | null | undefined;
 
 /**
  * 根据模板返回系列展示标签
  * @param {object|null} template - PET_TEMPLATES 中的模板对象
  * @returns {string}
  */
-export function getSeriesLabel(template) {
+export function getSeriesLabel(template: SeriesTemplate): string {
   if (!template) return t('series.companion');
   return t(`series.${template.series}`) || t('series.companion');
 }
@@ -18,7 +21,7 @@ export function getSeriesLabel(template) {
 /**
  * 判断模板是否为角色（非宠物）
  */
-export function isCharacterTemplate(template) {
+export function isCharacterTemplate(template: SeriesTemplate): boolean {
   return template?.series === 'warp_lane';
 }
 
@@ -28,7 +31,7 @@ export function isCharacterTemplate(template) {
  * @param {object|null} template - PET_TEMPLATES 中的模板对象
  * @returns {string}
  */
-export function getUnitSubLabel(pet, template) {
+export function getUnitSubLabel(pet: Pick<Pet, 'speciesId' | 'battlePath' | 'personality'>, template: SeriesTemplate): string {
   if (isCharacterTemplate(template)) {
     const pathId = pet.battlePath || template?.battlePath || getPathForSpecies(pet.speciesId);
     return getPathLabel(pathId);

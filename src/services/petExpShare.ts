@@ -2,6 +2,8 @@
  * 编队战斗宠物经验分配权重（参战 / 力竭 / 编队外）
  */
 
+import type { Pet } from '../types/game.js';
+
 const W_ALIVE = 1;
 const W_FAINT = 0.55;
 const W_BENCH = 0.35;
@@ -15,7 +17,7 @@ export const DEFAULT_SUBSTITUTE_EXP_MULT = 0.82;
  * @param {number} [options.substituteMult] - 非队长存活权重；默认见 DEFAULT_SUBSTITUTE_EXP_MULT；传 1 则与队长相同
  * @returns {number[]} 与 teamPets 对齐的占比系数（总和为 1）
  */
-export function buildPetExpFractions(teamPets, participation = {}, benchIds = null, options = {}) {
+export function buildPetExpFractions(teamPets: readonly Pick<Pet, 'id'>[], participation: Record<string, string> = {}, benchIds: ReadonlySet<string> | null = null, options: { leaderId?: string; substituteMult?: number } = {}): number[] {
   const leaderId = options.leaderId ?? teamPets[0]?.id;
   let subMult = options.substituteMult;
   if (subMult == null && teamPets.length > 1) subMult = DEFAULT_SUBSTITUTE_EXP_MULT;

@@ -5,7 +5,32 @@
 export const SKILL_MAX_LEVEL = 5;
 export const SPECIALIZATION_UNLOCK_LEVEL = 40;
 
-export const SPECIALIZATIONS = {
+export interface SpecializationBonuses {
+  hpPct: number;
+  atkPct: number;
+  defPct: number;
+  spdPct: number;
+  critFlat: number;
+  skillDamage: number;
+  ultimateDamage: number;
+  healPower: number;
+  shieldPower: number;
+  ailmentChance: number;
+  debuffPower: number;
+  startingMp: number;
+  skillMpRegenFlat: number;
+}
+
+export interface Specialization {
+  id: string;
+  name: string;
+  shortName: string;
+  desc: string;
+  bonuses: SpecializationBonuses;
+  focus: string[];
+}
+
+export const SPECIALIZATIONS: Record<string, Specialization> = {
   balanced: {
     id: 'balanced', name: '均衡专精', shortName: '均衡',
     desc: '保持稳定输出与生存，不额外偏科。',
@@ -38,7 +63,7 @@ export const SPECIALIZATIONS = {
   },
 };
 
-export const RARITY_COST_MULTIPLIER = {
+export const RARITY_COST_MULTIPLIER: Record<string, number> = {
   common: 1.0, rare: 1.15, sr: 1.35,
   epic: 1.6, legendary: 1.9, mythic: 2.2,
 };

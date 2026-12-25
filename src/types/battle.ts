@@ -34,6 +34,7 @@ export interface Combatant extends TimelineUnit {
   skills: string[];
   ultimateSkill?: string | null;
   skillLevels: Record<string, number>;
+  specialization?: string;
   skillCooldowns: Record<string, number>;
   currentEnergy: number;
   maxEnergy: number;
@@ -81,6 +82,18 @@ export interface SkillResult {
 }
 
 export interface SkillEffect {
+  value?: number;
+  atkBuff?: number;
+  spdBuff?: number;
+  spdDebuff?: number;
+  critBuff?: number;
+  enemyDefDebuff?: number;
+  burnDmgRate?: number;
+  stunChance?: number;
+  duration?: number;
+  buffDuration?: number;
+  stunDuration?: number;
+  burnDuration?: number;
   defPenetration?: number;
   aoeFromLord?: boolean;
   hits?: number;

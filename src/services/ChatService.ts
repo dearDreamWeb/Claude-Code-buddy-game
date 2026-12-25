@@ -10,14 +10,28 @@ import { pickRandom, randInt } from '../utils/random.js';
 import { addExpForPet, calcLevelFromExpForPet } from '../core/experience.js';
 import { DIALOGUES } from './chatDialogues.js';
 import { WARP_CHARACTER_DIALOGUES, isWarpCharacter } from './warpCharacterDialogues.js';
+import type { Pet } from '../types/game.js';
+import type { TimeOfDay } from '../utils/time.js';
 
-const SERIES_NAMES = {
+interface ChatContext {
+  lastBattleResult?: 'win' | 'lose' | null;
+  isLongAbsence?: boolean;
+  consecutiveLogin?: number;
+  overTraining?: boolean;
+}
+
+interface CharacterChatFlags extends ChatContext {
+  timeOfDay: TimeOfDay;
+  isHighIntimacy: boolean;
+}
+
+const SERIES_NAMES: Record<string, string> = {
   zodiac: '生肖',
   cute: '萌宠',
   warp_lane: '跃迁',
 };
 
-const WARP_MOOD_KEY = {
+const WARP_MOOD_KEY: Record<string, string> = {
   excited: 'EXCITED',
   happy: 'HAPPY',
   calm: 'CALM',
@@ -30,7 +44,7 @@ export class ChatService {
    * 生成宠物对话
    * @returns {{ message, expGained, intimacyGained, leveledUp, newLevel, updatedPet }}
    */
-  static chat(pet, context = {}) {
+  static chat(pet: Pet, context: ChatContext = {}) {
     const message = ChatService.generateMessage(pet, context);
     const expGained = randInt(5, 15);
     const intimacyGained = randInt(1, 3);
@@ -48,7 +62,7 @@ export class ChatService {
     return { message, expGained, intimacyGained, leveledUp, newLevel, updatedPet };
   }
 
-  static generateMessage(pet, context = {}) {
+  static generateMessage(pet: Pet, context: ChatContext = {}): string | undefined {
     const { lastBattleResult, isLongAbsence, consecutiveLogin, overTraining } = context;
     const timeOfDay = getTimeOfDay();
     const intimacy = pet.intimacy || 0;
@@ -97,12 +111,12 @@ export class ChatService {
     return pickRandom(messagePool);
   }
 
-  static isLongAbsence(lastInteractAt) {
+  static isLongAbsence(lastInteractAt: number): boolean {
     return hoursBetween(lastInteractAt, now()) > 24;
   }
 
   /** HSR 限定角色专用消息池；返回 null 则回退通用宠物台词 */
-  static generateWarpMessage(pet, _context, flags) {
+  static generateWarpMessage(pet: Pet, _context: ChatContext, flags: CharacterChatFlags): string | null | undefined {
     const bank = WARP_CHARACTER_DIALOGUES[pet.speciesId];
     if (!bank) return null;
     const { timeOfDay, isHighIntimacy, lastBattleResult, isLongAbsence, overTraining } = flags;
@@ -112,7 +126,7 @@ export class ChatService {
     if (lastBattleResult === 'lose' && bank.battleLose?.length) return pickRandom(bank.battleLose);
     if (overTraining && bank.overTraining?.length) return pickRandom(bank.overTraining);
 
-    const pool = [];
+    const pool: string[] = [];
     const greet = bank.greeting?.[timeOfDay];
     if (greet?.length) pool.push(...greet, ...greet);
     const moodKey = WARP_MOOD_KEY[pet.mood] || pet.mood;
@@ -126,15 +140,16 @@ export class ChatService {
     return pickRandom(pool);
   }
 
-  static buildContextualPool(pet, level, isHighIntimacy) {
+  static buildContextualPool(pet: Pet, level: number, isHighIntimacy: boolean): string[] {
     const template = PET_TEMPLATES[pet.speciesId];
     const seriesName = SERIES_NAMES[template?.series] || '伙伴';
-    const elementName = ELEMENT_NAMES[pet.element] || '未知';
+    const elementNames: Record<string, string> = ELEMENT_NAMES;
+    const elementName = elementNames[pet.element] || '未知';
     const companionDays = pet.companionDays || 0;
     const battleCount = pet.battleCount || 0;
     const trainingCount = pet.trainingCount || 0;
     const chatCount = pet.chatCount || 0;
-    const pool = [];
+    const pool: string[] = [];
 
     const elementLines = DIALOGUES.element[pet.element];
     if (elementLines) pool.push(...elementLines);

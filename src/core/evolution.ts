@@ -5,8 +5,9 @@
 import { RARITY, EVOLUTION_REQUIREMENTS } from '../config/game.config.js';
 import { calcLevelFromExpForPet } from './experience.js';
 import { t } from '../i18n/index.js';
+import type { Pet, PetTemplate, Rarity } from '../types/game.js';
 
-const RARITY_ORDER = [
+const RARITY_ORDER: Rarity[] = [
   RARITY.COMMON,
   RARITY.RARE,
   RARITY.SR,
@@ -18,8 +19,8 @@ const RARITY_ORDER = [
 /**
  * 获取下一个稀有度
  */
-export function getNextRarity(currentRarity) {
-  const idx = RARITY_ORDER.indexOf(currentRarity);
+export function getNextRarity(currentRarity: string): Rarity | null {
+  const idx = RARITY_ORDER.findIndex(rarity => rarity === currentRarity);
   if (idx === -1 || idx >= RARITY_ORDER.length - 1) return null;
   return RARITY_ORDER[idx + 1];
 }
@@ -29,7 +30,7 @@ export function getNextRarity(currentRarity) {
  * @param {import('../types/game.js').Pet} pet - 宠物数据
  * @returns {{ canEvolve: boolean, missing: string[], nextRarity?: string }}
  */
-export function checkEvolutionRequirements(pet) {
+export function checkEvolutionRequirements(pet: Pet): { canEvolve: boolean; missing: string[]; nextRarity?: Rarity } {
   const nextRarity = getNextRarity(pet.rarity);
   if (!nextRarity) {
     return { canEvolve: false, missing: [t('svc.evolution.maxRarity')] };
@@ -55,9 +56,9 @@ export function checkEvolutionRequirements(pet) {
 /**
  * 执行进化，返回更新后的宠物数据
  */
-export function evolvePet(pet, template) {
+export function evolvePet(pet: Pet, template?: PetTemplate): Pet | null {
   const { canEvolve, nextRarity } = checkEvolutionRequirements(pet);
-  if (!canEvolve) return null;
+  if (!canEvolve || !nextRarity) return null;
 
   return {
     ...pet,

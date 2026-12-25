@@ -237,7 +237,7 @@ async function printBuildAnalysis(saveData, pet) {
 
   metricsTable.push(
     ['命途', analysis.pathLabel || analysis.battlePath, '战斗定位，与行迹/队伍原型联动'],
-    ['定位', ROLE_NAMES[analysis.role] || analysis.role, analysis.specialization.desc],
+    ['定位', getRoleName(analysis.role), analysis.specialization.desc],
     ['输出指标', `${analysis.metrics.outputScore}`, '综合攻击、暴击与核心技能倍率估算'],
     ['生存指标', `${analysis.metrics.survivalScore}`, '结合生命、防御和护盾估算'],
     ['控场指标', `${analysis.metrics.controlScore}`, '结合异常、减益和控制能力估算'],

@@ -6,6 +6,9 @@
  */
 
 import { ResourceService } from './ResourceService.js';
+import type { Inventory, LightCone, Pet, Relic, ResourceAmounts, Resources } from '../types/game.js';
+
+type AwakeningStats = Partial<Pick<Pet, 'levelBossWins' | 'chainWins'>>;
 
 // ── 突破配置 ──────────────────────────────────────────────────────────────────
 
@@ -49,21 +52,21 @@ export const AWAKENING_PASSIVES = [
 
 // ── 突破逻辑 ──────────────────────────────────────────────────────────────────
 
-export function getBreakthroughInfo(pet) {
+export function getBreakthroughInfo(pet: Pick<Pet, 'breakthroughStage'>) {
   const stage = pet.breakthroughStage || 0;
   const current = BREAKTHROUGH_STAGES.find(s => s.stage === stage) || null;
   const next = BREAKTHROUGH_STAGES.find(s => s.stage === stage + 1) || null;
   return { stage, current, next, maxStage: BREAKTHROUGH_STAGES.length };
 }
 
-export function breakthrough(pet, resources) {
+export function breakthrough(pet: Pet, resources: Resources) {
   const { stage, next } = getBreakthroughInfo(pet);
-  if (!next) return { success: false, message: '已达最高突破阶段' };
+  if (!next) return { success: false as const, message: '已达最高突破阶段' };
   if (!ResourceService.hasEnough(resources, next.cost)) {
-    return { success: false, message: `材料不足：${buildShortageMsg(resources, next.cost)}` };
+    return { success: false as const, message: `材料不足：${buildShortageMsg(resources, next.cost)}` };
   }
   return {
-    success: true,
+    success: true as const,
     updatedPet: { ...pet, breakthroughStage: stage + 1 },
     newResources: ResourceService.deduct(resources, next.cost),
     newStage: stage + 1,
@@ -71,7 +74,7 @@ export function breakthrough(pet, resources) {
   };
 }
 
-export function getBreakthroughBonus(pet) {
+export function getBreakthroughBonus(pet: Pick<Pet, 'breakthroughStage'>): number {
   const stage = pet.breakthroughStage || 0;
   const config = BREAKTHROUGH_STAGES.find(s => s.stage === stage);
   return config ? config.statBonus : 0;
@@ -82,18 +85,18 @@ export function getBreakthroughBonus(pet) {
 /**
  * 获取当前宠物已装备的遗器实体列表（只认已装备，不扫全库存）
  */
-function getEquippedRelicEntities(pet, inventory) {
+function getEquippedRelicEntities(pet: Pick<Pet, 'equippedRelics'>, inventory: Inventory | null | undefined): Relic[] {
   if (!pet.equippedRelics || !inventory?.relics) return [];
   return Object.values(pet.equippedRelics)
     .filter(Boolean)
     .map(id => inventory.relics.find(r => r.id === id))
-    .filter(Boolean);
+    .filter((relic): relic is Relic => relic != null);
 }
 
 /**
  * 获取当前宠物已装备的光锥实体
  */
-function getEquippedLightConeEntity(pet, inventory) {
+function getEquippedLightConeEntity(pet: Pick<Pet, 'equippedLightCone'>, inventory: Inventory | null | undefined): LightCone | null {
   if (!pet.equippedLightCone || !inventory?.lightCones) return null;
   return inventory.lightCones.find(lc => lc.id === pet.equippedLightCone) || null;
 }
@@ -104,7 +107,7 @@ function getEquippedLightConeEntity(pet, inventory) {
  * @param {object} inventory
  * @param {object} [stats] - { levelBossWins, chainWins }
  */
-export function checkAwakeningCondition(pet, inventory, stats = {}) {
+export function checkAwakeningCondition(pet: Pet, inventory: Inventory | null | undefined, stats: AwakeningStats = {}) {
   const stage = pet.breakthroughStage || 0;
   if (stage < 3) return { eligible: false, reason: '需要突破3阶以上', availablePassives: [] };
   if (pet.awakeningPassive) return { eligible: false, reason: '已觉醒', availablePassives: [] };
@@ -144,7 +147,7 @@ export function checkAwakeningCondition(pet, inventory, stats = {}) {
 /**
  * 执行觉醒
  */
-export function awaken(pet, resources, inventory, stats = {}) {
+export function awaken(pet: Pet, resources: Resources, inventory: Inventory | null | undefined, stats: AwakeningStats = {}) {
   const check = checkAwakeningCondition(pet, inventory, stats);
   if (!check.eligible) return { success: false, message: check.reason };
 
@@ -164,15 +167,15 @@ export function awaken(pet, resources, inventory, stats = {}) {
   };
 }
 
-export function getAwakeningPassive(pet) {
+export function getAwakeningPassive(pet: Pick<Pet, 'awakeningPassive'>) {
   if (!pet.awakeningPassive) return null;
   return AWAKENING_PASSIVES.find(p => p.id === pet.awakeningPassive) || null;
 }
 
 // ── 工具 ──────────────────────────────────────────────────────────────────────
 
-function buildShortageMsg(resources, cost) {
-  const labels = { breakthroughMats: '突破材料', bossTokens: 'Boss徽记', awakeningCores: '觉醒核心' };
+function buildShortageMsg(resources: Resources, cost: ResourceAmounts): string {
+  const labels: Record<string, string> = { breakthroughMats: '突破材料', bossTokens: 'Boss徽记', awakeningCores: '觉醒核心' };
   return Object.entries(cost)
     .filter(([k, v]) => (resources[k] || 0) < v)
     .map(([k, v]) => `${labels[k] || k} 需要${v}，当前${resources[k] || 0}`)

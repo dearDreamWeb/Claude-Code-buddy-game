@@ -13,7 +13,21 @@
  * 台词要求：贴合 HSR 角色背景、语气、自称与标志性用语；不使用省略号。
  */
 
-export const WARP_CHARACTER_DIALOGUES = {
+import type { Pet, PetSpeciesTemplate } from '../types/game.js';
+import type { TimeOfDay } from '../utils/time.js';
+
+interface CharacterDialogueBank {
+  greeting?: Partial<Record<TimeOfDay, string[]>>;
+  mood?: Record<string, string[]>;
+  longAbsence?: string[];
+  battleWin?: string[];
+  battleLose?: string[];
+  overTraining?: string[];
+  chat?: string[];
+  highIntimacy?: string[];
+}
+
+export const WARP_CHARACTER_DIALOGUES: Record<string, CharacterDialogueBank> = {
   warp_jingyuan: {
     greeting: {
       morning: [
@@ -244,6 +258,6 @@ export const WARP_CHARACTER_DIALOGUES = {
   },
 };
 
-export function isWarpCharacter(pet, template) {
-  return template?.series === 'warp_lane' && Boolean(WARP_CHARACTER_DIALOGUES[pet?.speciesId]);
+export function isWarpCharacter(pet: Pick<Pet, 'speciesId'> | null | undefined, template: Pick<PetSpeciesTemplate, 'series'> | null | undefined): boolean {
+  return template?.series === 'warp_lane' && Boolean(pet && WARP_CHARACTER_DIALOGUES[pet.speciesId]);
 }

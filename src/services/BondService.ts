@@ -4,14 +4,25 @@
 
 import { PET_TEMPLATES } from '../config/pets.config.js';
 import { PATH_IDS, getPathForSpecies } from '../config/paths.config.js';
+import type { BaseStats, Pet } from '../types/game.js';
 
-function battlePathOf(pet) {
+type BondPet = Pick<Pet, 'speciesId' | 'element' | 'rarity' | 'battlePath'>;
+
+interface BondRule {
+  id: string;
+  name: string;
+  desc: string;
+  check: (pets: readonly BondPet[]) => boolean;
+  bonus: Record<string, number>;
+}
+
+function battlePathOf(pet: BondPet): string {
   return pet.battlePath || getPathForSpecies(pet.speciesId);
 }
 
 // ── 羁绊定义 ──────────────────────────────────────────────────────────────────
 
-const BOND_RULES = [
+const BOND_RULES: BondRule[] = [
   // 元素共鸣（同元素 2 只）
   {
     id: 'fire_resonance',
@@ -167,14 +178,14 @@ const BOND_RULES = [
  * @param {import('../types/game.js').Pet[]} pets
  * @returns {{ activeBonds: (typeof BOND_RULES[number])[], totalBonus: Record<string, number> }}
  */
-export function calcBonds(pets) {
+export function calcBonds(pets: readonly BondPet[] | null | undefined): { activeBonds: BondRule[]; totalBonus: Record<string, number> } {
   if (!Array.isArray(pets) || pets.length === 0) {
     return { activeBonds: [], totalBonus: {} };
   }
 
   const activeBonds = BOND_RULES.filter(rule => rule.check(pets));
   /** @type {Record<string, number>} */
-  const totalBonus = {};
+  const totalBonus: Record<string, number> = {};
 
   for (const bond of activeBonds) {
     for (const [key, val] of Object.entries(bond.bonus)) {
@@ -190,7 +201,7 @@ export function calcBonds(pets) {
  * @param {object} baseStats - calcAllStats 返回的属性
  * @param {object} bondBonus - calcBonds 返回的 totalBonus
  */
-export function applyBondBonus(baseStats, bondBonus) {
+export function applyBondBonus<T extends BaseStats>(baseStats: T, bondBonus: Record<string, number> | null | undefined): T {
   if (!bondBonus || Object.keys(bondBonus).length === 0) return baseStats;
 
   const allPct = bondBonus.all_pct || 0;
@@ -218,26 +229,26 @@ export function getAllBondRules() {
 
 // ── 工具函数 ──────────────────────────────────────────────────────────────────
 
-function isZodiac(pet) {
+function isZodiac(pet: BondPet): boolean {
   const tpl = PET_TEMPLATES[pet.speciesId];
   return tpl?.series === 'zodiac';
 }
 
-function isCute(pet) {
+function isCute(pet: BondPet): boolean {
   const tpl = PET_TEMPLATES[pet.speciesId];
   return tpl?.series === 'cute';
 }
 
-function isLegendaryPlus(pet) {
+function isLegendaryPlus(pet: BondPet): boolean {
   return pet.rarity === 'legendary' || pet.rarity === 'mythic';
 }
 
-function countUniqueZodiac(pets) {
+function countUniqueZodiac(pets: readonly BondPet[]): number {
   const ids = new Set(pets.filter(isZodiac).map(p => p.speciesId));
   return ids.size;
 }
 
-function countUniqueCute(pets) {
+function countUniqueCute(pets: readonly BondPet[]): number {
   const ids = new Set(pets.filter(isCute).map(p => p.speciesId));
   return ids.size;
 }

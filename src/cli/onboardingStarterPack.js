@@ -36,6 +36,7 @@ export function applyOnboardingStarterPack(saveData) {
     },
   };
 
+  /** @type {[import('../types/game.js').RelicSlot, string][]} */
   const sampleSlots = [
     ['head', 'crit_set'],
     ['hand', 'crit_set'],

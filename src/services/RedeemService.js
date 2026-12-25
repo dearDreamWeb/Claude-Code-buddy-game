@@ -3,12 +3,12 @@
  */
 
 import { now } from '../utils/time.js';
-import { createRelic, createLightCone } from '../logic/Equipment.js';
+import { createRelic, createLightCone, RELIC_SLOTS } from '../logic/Equipment.js';
 
 function buildStarterEquipmentRewards() {
   return {
     resources: {},
-    relics: ['head', 'hand', 'body', 'feet', 'orb', 'rope'].map(slot =>
+    relics: RELIC_SLOTS.map(slot =>
       createRelic(slot, 'hp_set', 3)
     ),
     lightCones: [

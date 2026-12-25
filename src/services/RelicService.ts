@@ -8,17 +8,19 @@ import { RELIC_SLOTS } from '../logic/Equipment.js';
 import { ResourceService } from './ResourceService.js';
 import { PET_TEMPLATES } from '../config/pets.config.js';
 import { scoreRelicDetailed, scoreRelic, buildRecommendReason } from './relicScore.js';
+import type { PetRole } from './relicScore.js';
+import type { Inventory, Pet, Relic, Resources } from '../types/game.js';
 
 export { scoreRelicDetailed, scoreRelic };
 
 // ── 分解 ──────────────────────────────────────────────────────────────────────
 
-export function calcDecomposeReturn(relic) {
+export function calcDecomposeReturn(relic: Relic) {
   const cfg = DECOMPOSE_RETURN[relic.stars] || DECOMPOSE_RETURN[3];
   return { relicDust: cfg.dustBase + cfg.dustPerLevel * relic.level, gold: cfg.goldBase + cfg.goldPerLevel * relic.level };
 }
 
-export function decomposeRelic(relicId, inventory, resources, allPets) {
+export function decomposeRelic(relicId: string, inventory: Inventory, resources: Resources, allPets: readonly Pet[]) {
   const relic = inventory.relics.find(r => r.id === relicId);
   if (!relic) return { success: false, message: '遗器不存在' };
   if (relic.locked) return { success: false, message: '已锁定的遗器无法分解，请先解锁' };
@@ -35,7 +37,7 @@ export function decomposeRelic(relicId, inventory, resources, allPets) {
   };
 }
 
-export function decomposeRelics(relicIds, inventory, resources, allPets) {
+export function decomposeRelics(relicIds: readonly string[], inventory: Inventory, resources: Resources, allPets: readonly Pet[]) {
   let currentResources = resources;
   let currentRelics = [...inventory.relics];
   let totalDust = 0, totalGold = 0, skipped = 0;
@@ -68,13 +70,13 @@ export function decomposeRelics(relicIds, inventory, resources, allPets) {
 
 // ── 强化 ──────────────────────────────────────────────────────────────────────
 
-export function calcEnhanceCost(relic, targetLevel) {
+export function calcEnhanceCost(relic: Relic, targetLevel: number) {
   const cfg = ENHANCE_COST[relic.stars] || ENHANCE_COST[3];
   const steps = Math.floor((targetLevel - relic.level) / 3);
   return { relicDust: cfg[0] * steps, gold: cfg[1] * steps };
 }
 
-export function checkEnhanceCost(relic, targetLevel, resources) {
+export function checkEnhanceCost(relic: Relic, targetLevel: number, resources: Resources) {
   const cost = calcEnhanceCost(relic, targetLevel);
   return { cost, hasEnough: ResourceService.hasEnough(resources, cost) };
 }
@@ -83,7 +85,7 @@ export function checkEnhanceCost(relic, targetLevel, resources) {
 
 const PRIORITY_STATS = new Set(['crit_rate', 'crit_dmg', 'atk_pct', 'hp_pct', 'def_pct', 'spd', 'atk_flat', 'hp_flat']);
 
-export function isJunkRelic(relic, petRole = null) {
+export function isJunkRelic(relic: Relic, petRole: string | null = null): boolean {
   if (relic.locked || relic.stars > 3 || relic.level > 0) return false;
   const hasPriorityMain = PRIORITY_STATS.has(relic.mainStat.key);
   const hasPrioritySub  = relic.subStats.some(s => PRIORITY_STATS.has(s.key));
@@ -92,12 +94,12 @@ export function isJunkRelic(relic, petRole = null) {
   return false;
 }
 
-export function filterJunkRelics(relics, allPets, petRole = null) {
+export function filterJunkRelics(relics: readonly Relic[], allPets: readonly Pet[], petRole: string | null = null): Relic[] {
   const equippedIds = new Set(allPets.flatMap(pet => Object.values(pet.equippedRelics || {}).filter(Boolean)));
   return relics.filter(r => !equippedIds.has(r.id) && !r.locked && isJunkRelic(r, petRole));
 }
 
-export function filterDecomposable(relics, allPets, opts = {}) {
+export function filterDecomposable(relics: readonly Relic[], allPets: readonly Pet[], opts: { stars?: number | null; junkOnly?: boolean } = {}): Relic[] {
   const equippedIds = new Set(allPets.flatMap(pet => Object.values(pet.equippedRelics || {}).filter(Boolean)));
   return relics.filter(r => {
     if (r.locked || equippedIds.has(r.id)) return false;
@@ -109,7 +111,7 @@ export function filterDecomposable(relics, allPets, opts = {}) {
 
 // ── 推荐穿戴 ──────────────────────────────────────────────────────────────────
 
-export function detectPetRole(pet) {
+export function detectPetRole(pet: Pick<Pet, 'specialization' | 'speciesId'>): PetRole {
   const spec = pet.specialization || 'balanced';
   if (spec === 'burst') return 'atk';
   if (spec === 'tempo') return 'spd';
@@ -128,7 +130,7 @@ export function detectPetRole(pet) {
   return 'atk';
 }
 
-export function recommendEquipment(pet, inventory) {
+export function recommendEquipment(pet: Pet, inventory: Inventory) {
   const role = detectPetRole(pet);
   const equippedIds = new Set(Object.values(pet.equippedRelics || {}).filter(Boolean));
   const recommendations = [];

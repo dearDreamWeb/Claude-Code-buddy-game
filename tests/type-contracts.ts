@@ -7,6 +7,8 @@ import { addExpForPet } from '../src/core/experience.js';
 import { syncPlayerLevelFromTotalExpField } from '../src/services/PlayerProgressionService.js';
 import { addToTeam, getTeamPets } from '../src/services/TeamService.js';
 import { pickRandom, randInt } from '../src/utils/random.js';
+import { createRelic, enhanceRelic } from '../src/logic/Equipment.js';
+import { equipRelic } from '../src/logic/EquipManager.js';
 
 /**
  * 编译期回归用例，不执行游戏。若领域类型被放宽导致下方非法输入通过，tsc 会报错。
@@ -50,4 +52,18 @@ export function verifyFoundationTypeContracts(save: SaveData, pet: Pet) {
   addToTeam(save.team, pet);
   // @ts-expect-error 玩家经验不能是文本
   syncPlayerLevelFromTotalExpField({ ...player, playerTotalExp: '100' });
+}
+
+export function verifyEquipmentTypeContracts(save: SaveData, pet: Pet) {
+  const relic = createRelic('head', 'hp_set');
+  enhanceRelic(relic, 3);
+  const result = equipRelic(pet, relic.id, save.inventory);
+  if (result.success) result.updatedPet.equippedRelics.head = relic.id;
+
+  // @ts-expect-error 遗器只能使用已定义的六个槽位
+  createRelic('weapon', 'hp_set');
+  // @ts-expect-error 强化等级必须是数字
+  enhanceRelic(relic, '3');
+  // @ts-expect-error 装备时传入遗器 ID
+  equipRelic(pet, relic, save.inventory);
 }

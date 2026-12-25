@@ -5,11 +5,12 @@
 import { v4 as uuidv4 } from 'uuid';
 import { now } from '../utils/time.js';
 import { getRelicMaxLevel, PET_LC_MAX_LEVEL, calcLcLevelUpCost } from '../config/starRailLeveling.js';
+import type { LightCone, LightConeEffect, Relic, RelicSlot } from '../types/game.js';
 export { RELIC_SETS, getRelicSetName } from './relicSetCatalog.js';
 
 // ── 属性键名 ──────────────────────────────────────────────────────────────────
 
-export const STAT_NAMES = {
+export const STAT_NAMES: Record<string, string> = {
   hp_flat:    '生命值',
   hp_pct:     '生命%',
   atk_flat:   '攻击力',
@@ -29,7 +30,7 @@ export const STAT_NAMES = {
   exp_bonus:  '经验加成',
 };
 
-export const RELIC_SLOTS = ['head', 'hand', 'body', 'feet', 'orb', 'rope'];
+export const RELIC_SLOTS: RelicSlot[] = ['head', 'hand', 'body', 'feet', 'orb', 'rope'];
 export const SLOT_NAMES  = { head:'头部', hand:'手部', body:'躯干', feet:'脚部', orb:'球', rope:'绳' };
 
 // ── 主属性池 ──────────────────────────────────────────────────────────────────
@@ -69,10 +70,10 @@ const SUB_POOL = [
 
 // ── 数值表（5星基准） ─────────────────────────────────────────────────────────
 
-const MAIN_BASE   = { hp_flat:705, atk_flat:352, hp_pct:6.9, atk_pct:6.9, def_pct:8.6, spd:4.0, crit_rate:5.3, crit_dmg:10.6, elem_dmg:6.2, effect_hit:6.9, effect_res:6.9, break_dmg:6.5, toughness_eff:5.8, action_delay:4.5, gold_bonus:6.9, exp_bonus:6.9 };
-const MAIN_GROWTH = { hp_flat:174, atk_flat:87,  hp_pct:1.725, atk_pct:1.725, def_pct:2.15, spd:1.0, crit_rate:1.325, crit_dmg:2.65, elem_dmg:1.55, effect_hit:1.725, effect_res:1.725, break_dmg:1.6, toughness_eff:1.45, action_delay:1.1, gold_bonus:1.725, exp_bonus:1.725 };
+const MAIN_BASE: Record<string, number> = { hp_flat:705, atk_flat:352, hp_pct:6.9, atk_pct:6.9, def_pct:8.6, spd:4.0, crit_rate:5.3, crit_dmg:10.6, elem_dmg:6.2, effect_hit:6.9, effect_res:6.9, break_dmg:6.5, toughness_eff:5.8, action_delay:4.5, gold_bonus:6.9, exp_bonus:6.9 };
+const MAIN_GROWTH: Record<string, number> = { hp_flat:174, atk_flat:87,  hp_pct:1.725, atk_pct:1.725, def_pct:2.15, spd:1.0, crit_rate:1.325, crit_dmg:2.65, elem_dmg:1.55, effect_hit:1.725, effect_res:1.725, break_dmg:1.6, toughness_eff:1.45, action_delay:1.1, gold_bonus:1.725, exp_bonus:1.725 };
 
-const SUB_VALS = {
+const SUB_VALS: Record<string, { s: number; m: number; l: number }> = {
   hp_flat:    { s:38,  m:44,  l:50  },
   hp_pct:     { s:3.4, m:3.8, l:4.3 },
   atk_flat:   { s:19,  m:22,  l:25  },
@@ -89,37 +90,37 @@ const SUB_VALS = {
   action_delay: { s:2.2, m:2.5, l:2.8 },
 };
 
-const STAR_MULT       = { 2:0.5, 3:0.6, 4:0.8, 5:1.0 };
-const INIT_SUB_COUNT  = { 2:1,   3:2,   4:3,   5:4   };
+const STAR_MULT: Record<number, number> = { 2:0.5, 3:0.6, 4:0.8, 5:1.0 };
+const INIT_SUB_COUNT: Record<number, number> = { 2:1,   3:2,   4:3,   5:4   };
 
 // ── 工具函数 ──────────────────────────────────────────────────────────────────
 
-function wPick(pool) {
+function wPick(pool: readonly { key: string; w?: number; weight?: number }[]): string {
   const total = pool.reduce((s, e) => s + (e.w ?? e.weight ?? 1), 0);
   let r = Math.random() * total;
   for (const e of pool) { r -= (e.w ?? e.weight ?? 1); if (r <= 0) return e.key; }
   return pool[pool.length - 1].key;
 }
 
-function rollSub(key, stars) {
+function rollSub(key: string, stars: number): number {
   const v = SUB_VALS[key]; if (!v) return 0;
   const m = STAR_MULT[stars] || 1;
   const tier = Math.random() < 0.33 ? 's' : Math.random() < 0.5 ? 'm' : 'l';
   return parseFloat((v[tier] * m).toFixed(1));
 }
 
-export function calcMainVal(key, level, stars) {
+export function calcMainVal(key: string, level: number, stars: number): number {
   const m = STAR_MULT[stars] || 1;
   return parseFloat(((MAIN_BASE[key]||0)*m + (MAIN_GROWTH[key]||0)*m*level).toFixed(1));
 }
 
 // ── 遗器生成 ──────────────────────────────────────────────────────────────────
 
-export function createRelic(slot, setId, stars = 5) {
+export function createRelic(slot: RelicSlot, setId: string, stars = 5): Relic {
   stars = Math.max(2, Math.min(5, stars));
   const mainKey = wPick(MAIN_POOLS[slot] || MAIN_POOLS.body);
   const used = new Set([mainKey]);
-  const subStats = [];
+  const subStats: Relic['subStats'] = [];
   const subCount = INIT_SUB_COUNT[stars] ?? INIT_SUB_COUNT[5];
   for (let i = 0; i < subCount; i++) {
     const pool = SUB_POOL.filter(s => !used.has(s.key));
@@ -137,7 +138,7 @@ export function createRelic(slot, setId, stars = 5) {
 
 // ── 遗器强化 ──────────────────────────────────────────────────────────────────
 
-export function enhanceRelic(relic, targetLevel) {
+export function enhanceRelic(relic: Relic, targetLevel: number): Relic {
   const maxLv = getRelicMaxLevel(relic.stars);
   if (targetLevel > maxLv || targetLevel <= relic.level) return relic;
   let r = { ...relic, subStats: relic.subStats.map(s => ({ ...s })) };
@@ -164,7 +165,22 @@ export function enhanceRelic(relic, targetLevel) {
 
 // ── 光锥模板 ──────────────────────────────────────────────────────────────────
 
-export const LC_TEMPLATES = {
+export interface LightConeTemplate {
+  id: string;
+  name: string;
+  stars: number;
+  baseHp: number;
+  baseAtk: number;
+  baseDef: number;
+  passive: {
+    id: string;
+    name: string;
+    desc: (superimposition: number) => string;
+    effect: (superimposition: number) => LightConeEffect;
+  };
+}
+
+export const LC_TEMPLATES: Record<string, LightConeTemplate> = {
   pet_starter:     { id:'pet_starter',     name:'旅途起点',   stars:3, baseHp:520,  baseAtk:248, baseDef:198, passive:{ id:'chain_heal',    name:'起步回复',  desc:(si)=>`连续战斗开始时回复最大生命 ${si*2}%`,          effect:(si)=>({ type:'chain_heal',    value:si*0.02 }) } },
   lone_brave:      { id:'lone_brave',      name:'孤独的勇者', stars:5, baseHp:1058, baseAtk:582, baseDef:396, passive:{ id:'chain_heal',    name:'连战回血',  desc:(si)=>`连续战斗开始时回复最大生命 ${si*3}%`,          effect:(si)=>({ type:'chain_heal',    value:si*0.03 }) } },
   star_watch:      { id:'star_watch',      name:'星海守望',   stars:5, baseHp:1270, baseAtk:476, baseDef:396, passive:{ id:'boss_dmg',      name:'Boss增伤',  desc:(si)=>`对 Boss 伤害 +${si*8}%`,                      effect:(si)=>({ type:'boss_dmg',      value:si*0.08 }) } },
@@ -189,7 +205,7 @@ export const LC_TEMPLATES = {
 
 // ── 光锥操作 ──────────────────────────────────────────────────────────────────
 
-export function createLightCone(templateId, superimposition = 1) {
+export function createLightCone(templateId: string, superimposition = 1): LightCone {
   const tpl = LC_TEMPLATES[templateId];
   if (!tpl) throw new Error(`Unknown LC template: ${templateId}`);
   return {
@@ -202,15 +218,15 @@ export function createLightCone(templateId, superimposition = 1) {
   };
 }
 
-export function getLCPassiveDesc(lc) {
+export function getLCPassiveDesc(lc: Pick<LightCone, 'templateId' | 'superimposition'>): string {
   return LC_TEMPLATES[lc.templateId]?.passive.desc(lc.superimposition) ?? '';
 }
 
-export function getLCEffect(lc) {
+export function getLCEffect(lc: Pick<LightCone, 'templateId' | 'superimposition'>): LightConeEffect {
   return LC_TEMPLATES[lc.templateId]?.passive.effect(lc.superimposition) ?? {};
 }
 
-export function superimposeLC(lc) {
+export function superimposeLC(lc: LightCone): LightCone {
   if (lc.superimposition >= 5) return lc;
   return { ...lc, superimposition: lc.superimposition + 1 };
 }
@@ -223,7 +239,7 @@ export const LC_MAX_ENHANCE_LEVEL = PET_LC_MAX_LEVEL;
 /**
  * 计算光锥强化后的实际属性（1 级为模板白值，80 级约 +50% 基准）
  */
-export function calcLCEnhancedStats(lc) {
+export function calcLCEnhancedStats(lc: LightCone) {
   const level = Math.min(PET_LC_MAX_LEVEL, Math.max(1, lc.level ?? lc.enhanceLevel ?? 1));
   const mult = 1 + (level - 1) * (0.5 / 79);
   return {
@@ -236,7 +252,7 @@ export function calcLCEnhancedStats(lc) {
 /**
  * 计算从当前等级强化到目标等级的总消耗
  */
-export function calcLCEnhanceCost(lc, targetLevel) {
+export function calcLCEnhanceCost(lc: LightCone, targetLevel: number) {
   const from = Math.min(LC_MAX_ENHANCE_LEVEL, Math.max(1, lc.level ?? lc.enhanceLevel ?? 1));
   const to = Math.min(LC_MAX_ENHANCE_LEVEL, targetLevel);
   if (to <= from) return { relicDust: 0, gold: 0 };
@@ -247,7 +263,7 @@ export function calcLCEnhanceCost(lc, targetLevel) {
  * 强化光锥到目标等级（纯数据：不扣金币/遗器尘埃）。
  * 经济侧必须先 `calcLCEnhanceCost` 校验并在外层扣 `resources`，再调用本函数写回库存中的光锥。
  */
-export function enhanceLightCone(lc, targetLevel) {
+export function enhanceLightCone(lc: LightCone, targetLevel: number): LightCone {
   const from = lc.level ?? lc.enhanceLevel ?? 1;
   const capped = Math.min(LC_MAX_ENHANCE_LEVEL, Math.max(from, targetLevel));
   const { enhanceLevel, ...rest } = lc;

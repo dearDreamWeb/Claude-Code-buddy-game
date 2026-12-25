@@ -120,12 +120,12 @@ export function createCombatant(entity, isPlayer = false, opts = {}) {
   }
   const elementDamageBonus = (equipmentSummary.stats?.elem_dmg || 0) / 100
     + (isPlayer ? (entity._warpElemDmgPct || 0) : 0);
-  const eqs = equipmentSummary.stats || {};
-  const equipEffectHit = eqs.effect_hit || 0;
-  const equipEffectRes = eqs.effect_res || 0;
-  const breakDmg = (eqs.break_dmg || 0) / 100;
-  const toughnessEff = (eqs.toughness_eff || 0) / 100;
-  const actionDelay = (eqs.action_delay || 0) / 100;
+  const eqs = equipmentSummary.stats;
+  const equipEffectHit = eqs?.effect_hit || 0;
+  const equipEffectRes = eqs?.effect_res || 0;
+  const breakDmg = (eqs?.break_dmg || 0) / 100;
+  const toughnessEff = (eqs?.toughness_eff || 0) / 100;
+  const actionDelay = (eqs?.action_delay || 0) / 100;
 
   const moodMult = isPlayer ? (MOOD_MULTIPLIER[entity.mood] || 1.0) : 1.0;
   const loyaltyBonus = isPlayer ? 1 + Math.floor((entity.loyalty || 0) / 100) * 0.05 : 1.0;

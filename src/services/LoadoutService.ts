@@ -6,17 +6,22 @@ import { v4 as uuidv4 } from 'uuid';
 import { RELIC_SLOTS } from '../logic/Equipment.js';
 import { equipRelic } from '../logic/EquipManager.js';
 import { t } from '../i18n/index.js';
+import { createEmptyEquipmentSlots } from '../models/SaveData.js';
+import type { EquipmentLoadout, Inventory, Pet, RelicRef, RelicSlot } from '../types/game.js';
+
+type LoadoutSlot = RelicSlot | 'lightCone';
+type LoadoutChange = { slot: LoadoutSlot; action?: string; relicId?: string; lcId?: string };
 
 /**
  * 保存当前宠物的装备方案
  */
-export function saveLoadout(pet, inventory, loadouts, name) {
-  const relics = {};
+export function saveLoadout(pet: Pet, inventory: Inventory, loadouts: readonly EquipmentLoadout[], name?: string) {
+  const relics = createEmptyEquipmentSlots();
   for (const slot of RELIC_SLOTS) {
     relics[slot] = pet.equippedRelics?.[slot] || null;
   }
 
-  const loadout = {
+  const loadout: EquipmentLoadout = {
     id: uuidv4(),
     name: name || t('svc.loadout.defaultName', { n: loadouts.length + 1 }),
     petId: pet.id,
@@ -38,7 +43,7 @@ export function saveLoadout(pet, inventory, loadouts, name) {
  * 应用装备方案到宠物
  * 返回应用结果，包含跳过原因
  */
-export function applyLoadout(loadoutId, pet, inventory, allPets, loadouts) {
+export function applyLoadout(loadoutId: string, pet: Pet, inventory: Inventory, allPets: readonly Pet[], loadouts: readonly EquipmentLoadout[]) {
   const loadout = loadouts.find(l => l.id === loadoutId);
   if (!loadout) return { success: false, message: t('svc.loadout.missing') };
 
@@ -57,8 +62,8 @@ export function applyLoadout(loadoutId, pet, inventory, allPets, loadouts) {
   );
 
   let updatedPet = { ...pet };
-  const applied = [];
-  const skipped = [];
+  const applied: LoadoutChange[] = [];
+  const skipped: { slot: LoadoutSlot; reason: string }[] = [];
 
   // 应用遗器
   for (const slot of RELIC_SLOTS) {
@@ -73,7 +78,7 @@ export function applyLoadout(loadoutId, pet, inventory, allPets, loadouts) {
           updatedPet = {
             ...updatedPet,
             equippedRelics: { ...updatedPet.equippedRelics, [slot]: null },
-            equippedRelicRefs: { ...(updatedPet.equippedRelicRefs || {}), [slot]: null },
+            equippedRelicRefs: { ...(updatedPet.equippedRelicRefs || createEmptyEquipmentSlots<RelicRef>()), [slot]: null },
           };
           applied.push({ slot, action: t('svc.loadout.unequip') });
         }
@@ -152,7 +157,7 @@ export function applyLoadout(loadoutId, pet, inventory, allPets, loadouts) {
 /**
  * 删除方案
  */
-export function deleteLoadout(loadoutId, loadouts) {
+export function deleteLoadout(loadoutId: string, loadouts: readonly EquipmentLoadout[]) {
   const loadout = loadouts.find(l => l.id === loadoutId);
   if (!loadout) return { success: false, message: t('svc.loadout.missing') };
   return {

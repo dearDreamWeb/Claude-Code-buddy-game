@@ -2,7 +2,20 @@
  * 遗器 / 位面饰品套装定义
  */
 
-export const RELIC_SETS = {
+export interface RelicSetBonus {
+  type: string;
+  value: number;
+  desc: string;
+}
+
+interface RelicSet {
+  id: string;
+  name: string;
+  bonus2: RelicSetBonus;
+  bonus4: RelicSetBonus;
+}
+
+export const RELIC_SETS: Record<string, RelicSet> = {
   attack_set: { id: 'attack_set', name: '战士之魂', bonus2: { type: 'atk_pct', value: 0.12, desc: '攻击力 +12%' }, bonus4: { type: 'crit_rate', value: 0.08, desc: '暴击率 +8%' } },
   crit_set: { id: 'crit_set', name: '双暴之心', bonus2: { type: 'crit_rate', value: 0.08, desc: '暴击率 +8%' }, bonus4: { type: 'crit_dmg', value: 0.16, desc: '暴击伤害 +16%' } },
   hp_set: { id: 'hp_set', name: '生命之源', bonus2: { type: 'hp_pct', value: 0.12, desc: '生命值 +12%' }, bonus4: { type: 'def_pct', value: 0.12, desc: '防御力 +12%' } },
@@ -21,7 +34,7 @@ export const RELIC_SETS = {
   knight: { id: 'knight', name: '圣骑士', bonus2: { type: 'def_pct', value: 0.15, desc: '防御力 +15%' }, bonus4: { type: 'hp_pct', value: 0.12, desc: '生命值 +12%' } },
 };
 
-const PLANAR_SET_NAMES = {
+const PLANAR_SET_NAMES: Record<string, string> = {
   planar_space_station: '太空封印站',
   planar_fleet: '不老者的仙舟',
   planar_belobog: '筑城者的贝洛伯格',
@@ -30,6 +43,6 @@ const PLANAR_SET_NAMES = {
   planar_penacony: '匹诺康尼的美梦',
 };
 
-export function getRelicSetName(setId) {
+export function getRelicSetName(setId: string): string {
   return RELIC_SETS[setId]?.name || PLANAR_SET_NAMES[setId] || setId;
 }

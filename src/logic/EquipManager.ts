@@ -3,8 +3,15 @@
  */
 
 import { RELIC_SETS, RELIC_SLOTS, getLCEffect, calcLCEnhancedStats } from './Equipment.js';
+import type { RelicSetBonus } from './relicSetCatalog.js';
+import type { BaseStats, EquipmentSlots, Inventory, LightCone, LightConeEffect, LightConeRef, Pet, Relic, RelicRef, RelicSlot } from '../types/game.js';
 
-function emptyEquipmentSlots() {
+type EquippedPet = Pick<Pet, 'equippedRelics' | 'equippedLightCone'>;
+type EquipmentFailure = { success: false; message: string; occupiedByPetId?: string; occupiedByPetName?: string; updatedPet?: never };
+type RelicChange = EquipmentFailure | { success: true; updatedPet: Pet; unequippedRelicId: string | null; message?: never; occupiedByPetId?: never; occupiedByPetName?: never };
+type LightConeChange = EquipmentFailure | { success: true; updatedPet: Pet; unequippedLcId: string | null; message?: never };
+
+function emptyEquipmentSlots<T>(): EquipmentSlots<T> {
   return {
     head: null,
     hand: null,
@@ -15,7 +22,7 @@ function emptyEquipmentSlots() {
   };
 }
 
-export function buildRelicRef(relic) {
+export function buildRelicRef(relic: Relic | null | undefined): RelicRef | null {
   if (!relic) return null;
   return {
     id: typeof relic.id === 'string' ? relic.id : null,
@@ -28,7 +35,7 @@ export function buildRelicRef(relic) {
   };
 }
 
-export function buildLightConeRef(lightCone) {
+export function buildLightConeRef(lightCone: LightCone | null | undefined): LightConeRef | null {
   if (!lightCone) return null;
   return {
     id: typeof lightCone.id === 'string' ? lightCone.id : null,
@@ -40,8 +47,8 @@ export function buildLightConeRef(lightCone) {
   };
 }
 
-export function syncEquipmentRefs(pet, inventory) {
-  const equippedRelicRefs = { ...emptyEquipmentSlots() };
+export function syncEquipmentRefs(pet: Pet, inventory: Inventory | null | undefined): Pet {
+  const equippedRelicRefs = emptyEquipmentSlots<RelicRef>();
   for (const slot of RELIC_SLOTS) {
     const id = pet.equippedRelics?.[slot];
     const relic = id ? inventory?.relics?.find(item => item.id === id) : null;
@@ -59,17 +66,17 @@ export function syncEquipmentRefs(pet, inventory) {
 
 // ── 遗器穿脱 ──────────────────────────────────────────────────────────────────
 
-export function getEquippedRelics(pet, inventory) {
+export function getEquippedRelics(pet: Pick<Pet, 'equippedRelics'>, inventory: Inventory | null | undefined): Relic[] {
   if (!pet.equippedRelics || !inventory?.relics) return [];
   return RELIC_SLOTS
     .map(slot => {
       const id = pet.equippedRelics[slot];
       return id ? inventory.relics.find(r => r.id === id) : null;
     })
-    .filter(Boolean);
+    .filter((relic): relic is Relic => relic != null);
 }
 
-export function getEquippedLightCone(pet, inventory) {
+export function getEquippedLightCone(pet: Pick<Pet, 'equippedLightCone'> | null | undefined, inventory: Inventory | null | undefined): LightCone | null {
   if (!pet?.equippedLightCone || !inventory?.lightCones) return null;
   return inventory.lightCones.find(lc => lc.id === pet.equippedLightCone) || null;
 }
@@ -82,7 +89,7 @@ export function getEquippedLightCone(pet, inventory) {
  * @param {object[]} [allPets] - 传入时检查全局唯一性；不传则跳过检查
  * @returns {{ success, updatedPet, unequippedRelicId, occupiedByPetId? }}
  */
-export function equipRelic(pet, relicId, inventory, allPets) {
+export function equipRelic(pet: Pet, relicId: string, inventory: Inventory, allPets?: readonly Pet[]): RelicChange {
   const relic = inventory.relics.find(r => r.id === relicId);
   if (!relic) return { success: false, message: '遗器不存在' };
 
@@ -105,12 +112,12 @@ export function equipRelic(pet, relicId, inventory, allPets) {
   const oldId = pet.equippedRelics?.[relic.slot] ?? null;
   const updatedPet = syncEquipmentRefs({
     ...pet,
-    equippedRelics: { ...(pet.equippedRelics || {}), [relic.slot]: relicId },
+    equippedRelics: { ...(pet.equippedRelics || emptyEquipmentSlots<string>()), [relic.slot]: relicId },
   }, inventory);
   return { success: true, updatedPet, unequippedRelicId: oldId };
 }
 
-export function unequipRelic(pet, slot) {
+export function unequipRelic(pet: Pet, slot: RelicSlot): RelicChange {
   const oldId = pet.equippedRelics?.[slot];
   if (!oldId) return { success: false, message: '该部位没有遗器' };
   return {
@@ -118,7 +125,7 @@ export function unequipRelic(pet, slot) {
     updatedPet: {
       ...pet,
       equippedRelics: { ...pet.equippedRelics, [slot]: null },
-      equippedRelicRefs: { ...(pet.equippedRelicRefs || emptyEquipmentSlots()), [slot]: null },
+      equippedRelicRefs: { ...(pet.equippedRelicRefs || emptyEquipmentSlots<RelicRef>()), [slot]: null },
     },
     unequippedRelicId: oldId,
   };
@@ -126,7 +133,7 @@ export function unequipRelic(pet, slot) {
 
 // ── 光锥穿脱 ──────────────────────────────────────────────────────────────────
 
-export function equipLightCone(pet, lcId, inventory) {
+export function equipLightCone(pet: Pet, lcId: string, inventory: Inventory): LightConeChange {
   const lc = inventory.lightCones.find(l => l.id === lcId);
   if (!lc) return { success: false, message: '光锥不存在' };
   const oldId = pet.equippedLightCone ?? null;
@@ -141,7 +148,7 @@ export function equipLightCone(pet, lcId, inventory) {
   };
 }
 
-export function unequipLightCone(pet) {
+export function unequipLightCone(pet: Pet): LightConeChange {
   if (!pet.equippedLightCone) return { success: false, message: '没有装备光锥' };
   return {
     success: true,
@@ -152,11 +159,11 @@ export function unequipLightCone(pet) {
 
 // ── 套装加成 ──────────────────────────────────────────────────────────────────
 
-export function calcSetBonuses(equippedRelics) {
-  const count = {};
+export function calcSetBonuses(equippedRelics: readonly Relic[]) {
+  const count: Record<string, number> = {};
   for (const r of equippedRelics) count[r.setId] = (count[r.setId] || 0) + 1;
 
-  const bonuses = [];
+  const bonuses: (RelicSetBonus & { setId: string; pieces: number; setName: string })[] = [];
   for (const [setId, n] of Object.entries(count)) {
     const set = RELIC_SETS[setId];
     if (!set) continue;
@@ -172,7 +179,7 @@ export function calcSetBonuses(equippedRelics) {
  * 汇总宠物所有装备提供的属性加成
  * @returns {object} flat 加成 + pct 加成 + 特殊效果列表
  */
-export function calcEquipmentStats(pet, inventory) {
+export function calcEquipmentStats(pet: EquippedPet, inventory: Inventory | null | undefined) {
   const relics = getEquippedRelics(pet, inventory);
   const stats = {
     hp_flat: 0, hp_pct: 0,
@@ -197,7 +204,7 @@ export function calcEquipmentStats(pet, inventory) {
   for (const b of bonuses) _addStat(stats, b.type, b.value);
 
   // 光锥基础属性（含强化加成）
-  const lcEffects = [];
+  const lcEffects: LightConeEffect[] = [];
   if (pet.equippedLightCone && inventory?.lightCones) {
     const lc = getEquippedLightCone(pet, inventory);
     if (lc) {
@@ -251,13 +258,13 @@ export function calcEquipmentStats(pet, inventory) {
   return { stats, lcEffects };
 }
 
-function _addStat(stats, key, value) {
+function _addStat(stats: Record<string, number>, key: string, value: number) {
   if (key in stats) {
     stats[key] += normalizeStatValue(key, value);
   }
 }
 
-function normalizeStatValue(key, value) {
+function normalizeStatValue(key: string, value: number): number {
   const pctKeys = new Set([
     'hp_pct', 'atk_pct', 'def_pct',
     'crit_rate', 'crit_dmg',
@@ -276,7 +283,7 @@ function normalizeStatValue(key, value) {
  * @param {object} equipStats - calcEquipmentStats 返回的 stats
  * @returns {object} 最终属性
  */
-export function applyEquipmentToStats(baseStats, equipStats) {
+export function applyEquipmentToStats<T extends BaseStats>(baseStats: T, equipStats: Partial<Record<string, number>>): T {
   const s = equipStats;
   const hpMult  = 1 + (s.hp_pct  || 0) / 100;
   const atkMult = 1 + (s.atk_pct || 0) / 100;
@@ -293,7 +300,7 @@ export function applyEquipmentToStats(baseStats, equipStats) {
   };
 }
 
-export function getEquipmentRewardBonuses(pet, inventory) {
+export function getEquipmentRewardBonuses(pet: EquippedPet, inventory: Inventory | null | undefined) {
   const { stats } = calcEquipmentStats(pet, inventory);
   return {
     expBonus: (stats.exp_bonus || 0) / 100,
@@ -301,6 +308,6 @@ export function getEquipmentRewardBonuses(pet, inventory) {
   };
 }
 
-export function getLightConeEffectValue(lcEffects, type) {
+export function getLightConeEffectValue(lcEffects: readonly LightConeEffect[], type: string): LightConeEffect | null {
   return lcEffects.find(effect => effect.type === type) || null;
 }

@@ -83,6 +83,30 @@ export interface LightCone extends Record<string, unknown> {
   enhanceLevel?: number;
 }
 
+export interface LightConeEffect {
+  type?: string;
+  value?: number;
+  crit_rate?: number;
+  crit_dmg?: number;
+  atk_pct?: number;
+  hp_pct?: number;
+  def_pct?: number;
+  elem_dmg?: number;
+  effect_hit?: number;
+  effect_res?: number;
+  break_dmg?: number;
+  ailment_ext?: number;
+  low_hp_def?: number;
+  skillUltPct?: number;
+  lordFollowPct?: number;
+  dreamStack?: boolean;
+  teamCritRatePct?: number;
+  teamCritDmgFlat?: number;
+  energyRegenPct?: number;
+  shieldCritDmgPct?: number;
+  vulnOnFollowUp?: number;
+}
+
 export interface RelicRef {
   id?: string | null;
   slot?: RelicSlot | null;

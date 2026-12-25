@@ -5,8 +5,9 @@
 import { LC_TEMPLATES, createLightCone } from '../logic/Equipment.js';
 import { ResourceService } from './ResourceService.js';
 import { pickRandom, weightedRandom } from '../utils/random.js';
+import type { Resources } from '../types/game.js';
 
-export const LIGHT_CONE_EXCHANGE_COSTS = {
+export const LIGHT_CONE_EXCHANGE_COSTS: Record<number, number> = {
   3: 18,
   4: 45,
   5: 90,
@@ -22,19 +23,19 @@ export function listExchangeableLightCones() {
     });
 }
 
-export function getExchangeCost(templateId) {
+export function getExchangeCost(templateId: string): number | null {
   const template = LC_TEMPLATES[templateId];
   if (!template) return null;
   return LIGHT_CONE_EXCHANGE_COSTS[template.stars] ?? 45;
 }
 
-export function exchangeLightCone(templateId, resources) {
+export function exchangeLightCone(templateId: string, resources: Resources) {
   const template = LC_TEMPLATES[templateId];
   if (!template) {
     return { success: false, message: '未知光锥模板' };
   }
 
-  const cost = getExchangeCost(templateId);
+  const cost = LIGHT_CONE_EXCHANGE_COSTS[template.stars] ?? 45;
   if (!ResourceService.hasEnough(resources, { lightConeCores: cost })) {
     return { success: false, message: `光锥核心不足，需要 ${cost} 个` };
   }
@@ -48,7 +49,7 @@ export function exchangeLightCone(templateId, resources) {
   };
 }
 
-export function forgeRandomLightCone(resources) {
+export function forgeRandomLightCone(resources: Resources) {
   if (!ResourceService.hasEnough(resources, { lightConeCores: LIGHT_CONE_RANDOM_FORGE_COST })) {
     return { success: false, message: `光锥核心不足，需要 ${LIGHT_CONE_RANDOM_FORGE_COST} 个` };
   }
@@ -56,6 +57,7 @@ export function forgeRandomLightCone(resources) {
   const stars = weightedRandom([5, 4, 3], [10, 40, 50]);
   const candidates = Object.values(LC_TEMPLATES).filter(template => template.stars === stars);
   const selected = pickRandom(candidates);
+  if (!selected) return { success: false, message: '没有可铸造的光锥' };
 
   return {
     success: true,

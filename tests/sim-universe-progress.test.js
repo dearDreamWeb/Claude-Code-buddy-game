@@ -9,6 +9,14 @@ import { getProgress } from '../src/config/simulatedUniverse/nodeMap.js';
 import { runLoop } from '../src/cli/menus/simulatedUniverse/runLoop.js';
 import { showSimUniverseMenu } from '../src/cli/menus/simulatedUniverse/mainEntry.js';
 import { generatePlanarOrnament } from '../src/services/simulatedUniverse/RewardService.js';
+import { countBlessingsByPath, getRandomBlessing } from '../src/services/simulatedUniverse/BlessingService.js';
+
+test('模拟宇宙命途专属祝福保留命途并计入回响进度', () => {
+  const blessing = getRandomBlessing('path_normal', 'hunt');
+  assert.ok(blessing);
+  assert.equal(blessing.path, 'hunt');
+  assert.equal(countBlessingsByPath([blessing]).hunt, 1);
+});
 
 function makeSave() {
   const pet = createPet(PET_TEMPLATES.rabbit, 'Rabbit', 'common', 'calm');

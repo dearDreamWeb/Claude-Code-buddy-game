@@ -12,12 +12,6 @@
   "src/cli/menuUtils.js|TS2339|adb6be0e2059f837": 1,
   "src/cli/menuUtils.js|TS2339|bc3642126d87e219": 2,
   "src/cli/menuUtils.js|TS2739|b819ecb622d970f6": 1,
-  "src/config/boss.config.js|TS2345|a10d503e9dac05a4": 1,
-  "src/config/boss.config.js|TS2345|ac7aeb83f146d73b": 1,
-  "src/config/boss.config.js|TS2345|f0e1e1ec4ed51fa8": 1,
-  "src/config/enemies.config.js|TS2339|7633f9f4c80e57d5": 3,
-  "src/services/ChallengeService.js|TS2345|29c9f8cf02193e12": 1,
-  "src/services/showcasePageService.js|TS2339|997c9833a0e3c07a": 1,
   "src/utils/devProfileWarp.js|TS2345|593fa8eca79d49ea": 1,
   "tests/chain-checkpoint.test.js|TS2322|4186e251920f04d9": 1,
   "tests/chain-checkpoint.test.js|TS2322|426d991503181a45": 1,
@@ -33,6 +27,5 @@
   "tests/pet-save-regression.test.js|TS18048|8cf10fbe4a76af4e": 1,
   "tests/sim-universe-progress.test.js|TS2322|4186e251920f04d9": 1,
   "tests/sim-universe-progress.test.js|TS2322|d1edbbd35937a509": 1,
-  "tests/sim-universe-progress.test.js|TS2339|f6cc02b8641f85b7": 1,
   "tests/sim-universe-progress.test.js|TS2739|ec6f53981670c8af": 1
 }

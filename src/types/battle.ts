@@ -81,6 +81,7 @@ export interface EnemyTemplate extends BattleRewardSource {
   weaknesses?: string[];
   summonAllyTemplate?: string;
   isTraining?: boolean;
+  isDivine?: boolean;
   _dynamic?: boolean;
 }
 
@@ -91,12 +92,19 @@ export interface EnemyEncounterTemplate extends EnemyTemplate {
 export interface BossTemplate extends EnemyTemplate {
   levelScale?: number;
   requiredLevel?: number;
+  tokenCost?: number;
+}
+
+export interface LevelBossTemplate extends BossTemplate {
+  requiredLevel: number;
 }
 
 export interface BattleEnemy extends EnemyTemplate {
   level: number;
   rarity?: string;
   isBoss?: boolean;
+  levelRange?: number[];
+  _suDifficultyId?: string;
 }
 
 export type CarryState = Partial<Pick<Combatant, 'currentHp' | 'currentMp'>>;
@@ -108,6 +116,10 @@ export interface BattleStartOptions extends CombatantOptions {
   battleContextOverrides?: Partial<BattleContext>;
   techniqueId?: string | null;
   carryState?: CarryState | null;
+}
+
+export interface ChallengeOptions extends BattleStartOptions {
+  onTurn?: BattleRenderer | null;
 }
 
 export interface TeamBattleStartOptions extends Omit<BattleStartOptions, 'carryState'> {

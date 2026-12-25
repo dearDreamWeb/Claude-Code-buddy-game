@@ -1,0 +1,72 @@
+import type { TeamCarryState } from './battle.js';
+import type { Relic } from './game.js';
+
+export interface SuEffects {
+  [key: string]: number | boolean | undefined;
+  atkPct?: number;
+  defPct?: number;
+  spdPct?: number;
+  teamDefPct?: number;
+  teamSpdPct?: number;
+  teamHpPct?: number;
+  critRate?: number;
+  critDmg?: number;
+  regenPct?: number;
+  allDmg?: number;
+  goldBonus?: number;
+  expBonus?: number;
+  shopDiscount?: number;
+  extraNode?: number;
+  blessingAmp?: number;
+  pathBlessingRate?: number;
+  blessingTierUp?: number;
+}
+
+export type BlessingTier = 'normal' | 'rare' | 'core';
+export interface SuBlessing {
+  id: string;
+  name: string;
+  tier: BlessingTier;
+  desc: string;
+  effects: SuEffects;
+  // Older path-specific event rewards may lack this field.
+  path?: string;
+}
+
+export interface SuCurio {
+  id: string;
+  name: string;
+  category: string;
+  desc: string;
+  effects: SuEffects;
+}
+
+export type SuNodeType = 'battle' | 'elite' | 'event' | 'rest' | 'trade' | 'boss';
+export interface SuNode {
+  type: SuNodeType;
+  index: number;
+  worldIndex: number;
+  completed: boolean;
+}
+export interface SuWorld { name: string; worldIndex: number; nodes: SuNode[] }
+export interface SuNodeMap { worlds: SuWorld[] }
+
+export interface SuRun extends Record<string, unknown> {
+  chosenPath: string;
+  difficultyId?: string;
+  blessings: SuBlessing[];
+  curios: SuCurio[];
+  nodeMap: SuNodeMap;
+  gold: number;
+  totalSuPoints: number;
+  rewardExp?: number;
+  rewardItems?: Relic[];
+  carryState: TeamCarryState | null;
+  eventsSeen: string[];
+  tempBuffs: Record<string, number>;
+  resonanceUsedThisBattle: boolean;
+  startedAt: number;
+}
+
+export interface SuNodeReward { gold: number; exp: number; suPoints: number; items: Relic[] }
+export interface SuRunOptions { difficultyId?: string }

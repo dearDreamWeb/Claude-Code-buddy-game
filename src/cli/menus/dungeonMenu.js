@@ -167,7 +167,7 @@ async function showDungeonGroupMenu(saveData, pet, petLevel, group, createTurnRe
         inventory: saveData.inventory, allPets: saveData.pets, onTurn: createTurnRenderer(),
       });
 
-    if (!result.success) { printError(result.message); await pressEnterToContinue(); return stagedSaveData; }
+    if (result.success === false) { printError(result.message); await pressEnterToContinue(); return stagedSaveData; }
 
     printDivider();
     printBattleOutcome(result.battleResult.winner);

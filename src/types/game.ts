@@ -1,4 +1,5 @@
 /** 共享游戏领域模型。存档中可扩展的字段仍按原始 JSON 格式保存。 */
+import type { SuRun } from './simUniverse.js';
 
 export type ResourceAmounts = Record<string, number>;
 
@@ -129,6 +130,11 @@ export interface LightConeRef {
 export interface Inventory {
   relics: Relic[];
   lightCones: LightCone[];
+}
+
+export interface InventoryRewards extends Inventory {
+  resources: ResourceAmounts;
+  expMultiplier?: number;
 }
 
 export interface PetTemplate {
@@ -366,7 +372,7 @@ export interface SimUniverseState {
   totalRuns: number;
   bestWorldReached: number;
   bestBossCleared: boolean;
-  activeRun: Record<string, unknown> | null;
+  activeRun: SuRun | null;
 }
 
 export interface SaveData extends Record<string, unknown> {

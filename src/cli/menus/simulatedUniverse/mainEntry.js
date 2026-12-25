@@ -92,6 +92,7 @@ async function handleExploration(data, teamPets, isContinue) {
     if (signal === MAIN_MENU_SIGNAL) return MAIN_MENU_SIGNAL;
     if (signal === 'back') return data;
 
+    /** @type {import('../../../types/simUniverse.js').SuEffects} */
     const curioEffects = {};
     run = createRun(pathId, curioEffects, { difficultyId: diffPick.difficultyId });
   }

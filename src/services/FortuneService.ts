@@ -12,6 +12,27 @@ import {
   DEV_TIPS,
   LUCKY_COLORS,
 } from '../config/fortune.config.js';
+import type { SaveData } from '../types/game.js';
+
+interface FortuneResult extends Record<string, unknown> {
+  level: string;
+  levelLabel: string;
+  suitable: string[];
+  unsuitable: string[];
+  petTip: string;
+  devTip: string;
+  luckyNumber: number;
+  luckyColor: string;
+}
+
+function isFortuneResult(result: Record<string, unknown> | null): result is FortuneResult {
+  if (!result) return false;
+  return typeof result.level === 'string' && typeof result.levelLabel === 'string'
+    && Array.isArray(result.suitable) && result.suitable.every(value => typeof value === 'string')
+    && Array.isArray(result.unsuitable) && result.unsuitable.every(value => typeof value === 'string')
+    && typeof result.petTip === 'string' && typeof result.devTip === 'string'
+    && typeof result.luckyNumber === 'number' && typeof result.luckyColor === 'string';
+}
 
 /** 获取当前祈福周期 key（4:00 重置） */
 function getPeriodKey() {
@@ -19,11 +40,11 @@ function getPeriodKey() {
 }
 
 /** 生成一次祈福结果 */
-function generateResult() {
+function generateResult(): FortuneResult {
   const level = weightedRandom(
     FORTUNE_LEVELS.map(f => f.id),
     FORTUNE_LEVELS.map(f => f.weight)
-  );
+  ) ?? 'good';
   const levelLabel = FORTUNE_LEVELS.find(f => f.id === level)?.label ?? '吉';
 
   return {
@@ -31,10 +52,10 @@ function generateResult() {
     levelLabel,
     suitable: pickRandomN(SUITABLE_POOL, 3),
     unsuitable: pickRandomN(UNSUITABLE_POOL, 2),
-    petTip: pickRandom(PET_TIPS),
-    devTip: pickRandom(DEV_TIPS),
+    petTip: pickRandom(PET_TIPS) ?? '',
+    devTip: pickRandom(DEV_TIPS) ?? '',
     luckyNumber: Math.floor(Math.random() * 99) + 1,
-    luckyColor: pickRandom(LUCKY_COLORS),
+    luckyColor: pickRandom(LUCKY_COLORS) ?? '',
   };
 }
 
@@ -47,11 +68,11 @@ export class FortuneService {
    * @param {object} saveData
    * @returns {{ saveData: object, result: object, isNew: boolean }}
    */
-  static draw(saveData) {
+  static draw(saveData: SaveData): { saveData: SaveData; result: FortuneResult; isNew: boolean } {
     const periodKey = getPeriodKey();
     const status = saveData.fortuneStatus;
 
-    if (status?.periodKey === periodKey && status?.drawn) {
+    if (status?.periodKey === periodKey && status.drawn && isFortuneResult(status.result)) {
       return { saveData, result: status.result, isNew: false };
     }
 
@@ -69,7 +90,7 @@ export class FortuneService {
   }
 
   /** 判断当前周期是否已祈福 */
-  static hasDrawn(saveData) {
+  static hasDrawn(saveData: SaveData): boolean {
     const periodKey = getPeriodKey();
     return saveData.fortuneStatus?.periodKey === periodKey && saveData.fortuneStatus?.drawn === true;
   }

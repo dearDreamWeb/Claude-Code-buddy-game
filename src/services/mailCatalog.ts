@@ -1,7 +1,29 @@
 /**
  * 系统邮件（v1.0.48 开服福利；仅新档 mailbox.claimed 控制领取次数）
  */
-export const SYSTEM_MAILS = [
+import type { ResourceAmounts } from '../types/game.js';
+
+export interface MailItemRewards {
+  relicSetId?: string;
+  relicStars?: number;
+  lightConeTemplateId?: string;
+  lightConeSuperimposition?: number;
+  relicBundles?: { relicSetId: string; relicStars?: number }[];
+  lightConeGrants?: { templateId: string; superimposition?: number }[];
+}
+
+export interface SystemMail {
+  id: string;
+  title: string;
+  subtitle: string;
+  content: string;
+  rewards: ResourceAmounts;
+  itemRewards?: MailItemRewards;
+  petRewards?: { fillTeam?: boolean };
+  sentAt: string;
+}
+
+export const SYSTEM_MAILS: SystemMail[] = [
   {
     id: 'launch_v1048_warppack',
     title: '开服赠礼',

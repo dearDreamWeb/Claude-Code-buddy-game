@@ -279,6 +279,33 @@ export interface WarpPity {
   pity5: number;
 }
 
+export type WarpPoolType = 'beginner' | 'standard' | 'limited_char' | 'limited_lc';
+export type WarpTicketKey = 'starRailPass' | 'starRailSpecialPass';
+export type WarpTier = 3 | 4 | 5;
+export type WarpPitySnapshot = Partial<WarpPity> & { guaranteeNext?: boolean };
+
+export type WarpReward = { kind: 'pet'; speciesId: string; personality: string } | { kind: 'lc'; templateId: string; lc: LightCone };
+
+export interface WarpSimulation {
+  tier: WarpTier;
+  reward: WarpReward;
+  nextPity5: number;
+  nextPity4: number;
+  guaranteeNext: boolean;
+}
+
+export interface WarpPullRecord extends Record<string, unknown> {
+  kind: 'pet' | 'pet_dup' | 'lc' | 'lc_dup' | 'lc_full';
+  speciesId?: string;
+  templateId?: string;
+  petId?: string;
+  lcId?: string;
+  name: string;
+  tier: WarpTier;
+  eidolon?: number;
+  starLabel?: string;
+}
+
 export interface WarpState {
   beginner: WarpPity & { pullsUsed: number; completed: boolean };
   standard: WarpPity;

@@ -14,10 +14,28 @@ import {
   pickRandom,
 } from '../config/warp/warpCatalog.js';
 
+import type { WarpPoolType, WarpPitySnapshot, WarpReward, WarpSimulation, WarpTier } from '../types/game.js';
+
+type RandomSource = () => number;
+type RewardChoice = { kind: 'pet'; speciesId: string } | { kind: 'lc'; templateId: string };
+interface PullContext {
+  poolType: WarpPoolType;
+  bannerCharId?: string;
+  bannerLcId?: string;
+  warpState?: WarpPitySnapshot | null;
+  rng?: RandomSource;
+}
+
+function pickRequired<T>(rng: RandomSource, pool: readonly T[]): T {
+  const item = pickRandom(rng, pool);
+  if (item == null) throw new Error('Empty warp reward pool');
+  return item;
+}
+
 const BASE_P5 = 0.006;
 const BASE_P4 = 0.051;
 
-function rollTier(pity5, pity4, limit5, rng) {
+function rollTier(pity5: number, pity4: number, limit5: number, rng: RandomSource): WarpTier {
   if (pity5 >= limit5) return 5;
   if (pity4 >= 10) {
     const p5 = BASE_P5 / (BASE_P4 + BASE_P5);
@@ -29,53 +47,53 @@ function rollTier(pity5, pity4, limit5, rng) {
   return 3;
 }
 
-function randomPersonality(rng) {
+function randomPersonality(rng: RandomSource): string {
   const list = ['clingy', 'lively', 'calm', 'brave'];
   return list[Math.floor(rng() * list.length)];
 }
 
-function pickOff5CharSpecies(upSpeciesId, rng) {
+function pickOff5CharSpecies(upSpeciesId: string, rng: RandomSource): string {
   const others = LIMITED_CHAR_BANNERS.filter(b => b.speciesId !== upSpeciesId).map(b => b.speciesId);
   const mythicPets = POOLABLE_PETS.filter(p => p.tier >= 5).map(p => p.speciesId);
   const pool = [...others, ...mythicPets];
   return pickRandom(rng, pool) || others[0];
 }
 
-function pickOff5Lc(upTemplateId, rng) {
+function pickOff5Lc(upTemplateId: string, rng: RandomSource): string {
   const others = FIVE_STAR_STANDARD_LC_IDS.filter(id => id !== upTemplateId);
   const pool = others.length ? others : FIVE_STAR_STANDARD_LC_IDS;
-  return pickRandom(rng, pool);
+  return pickRequired(rng, pool);
 }
 
-function standardRoll5(rng) {
+function standardRoll5(rng: RandomSource): RewardChoice {
   const r = rng();
   if (r < 0.35) {
     const pet = pickRandom(rng, POOLABLE_PETS.filter(p => p.tier >= 5));
-    return pet ? { kind: 'pet', speciesId: pet.speciesId } : { kind: 'lc', templateId: pickRandom(rng, FIVE_STAR_STANDARD_LC_IDS) };
+    return pet ? { kind: 'pet', speciesId: pet.speciesId } : { kind: 'lc', templateId: pickRequired(rng, FIVE_STAR_STANDARD_LC_IDS) };
   }
   if (r < 0.65) {
-    return { kind: 'lc', templateId: pickRandom(rng, FIVE_STAR_STANDARD_LC_IDS) };
+    return { kind: 'lc', templateId: pickRequired(rng, FIVE_STAR_STANDARD_LC_IDS) };
   }
-  const b = pickRandom(rng, LIMITED_CHAR_BANNERS);
+  const b = pickRequired(rng, LIMITED_CHAR_BANNERS);
   return { kind: 'pet', speciesId: b.speciesId };
 }
 
-function standardRoll4(rng) {
+function standardRoll4(rng: RandomSource): RewardChoice {
   if (rng() < 0.55) {
     const pet = pickRandom(rng, POOLABLE_PETS.filter(p => p.tier === 4));
-    return pet ? { kind: 'pet', speciesId: pet.speciesId } : { kind: 'lc', templateId: pickRandom(rng, FOUR_STAR_LC_IDS) };
+    return pet ? { kind: 'pet', speciesId: pet.speciesId } : { kind: 'lc', templateId: pickRequired(rng, FOUR_STAR_LC_IDS) };
   }
-  return { kind: 'lc', templateId: pickRandom(rng, FOUR_STAR_LC_IDS) };
+  return { kind: 'lc', templateId: pickRequired(rng, FOUR_STAR_LC_IDS) };
 }
 
-function beginnerRoll5(rng) {
+function beginnerRoll5(rng: RandomSource): RewardChoice {
   return standardRoll5(rng);
 }
 
 /**
  * @returns {{ tier: number, reward: object, nextPity5: number, nextPity4: number, guaranteeNext: boolean }}
  */
-export function simulatePull(ctx) {
+export function simulatePull(ctx: PullContext): WarpSimulation {
   const {
     poolType,
     bannerCharId,
@@ -107,10 +125,10 @@ export function simulatePull(ctx) {
     nextPity4 = 0;
   }
 
-  let reward;
+  let reward: WarpReward;
 
   if (tier === 3) {
-    const tid = pickRandom(rng, THREE_STAR_LC_IDS);
+    const tid = pickRequired(rng, THREE_STAR_LC_IDS);
     reward = { kind: 'lc', templateId: tid, lc: createLightCone(tid, 1) };
   } else if (poolType === 'standard' || poolType === 'beginner') {
     if (tier === 5) {
@@ -177,6 +195,6 @@ export function simulatePull(ctx) {
   };
 }
 
-export function describeLcName(templateId) {
+export function describeLcName(templateId: string): string {
   return LC_TEMPLATES[templateId]?.name || templateId;
 }

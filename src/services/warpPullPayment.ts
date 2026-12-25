@@ -5,14 +5,15 @@
 import { ResourceService } from './ResourceService.js';
 import { CRYSTALS_PER_TICKET } from '../config/warp/warpCatalog.js';
 import { t, isZh } from '../i18n/index.js';
+import type { ResourceAmounts, WarpTicketKey } from '../types/game.js';
 
 /**
  * @param {object} resources
  * @param {string} ticketKey - starRailPass | starRailSpecialPass
  * @param {number} ticketsNeeded - 本次抽卡需要的「等价票数」
  */
-export function planPullTicketPayment(resources, ticketKey, ticketsNeeded) {
-  const r = resources || {};
+export function planPullTicketPayment(resources: ResourceAmounts | null | undefined, ticketKey: WarpTicketKey, ticketsNeeded: number) {
+  const r: ResourceAmounts = resources || {};
   const need = Math.max(0, Math.floor(ticketsNeeded || 0));
   if (!Number.isFinite(need) || need <= 0) {
     return { ticketsNeeded: 0, haveTickets: 0, useTickets: 0, needBuy: 0, crystalsCost: 0, crystalsHave: 0, canPay: false, shortCrystals: 0 };
@@ -41,14 +42,14 @@ export function planPullTicketPayment(resources, ticketKey, ticketsNeeded) {
   };
 }
 
-export function applyPullTicketPayment(resources, ticketKey, plan) {
+export function applyPullTicketPayment<T extends ResourceAmounts>(resources: T, ticketKey: WarpTicketKey, plan: ReturnType<typeof planPullTicketPayment>): T {
   return ResourceService.deduct(resources, {
     [ticketKey]: plan.useTickets,
     crystals: plan.crystalsCost,
   });
 }
 
-export function formatPullInsufficientMessage(plan, ticketLabel) {
+export function formatPullInsufficientMessage(plan: ReturnType<typeof planPullTicketPayment>, ticketLabel: string): string {
   const {
     ticketsNeeded, haveTickets, useTickets, needBuy, crystalsCost, crystalsHave, shortCrystals,
   } = plan;

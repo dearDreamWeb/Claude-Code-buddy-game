@@ -4,6 +4,7 @@
 
 import { PET_TEMPLATES } from '../pets.config.js';
 import { LC_TEMPLATES } from '../../logic/Equipment.js';
+import type { PetSpeciesTemplate, WarpPoolType, WarpTicketKey, WarpTier } from '../../types/game.js';
 
 export const CRYSTALS_PER_TICKET = 160;
 
@@ -12,12 +13,12 @@ export const POOL_TYPES = {
   standard: 'standard',
   limitedChar: 'limited_char',
   limitedLc: 'limited_lc',
-};
+} satisfies Record<string, WarpPoolType>;
 
 export const TICKET = {
   pass: 'starRailPass',
   special: 'starRailSpecialPass',
-};
+} satisfies Record<string, WarpTicketKey>;
 
 export const LIMITED_CHAR_BANNERS = [
   { id: 'jingyuan', speciesId: 'warp_jingyuan', label: '景元', upName: '景元' },
@@ -69,7 +70,7 @@ export const FIVE_STAR_STANDARD_LC_IDS = Object.keys(LC_TEMPLATES).filter(
   id => LC_TEMPLATES[id].stars === 5 && !id.startsWith('warp_lc_')
 );
 
-const RARITY_TO_STARS = {
+const RARITY_TO_STARS: Record<string, WarpTier> = {
   common: 3,
   rare: 4,
   sr: 4,
@@ -81,7 +82,7 @@ const RARITY_TO_STARS = {
 /**
  * 已有宠物模板按稀有度映射到跃迁星级（用于进池）
  */
-export function getPetTemplateStarTier(template) {
+export function getPetTemplateStarTier(template: PetSpeciesTemplate): WarpTier {
   return RARITY_TO_STARS[template.rarityBias] || 4;
 }
 
@@ -101,7 +102,7 @@ export function buildPoolablePetSpecies() {
 
 export const POOLABLE_PETS = buildPoolablePetSpecies();
 
-export function pickRandom(rng, arr) {
+export function pickRandom<T extends readonly unknown[]>(rng: () => number, arr: T | null | undefined): T[number] | null {
   if (!arr?.length) return null;
   return arr[Math.floor(rng() * arr.length)];
 }

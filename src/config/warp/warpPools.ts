@@ -18,7 +18,31 @@ import {
 
 // ── 卡池规则常量 ────────────────────────────────────────────────────────────
 
-export const WARP_RULES = {
+import type { WarpTicketKey } from '../../types/game.js';
+
+interface WarpRule {
+  pity5: number;
+  pity4: number;
+  maxPulls: number;
+  tenPullCost: number;
+  ticketType: WarpTicketKey;
+  rate5: number;
+  rate4: number;
+  hasGuarantee: boolean;
+  guaranteeRate?: number;
+}
+interface WarpBanner {
+  id: string;
+  type: 'beginner' | 'standard' | 'character' | 'lightcone';
+  name: string;
+  description: string;
+  upItems: string[];
+  pool5: string[];
+  pool4: string[];
+  pool3: string[];
+}
+
+export const WARP_RULES: Record<string, WarpRule> = {
   beginner: {
     pity5: 50,
     pity4: 10,
@@ -69,7 +93,7 @@ export const CRYSTAL_TO_TICKET = 160;  // 160 星琼 = 1 张票
 
 // ── 首期卡池 Banner ─────────────────────────────────────────────────────────
 
-export const CURRENT_BANNERS = {
+export const CURRENT_BANNERS: Record<string, WarpBanner> = {
   beginner: {
     id: 'beginner_v1',
     type: 'beginner',

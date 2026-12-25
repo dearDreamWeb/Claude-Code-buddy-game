@@ -4,6 +4,9 @@
 
 import { chance, randInt, weightedRandom } from '../utils/random.js';
 import { ResourceService } from './ResourceService.js';
+import type { ResourceAmounts, Resources } from '../types/game.js';
+
+interface ChestReward { key: string; range: number[]; weight: number; }
 
 const CHEST_REWARD_POOL = [
   { key: 'gold', range: [120, 260], weight: 34 },
@@ -34,11 +37,11 @@ const PRIMARY_WEIGHTS = CHEST_REWARD_POOL.map(item => item.weight);
 const BONUS_ITEMS = CHEST_BONUS_POOL.map(item => item);
 const BONUS_WEIGHTS = CHEST_BONUS_POOL.map(item => item.weight);
 
-function addReward(totalRewards, reward) {
+function addReward(totalRewards: ResourceAmounts, reward: { key: string; amount: number }): void {
   totalRewards[reward.key] = (totalRewards[reward.key] || 0) + reward.amount;
 }
 
-function rollReward(item) {
+function rollReward(item: ChestReward) {
   return {
     key: item.key,
     amount: randInt(item.range[0], item.range[1]),
@@ -46,13 +49,13 @@ function rollReward(item) {
 }
 
 function openSingleChest() {
-  const rewards = {};
+  const rewards: ResourceAmounts = {};
   const primary = weightedRandom(PRIMARY_ITEMS, PRIMARY_WEIGHTS);
-  addReward(rewards, rollReward(primary));
+  if (primary) addReward(rewards, rollReward(primary));
 
   if (chance(0.2)) {
     const bonus = weightedRandom(BONUS_ITEMS, BONUS_WEIGHTS);
-    addReward(rewards, rollReward(bonus));
+    if (bonus) addReward(rewards, rollReward(bonus));
   }
 
   if (chance(0.05)) {
@@ -63,7 +66,7 @@ function openSingleChest() {
 }
 
 export const ChestService = {
-  open(resources, count = 1) {
+  open(resources: Resources, count = 1) {
     const chests = resources?.chests || 0;
     const actualCount = Math.max(0, Math.min(count, chests));
     if (actualCount <= 0) {
@@ -73,7 +76,7 @@ export const ChestService = {
       };
     }
 
-    const totalRewards = {};
+    const totalRewards: ResourceAmounts = {};
     for (let i = 0; i < actualCount; i += 1) {
       const rewards = openSingleChest();
       for (const [key, amount] of Object.entries(rewards)) {

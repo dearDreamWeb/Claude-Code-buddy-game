@@ -101,7 +101,7 @@ export class DailyService {
   /**
    * 领取每日战斗任务奖励
    */
-  static claimBattleReward(daily: DailyData): Failure | { success: true; reward: { gold: number; trainingTickets: number; exp: number }; updatedDaily: DailyData } {
+  static claimBattleReward(daily: DailyData): Failure | { success: true; reward: { gold: number; trainingTickets: number; exp: number }; updatedDaily: DailyData; message?: never } {
     if (daily.battleCount < DAILY_BATTLE_TARGET) {
       return { success: false, message: t('svc.daily.battleNotDone', { progress: `${daily.battleCount}/${DAILY_BATTLE_TARGET}` }) };
     }

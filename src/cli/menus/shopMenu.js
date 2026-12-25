@@ -158,7 +158,7 @@ async function showMysteryMerchant(saveData) {
         ? t('shop.sold')
         : (!meetsShopItemLevel(playerLv, item) ? t('shop.needLevel', { lv: item.minPlayerLevel }) : false),
     }));
-    choices.push({ name: t('common.back'), value: 'back' });
+    choices.push({ name: t('common.back'), value: 'back', disabled: false });
 
     const { itemId } = await inquirer.prompt([{
       type: 'list',

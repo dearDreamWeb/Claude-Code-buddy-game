@@ -3,12 +3,20 @@
  */
 
 import { LIMITED_CHAR_BANNERS, LIMITED_LC_BANNERS, POOL_TYPES } from '../config/warp/warpCatalog.js';
+import type { WarpPoolType, WarpPitySnapshot, WarpSimulation, WarpPullRecord } from '../types/game.js';
 
-function findCharBanner(id) {
+interface PullEnrichmentContext {
+  poolType: WarpPoolType;
+  bannerCharId?: string;
+  bannerLcId?: string;
+  sliceBefore?: WarpPitySnapshot;
+}
+
+function findCharBanner(id?: string) {
   return LIMITED_CHAR_BANNERS.find(b => b.id === id);
 }
 
-function findLcBanner(id) {
+function findLcBanner(id?: string) {
   return LIMITED_LC_BANNERS.find(b => b.id === id);
 }
 
@@ -21,7 +29,7 @@ function findLcBanner(id) {
  * @param {object} sim - simulatePull 返回值
  * @param {object} record - applyReward 的 record + tier
  */
-export function enrichWarpPullRow(ctx, sim, record) {
+export function enrichWarpPullRow(ctx: PullEnrichmentContext, sim: WarpSimulation, record: WarpPullRecord) {
   const { poolType, bannerCharId, bannerLcId, sliceBefore } = ctx;
   const tier = sim.tier;
   const kind = record.kind;
@@ -29,7 +37,7 @@ export function enrichWarpPullRow(ctx, sim, record) {
   let itemType = '光锥';
   if (kind === 'pet' || kind === 'pet_dup') itemType = '角色';
 
-  let isUp = null;
+  let isUp: boolean | null = null;
   let isOffBanner = false;
 
   if (poolType === POOL_TYPES.limitedChar && tier === 5 && (kind === 'pet' || kind === 'pet_dup')) {

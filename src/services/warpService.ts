@@ -21,6 +21,11 @@ import {
   formatPullInsufficientMessage,
 } from './warpPullPayment.js';
 import { enrichWarpPullRow } from './warpPullEnrichment.js';
+import type { LightCone, PetSpeciesTemplate, Rarity, SaveData, WarpPity, WarpPitySnapshot, WarpPoolType, WarpPullRecord, WarpReward, WarpState, WarpTier, WarpTicketKey } from '../types/game.js';
+
+type PartialWarpState = { [K in keyof WarpState]?: Partial<WarpState[K]> };
+type AppliedReward = { error: string } | { saveData: SaveData; lines: string[]; record: WarpPullRecord };
+interface WarpPullOptions { rng?: () => number; bannerCharId?: string; bannerLcId?: string; count?: number; }
 
 const RARITY_MAP = {
   mythic: RARITY.MYTHIC,
@@ -31,28 +36,29 @@ const RARITY_MAP = {
   common: RARITY.COMMON,
 };
 
-function templateToRarity(tpl) {
+function templateToRarity(tpl: PetSpeciesTemplate): Rarity {
   return RARITY_MAP[tpl.rarityBias] || RARITY.SR;
 }
 
-export function mergeWarpState(raw) {
+export function mergeWarpState(raw: unknown): WarpState {
   const d = createWarpState();
   if (!raw || typeof raw !== 'object') return d;
+  const state = raw as PartialWarpState;
   return {
-    beginner: { ...d.beginner, ...(raw.beginner || {}) },
-    standard: { ...d.standard, ...(raw.standard || {}) },
-    limitedChar: { ...d.limitedChar, ...(raw.limitedChar || {}) },
-    limitedLc: { ...d.limitedLc, ...(raw.limitedLc || {}) },
+    beginner: { ...d.beginner, ...(state.beginner || {}) },
+    standard: { ...d.standard, ...(state.standard || {}) },
+    limitedChar: { ...d.limitedChar, ...(state.limitedChar || {}) },
+    limitedLc: { ...d.limitedLc, ...(state.limitedLc || {}) },
   };
 }
 
-function rarityLabel(tier) {
+function rarityLabel(tier: WarpTier): string {
   if (tier === 5) return '5★';
   if (tier === 4) return '4★';
   return '3★';
 }
 
-function applyPet(saveData, speciesId, personality, tier) {
+function applyPet(saveData: SaveData, speciesId: string, personality: string, tier: WarpTier): AppliedReward {
   const tpl = PET_TEMPLATES[speciesId];
   if (!tpl) return { error: `未知种族：${speciesId}` };
   const rarity = templateToRarity(tpl);
@@ -76,7 +82,7 @@ function applyPet(saveData, speciesId, personality, tier) {
   };
 }
 
-function applyLc(saveData, lc, tier) {
+function applyLc(saveData: SaveData, lc: LightCone, tier: WarpTier): AppliedReward {
   const same = saveData.inventory.lightCones.filter(x => x.templateId === lc.templateId);
   if (same.length) {
     const target = same[0];
@@ -106,20 +112,20 @@ function applyLc(saveData, lc, tier) {
   };
 }
 
-function applyReward(saveData, tier, reward) {
+function applyReward(saveData: SaveData, tier: WarpTier, reward: WarpReward): AppliedReward {
   if (reward.kind === 'lc') {
     return applyLc(saveData, reward.lc, tier);
   }
   return applyPet(saveData, reward.speciesId, reward.personality, tier);
 }
 
-function ticketResourceLabel(key) {
+function ticketResourceLabel(key: WarpTicketKey): string {
   return key === TICKET.special ? '星轨专票' : '星轨通票';
 }
 
 export class WarpService {
   /** 星琼换票：可批量，160 星琼/张 */
-  static exchangeTicketsBatch(saveData, which, count) {
+  static exchangeTicketsBatch(saveData: SaveData, which: 'special' | 'pass', count: number) {
     const key = which === 'special' ? TICKET.special : TICKET.pass;
     const n = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
     if (n <= 0) return { ok: false, message: '兑换数量无效（须为 ≥1 的整数）' };
@@ -142,11 +148,11 @@ export class WarpService {
     };
   }
 
-  static exchangeTicket(saveData, which) {
+  static exchangeTicket(saveData: SaveData, which: 'special' | 'pass') {
     return WarpService.exchangeTicketsBatch(saveData, which, 1);
   }
 
-  static pull(saveData, poolType, opts = {}) {
+  static pull(saveData: SaveData, poolType: WarpPoolType, opts: WarpPullOptions = {}) {
     const rng = opts.rng || Math.random;
     const { bannerCharId, bannerLcId, count = 1 } = opts;
     const wState = mergeWarpState(saveData.warpState);
@@ -177,21 +183,19 @@ export class WarpService {
     const resources = applyPullTicketPayment(next.player.resources, ticketKey, payPlan);
     next = { ...next, player: { ...next.player, resources } };
 
-    const poolSlice = poolType === POOL_TYPES.beginner
-      ? { ...wState.beginner }
-      : poolType === POOL_TYPES.standard
-        ? { ...wState.standard }
-        : poolType === POOL_TYPES.limitedChar
-          ? { ...wState.limitedChar }
-          : { ...wState.limitedLc };
+    const poolKey = poolType === POOL_TYPES.beginner ? 'beginner'
+      : poolType === POOL_TYPES.standard ? 'standard'
+        : poolType === POOL_TYPES.limitedChar ? 'limitedChar' : 'limitedLc';
+    const outWarp = { ...wState, [poolKey]: { ...wState[poolKey] } };
+    const poolSlice: WarpPity & WarpPitySnapshot = outWarp[poolKey];
 
     const results = [];
     const lines = [];
 
     for (let i = 0; i < count; i++) {
       if (poolType === POOL_TYPES.beginner) {
-        if (poolSlice.pullsUsed >= 50) break;
-        poolSlice.pullsUsed += 1;
+        if (outWarp.beginner.pullsUsed >= 50) break;
+        outWarp.beginner.pullsUsed += 1;
       }
 
       const sliceBefore = {
@@ -211,11 +215,12 @@ export class WarpService {
       poolSlice.pity5 = sim.nextPity5;
       poolSlice.pity4 = sim.nextPity4;
       if (poolType === POOL_TYPES.limitedChar || poolType === POOL_TYPES.limitedLc) {
-        poolSlice.guaranteeNext = sim.guaranteeNext;
+        if (poolType === POOL_TYPES.limitedChar) outWarp.limitedChar.guaranteeNext = sim.guaranteeNext;
+        else outWarp.limitedLc.guaranteeNext = sim.guaranteeNext;
       }
 
       const applied = applyReward(next, sim.tier, sim.reward);
-      if (applied.error) return { ok: false, message: applied.error };
+      if ('error' in applied) return { ok: false, message: applied.error };
       next = applied.saveData;
       lines.push(...applied.lines);
       const baseRecord = {
@@ -231,20 +236,9 @@ export class WarpService {
       results.push(row);
 
       if (poolType === POOL_TYPES.beginner) {
-        if (sim.tier === 5) poolSlice.completed = true;
-        if (poolSlice.pullsUsed >= 50) poolSlice.completed = true;
+        if (sim.tier === 5) outWarp.beginner.completed = true;
+        if (outWarp.beginner.pullsUsed >= 50) outWarp.beginner.completed = true;
       }
-    }
-
-    const outWarp = { ...wState };
-    if (poolType === POOL_TYPES.beginner) {
-      outWarp.beginner = poolSlice;
-    } else if (poolType === POOL_TYPES.standard) {
-      outWarp.standard = poolSlice;
-    } else if (poolType === POOL_TYPES.limitedChar) {
-      outWarp.limitedChar = poolSlice;
-    } else {
-      outWarp.limitedLc = poolSlice;
     }
 
     const hist = [...(saveData.warpHistory || [])];

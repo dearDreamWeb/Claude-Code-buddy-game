@@ -9,7 +9,31 @@
 
 // ── 补给商店（金币）— 日常消耗品，价格合理 ───────────────────────────────────
 
-export const SUPPLY_SHOP = [
+import type { ResourceAmounts } from '../types/game.js';
+
+export type ShopReward = (ResourceAmounts & { type?: never }) | { type: 'relic'; stars: number };
+export interface ShopItem {
+  id: string;
+  name: string;
+  icon: string;
+  desc?: string;
+  cost: ResourceAmounts;
+  reward: ShopReward;
+  minPlayerLevel?: number;
+}
+
+export interface MysteryPoolItem extends Omit<ShopItem, 'cost'> {
+  baseGold: number;
+}
+
+export interface MysteryItem extends ShopItem {
+  baseGold: number;
+  originalGold: number;
+  discountPct: number;
+  purchased: boolean;
+}
+
+export const SUPPLY_SHOP: ShopItem[] = [
   { id: 'food_5',      name: '食物 ×5',      icon: '🍖', cost: { gold: 60  }, reward: { food: 5  }, minPlayerLevel: 1 },
   { id: 'food_20',     name: '食物 ×20',     icon: '🍖', cost: { gold: 220 }, reward: { food: 20 }, minPlayerLevel: 5 },
   { id: 'ticket_3',   name: '训练券 ×3',    icon: '📋', cost: { gold: 100 }, reward: { trainingTickets: 3  }, minPlayerLevel: 1 },
@@ -22,7 +46,7 @@ export const SUPPLY_SHOP = [
 
 // ── 遗器商店（金币 + 星琼）— 价格明显高于刷本效率，仅作补短板 ────────────────
 
-export const RELIC_SHOP = [
+export const RELIC_SHOP: ShopItem[] = [
   {
     id: 'relic_box_3',
     name: '3星遗器盲盒',
@@ -54,7 +78,7 @@ export const RELIC_SHOP = [
 
 // ── 光锥商店（光锥核心）— 核心来源是光锥塔，商店只补充 ──────────────────────
 
-export const LC_SHOP = [
+export const LC_SHOP: ShopItem[] = [
   {
     id: 'lc_core_5',
     name: '光锥核心 ×5',
@@ -77,7 +101,7 @@ export const LC_SHOP = [
 
 // ── Boss 兑换商店（Boss 徽记）— 中后期核心兑换渠道 ───────────────────────────
 
-export const BOSS_EXCHANGE = [
+export const BOSS_EXCHANGE: ShopItem[] = [
   { id: 'evo_stone_1',   name: '进化材料 ×1',   icon: '🪨', cost: { bossTokens: 3  }, reward: { evolutionStones: 1  }, minPlayerLevel: 1 },
   { id: 'evo_stone_5',   name: '进化材料 ×5',   icon: '🪨', cost: { bossTokens: 12 }, reward: { evolutionStones: 5  }, minPlayerLevel: 5 },
   { id: 'skill_book_1',  name: '技能书 ×1',     icon: '📚', cost: { bossTokens: 5  }, reward: { skillBooks: 1       }, minPlayerLevel: 1 },
@@ -91,7 +115,7 @@ export const BOSS_EXCHANGE = [
 
 // ── 神秘商人商品池（每日随机 3-5 件，折扣 30-50%）— 最值得购买的渠道 ─────────
 
-export const MYSTERY_POOL = [
+export const MYSTERY_POOL: MysteryPoolItem[] = [
   { id: 'mys_food_30',    name: '食物 ×30',      icon: '🍖', baseGold: 330,  reward: { food: 30 }, minPlayerLevel: 1 },
   { id: 'mys_ticket_5',  name: '训练券 ×5',     icon: '📋', baseGold: 160,  reward: { trainingTickets: 5 }, minPlayerLevel: 1 },
   { id: 'mys_potion_3',  name: '体力药剂 ×3',   icon: '🧪', baseGold: 450,  reward: { potions: 3 }, minPlayerLevel: 6 },

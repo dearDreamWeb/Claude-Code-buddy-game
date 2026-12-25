@@ -13,6 +13,17 @@ import {
 } from '../config/ShopConfig.js';
 import { meetsShopItemLevel } from '../config/playerUnlocks.js';
 import { t, isZh } from '../i18n/index.js';
+import type { ShopItem, MysteryItem } from '../config/ShopConfig.js';
+import type { Resources, ResourceAmounts, Relic } from '../types/game.js';
+
+interface ShopStatus extends Record<string, unknown> {
+  mysteryPeriod?: string;
+  mysteryItems?: MysteryItem[];
+}
+type PurchaseResult = { success: false; message: string; newResources?: never; relicDrop?: never } | {
+  success: true; message: string; newResources: Resources; relicDrop: Relic | null;
+};
+type MysteryPurchaseResult = PurchaseResult & { shopStatus?: ShopStatus };
 
 // ── 神秘商人刷新 ──────────────────────────────────────────────────────────────
 
@@ -28,7 +39,7 @@ function getMysteryPeriodKey() {
  * 获取今日神秘商人商品（懒加载，存入 shopStatus）
  * 刷新周期：每天凌晨 4:00
  */
-export function getMysteryMerchant(shopStatus = {}, playerLevel = 1) {
+export function getMysteryMerchant(shopStatus: ShopStatus = {}, playerLevel = 1): { items: MysteryItem[]; shopStatus: ShopStatus } {
   const periodKey = getMysteryPeriodKey();
 
   if (shopStatus.mysteryPeriod === periodKey && Array.isArray(shopStatus.mysteryItems)) {
@@ -76,7 +87,7 @@ export function getMysteryMerchant(shopStatus = {}, playerLevel = 1) {
  * @param {{ cost: object, reward: object, minPlayerLevel?: number }} item
  * @returns {{ success, message, newResources, relicDrop }}
  */
-export function purchaseItem(resources, item, playerLevel = 1) {
+export function purchaseItem(resources: Resources, item: ShopItem, playerLevel = 1): PurchaseResult {
   if (!meetsShopItemLevel(playerLevel, item)) {
     const need = item.minPlayerLevel || 1;
     return { success: false, message: t('shop.needTrailblazerLevel', { n: need }) };
@@ -87,7 +98,7 @@ export function purchaseItem(resources, item, playerLevel = 1) {
   }
 
   let newResources = ResourceService.deduct(resources, item.cost);
-  let relicDrop = null;
+  let relicDrop: Relic | null = null;
 
   if (item.reward.type === 'relic') {
     relicDrop = rollRelicDrop(item.reward.stars);
@@ -105,7 +116,7 @@ export function purchaseItem(resources, item, playerLevel = 1) {
  * @param {string} itemId
  * @returns {{ success, message, newResources, relicDrop, shopStatus }}
  */
-export function purchaseMysteryItem(resources, shopStatus, itemId, playerLevel = 1) {
+export function purchaseMysteryItem(resources: Resources, shopStatus: ShopStatus, itemId: string, playerLevel = 1): MysteryPurchaseResult {
   const { items, shopStatus: freshStatus } = getMysteryMerchant(shopStatus, playerLevel);
   const item = items.find(i => i.id === itemId);
 
@@ -115,7 +126,7 @@ export function purchaseMysteryItem(resources, shopStatus, itemId, playerLevel =
   const result = purchaseItem(resources, item, playerLevel);
   if (!result.success) return { ...result, shopStatus: freshStatus };
 
-  const updatedItems = freshStatus.mysteryItems.map(i =>
+  const updatedItems = items.map(i =>
     i.id === itemId ? { ...i, purchased: true } : i
   );
 
@@ -127,14 +138,14 @@ export function purchaseMysteryItem(resources, shopStatus, itemId, playerLevel =
 
 // ── 工具函数 ──────────────────────────────────────────────────────────────────
 
-function rollRelicDrop(stars) {
+function rollRelicDrop(stars: number): Relic {
   const setIds = Object.keys(RELIC_SETS);
   const setId = setIds[Math.floor(Math.random() * setIds.length)];
   const slot = RELIC_SLOTS[Math.floor(Math.random() * RELIC_SLOTS.length)];
   return createRelic(slot, setId, stars);
 }
 
-function buildShortageMsg(resources, cost) {
+function buildShortageMsg(resources: Resources, cost: ResourceAmounts): string {
   const parts = [];
   const sep = isZh() ? '，' : ', ';
   for (const [key, need] of Object.entries(cost)) {

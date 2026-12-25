@@ -4,8 +4,19 @@
 
 import { now } from '../utils/time.js';
 import { createRelic, createLightCone, RELIC_SLOTS } from '../logic/Equipment.js';
+import type { Inventory, ResourceAmounts } from '../types/game.js';
 
-function buildStarterEquipmentRewards() {
+type RedeemRewards = Partial<Inventory> & { resources?: ResourceAmounts };
+type RewardBundle = Inventory & { resources: ResourceAmounts };
+interface RedeemConfig {
+  type: 'once' | 'weekly';
+  rewards?: RedeemRewards | ResourceAmounts;
+  buildRewards?: () => RewardBundle;
+  desc: string;
+}
+interface RedeemRecord { type: 'once' | 'weekly'; lastWeek: string; redeemedAt: number; }
+
+function buildStarterEquipmentRewards(): RewardBundle {
   return {
     resources: {},
     relics: RELIC_SLOTS.map(slot =>
@@ -18,7 +29,7 @@ function buildStarterEquipmentRewards() {
 }
 
 /** 开服兑换码（名称不与历史重复） */
-const REDEEM_CODES = {
+const REDEEM_CODES: Record<string, RedeemConfig> = {
   '开服星琼补给甲': {
     type: 'once',
     rewards: { resources: { crystals: 480, starRailPass: 3, starRailSpecialPass: 3 } },
@@ -44,12 +55,12 @@ const REDEEM_CODES = {
 function currentWeekKey() {
   const d = new Date();
   const jan4 = new Date(d.getFullYear(), 0, 4);
-  const dayOfYear = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000);
+  const dayOfYear = Math.floor((d.getTime() - new Date(d.getFullYear(), 0, 0).getTime()) / 86400000);
   const weekNum = Math.ceil((dayOfYear + jan4.getDay()) / 7);
   return `${d.getFullYear()}-W${String(weekNum).padStart(2, '0')}`;
 }
 
-export function redeemCode(code, redeemedCodes = {}) {
+export function redeemCode(code: string, redeemedCodes: Record<string, unknown> = {}) {
   const config = REDEEM_CODES[code];
   if (!config) {
     return { success: false, message: '兑换码无效' };
@@ -63,18 +74,15 @@ export function redeemCode(code, redeemedCodes = {}) {
       return { success: false, message: '该兑换码已使用过，无法重复兑换' };
     }
   } else if (config.type === 'weekly') {
-    if (record && record.lastWeek === weekKey) {
+    if (record && typeof record === 'object' && 'lastWeek' in record && record.lastWeek === weekKey) {
       return { success: false, message: '该兑换码本周已使用，下周可再次兑换' };
     }
   }
 
+  const entry: RedeemRecord = { type: config.type, lastWeek: weekKey, redeemedAt: now() };
   const updatedRecord = {
     ...redeemedCodes,
-    [code]: {
-      type: config.type,
-      lastWeek: weekKey,
-      redeemedAt: now(),
-    },
+    [code]: entry,
   };
 
   const rewards = config.buildRewards
@@ -89,8 +97,12 @@ export function redeemCode(code, redeemedCodes = {}) {
   };
 }
 
-function normalizeRewards(rewards = {}) {
-  if (rewards.resources || rewards.relics || rewards.lightCones) {
+function isRewardBundle(rewards: RedeemRewards | ResourceAmounts): rewards is RedeemRewards {
+  return Boolean(rewards.resources || rewards.relics || rewards.lightCones);
+}
+
+function normalizeRewards(rewards: RedeemRewards | ResourceAmounts = {}): RewardBundle {
+  if (isRewardBundle(rewards)) {
     return {
       resources: { ...(rewards.resources || {}) },
       relics: [...(rewards.relics || [])],

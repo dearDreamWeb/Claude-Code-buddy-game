@@ -5,7 +5,32 @@
 
 // ── 限定 5 星角色 ──────────────────────────────────────────────────────────────
 
-export const WARP_CHARACTERS = {
+import type { BaseStats, ElementId, PathId, WarpTier } from '../../types/game.js';
+
+interface WarpCharacterTemplate {
+  id: string;
+  name: string;
+  rarity: WarpTier;
+  element: ElementId;
+  battlePath: PathId;
+  description: string;
+  series: string;
+  baseStats: BaseStats;
+  skills: string[];
+  ultimateSkill: string;
+}
+
+interface WarpConeCatalogEntry {
+  id: string;
+  name: string;
+  rarity: WarpTier;
+  battlePath: PathId;
+  description: string;
+  baseStats: Pick<BaseStats, 'hp' | 'atk' | 'def'>;
+  passive: { id: string; name: string; description: string; effect: Record<string, number> };
+}
+
+export const WARP_CHARACTERS: Record<string, WarpCharacterTemplate> = {
   jingyuan: {
     id: 'jingyuan',
     name: '景元',
@@ -87,7 +112,7 @@ export const WARP_CHARACTERS = {
 
 // ── 限定 5 星光锥 ──────────────────────────────────────────────────────────────
 
-export const WARP_LIGHT_CONES = {
+export const WARP_LIGHT_CONES: Record<string, WarpConeCatalogEntry> = {
   before_dawn: {
     id: 'before_dawn',
     name: '拂晓之前',

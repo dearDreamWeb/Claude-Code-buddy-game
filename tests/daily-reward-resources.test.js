@@ -9,7 +9,7 @@ test('每日首次互动奖励只将数字资源写入存档', () => {
   const pet = createPet(PET_TEMPLATES.rabbit, 'Rabbit', 'common', 'calm');
   const save = createSaveDataFromPets(createPlayer('Test'), [pet]);
   const initial = { ...save.player.resources };
-  for (const action of ['firstChat', 'firstFeed', 'firstTrain']) {
+  for (const action of /** @type {const} */ (['firstChat', 'firstFeed', 'firstTrain'])) {
     const result = DailyService.markFirstAction(save.daily, action);
     assert.equal(typeof result.message, 'string');
     save.daily = result.updatedDaily;

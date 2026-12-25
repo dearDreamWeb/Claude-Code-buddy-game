@@ -6,6 +6,10 @@ import { now } from '../utils/time.js';
 import { ResourceService } from './ResourceService.js';
 import { fillTeamSlots } from './TeamService.js';
 import { SYSTEM_MAILS } from './mailCatalog.js';
+import type { SystemMail } from './mailCatalog.js';
+import type { Inventory, Pet, ResourceAmounts, SaveData } from '../types/game.js';
+
+type MailClaimRewards = Inventory & { pets: Pet[] } & Record<string, number | Inventory['relics'] | Inventory['lightCones'] | Pet[]>;
 import { t } from '../i18n/index.js';
 import {
   buildInventoryRewards,
@@ -16,15 +20,15 @@ import {
   mergeInventory,
 } from './mailRewardUtils.js';
 
-function getClaimedMap(saveData) {
+function getClaimedMap(saveData: SaveData | null | undefined): Record<string, number> {
   return saveData?.mailbox?.claimed || {};
 }
 
-function isClaimed(saveData, mailId) {
+function isClaimed(saveData: SaveData, mailId: string): boolean {
   return Boolean(getClaimedMap(saveData)[mailId]);
 }
 
-function toViewModel(saveData, mail) {
+function toViewModel(saveData: SaveData, mail: SystemMail) {
   return {
     ...mail,
     claimed: isClaimed(saveData, mail.id),
@@ -32,7 +36,7 @@ function toViewModel(saveData, mail) {
   };
 }
 
-function applyMailReward(saveData, mail, claimedAt = now()) {
+function applyMailReward(saveData: SaveData, mail: SystemMail, claimedAt = now()): SaveData & { _mailClaimRewards: MailClaimRewards } {
   const inventoryRewards = buildInventoryRewards(mail);
   const petRewards = buildPetRewards(mail, saveData);
   const nextPets = [...(saveData.pets || []), ...petRewards];
@@ -68,15 +72,15 @@ export const MailService = {
     return [...SYSTEM_MAILS];
   },
 
-  listMails(saveData) {
+  listMails(saveData: SaveData) {
     return SYSTEM_MAILS.map(mail => toViewModel(saveData, mail));
   },
 
-  getUnclaimedCount(saveData) {
+  getUnclaimedCount(saveData: SaveData) {
     return this.listMails(saveData).filter(mail => !mail.claimed).length;
   },
 
-  claimMail(saveData, mailId) {
+  claimMail(saveData: SaveData, mailId: string) {
     const mail = SYSTEM_MAILS.find(item => item.id === mailId);
     if (!mail) return { success: false, message: t('mail.notExist') };
     if (isClaimed(saveData, mailId)) return { success: false, message: t('mail.alreadyClaimed') };
@@ -90,20 +94,24 @@ export const MailService = {
     };
   },
 
-  claimAll(saveData) {
+  claimAll(saveData: SaveData) {
     const unclaimed = this.listMails(saveData).filter(mail => !mail.claimed);
     if (unclaimed.length === 0) return { success: false, message: t('mail.noneAvailable') };
 
     let updatedSaveData = saveData;
-    const totalRewards = { relics: [], lightCones: [], pets: [] };
+    const items: Inventory & { pets: Pet[] } = { relics: [], lightCones: [], pets: [] };
+    const resourceRewards: ResourceAmounts = {};
     const claimedAt = now();
 
     for (const mail of unclaimed) {
-      updatedSaveData = applyMailReward(updatedSaveData, mail, claimedAt);
-      const rewards = updatedSaveData._mailClaimRewards;
+      const claimed = applyMailReward(updatedSaveData, mail, claimedAt);
+      updatedSaveData = claimed;
+      const { relics, lightCones, pets, ...rewards } = claimed._mailClaimRewards;
+      items.relics.push(...relics);
+      items.lightCones.push(...lightCones);
+      items.pets.push(...pets);
       for (const [key, value] of Object.entries(rewards)) {
-        if (Array.isArray(value)) totalRewards[key].push(...value);
-        else totalRewards[key] = (totalRewards[key] || 0) + value;
+        if (typeof value === 'number') resourceRewards[key] = (resourceRewards[key] || 0) + value;
       }
     }
 
@@ -111,7 +119,7 @@ export const MailService = {
       success: true,
       message: t('mail.claimAllSuccess', { n: unclaimed.length }),
       mails: unclaimed,
-      rewards: totalRewards,
+      rewards: { ...items, ...resourceRewards } as MailClaimRewards,
       updatedSaveData: { ...updatedSaveData, _mailClaimRewards: undefined },
     };
   },

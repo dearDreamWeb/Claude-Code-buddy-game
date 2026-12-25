@@ -2,7 +2,9 @@
  * 祈福系统文案池 — 程序员终端黄历 × 宠物陪伴日签
  */
 
-export const FORTUNE_LEVELS = [
+interface FortuneLevel { id: string; label: string; weight: number; }
+
+export const FORTUNE_LEVELS: FortuneLevel[] = [
   { id: 'great',  label: '大吉', weight: 8  },
   { id: 'good',   label: '吉',   weight: 20 },
   { id: 'mid',    label: '中吉', weight: 30 },

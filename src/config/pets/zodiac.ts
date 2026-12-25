@@ -2,7 +2,9 @@
  * 十二生肖系列宠物模板
  */
 
-export const ZODIAC_PET_TEMPLATES = {
+import type { PetSpeciesTemplate } from '../../types/game.js';
+
+export const ZODIAC_PET_TEMPLATES: Record<string, PetSpeciesTemplate> = {
   rat: {
     id: 'rat',
     name: '聪明小灰鼠',

@@ -2,7 +2,38 @@
  * 角色模板：命途 / 星魂 / 行迹大节点（数据驱动，宠物 species 可引用）
  */
 
-export const CHARACTER_TEMPLATES = {
+import type { PathId } from '../types/game.js';
+
+export interface CharacterStatEffect {
+  atkPct?: number;
+  hpPct?: number;
+  defPct?: number;
+  spdFlat?: number;
+  effectHitFlat?: number;
+  effectResFlat?: number;
+  critRatePct?: number;
+  critDmgPct?: number;
+  elemDmgPct?: number;
+  shieldPct?: number;
+  spawnMemoryEcho?: boolean;
+}
+
+interface CharacterUnlock extends CharacterStatEffect {
+  desc: string;
+  minLevel?: number;
+}
+
+export interface CharacterTemplate {
+  id: string;
+  path: PathId | null;
+  warpTrace?: CharacterStatEffect;
+  warpBuildHint?: string;
+  eidolon: (CharacterUnlock | null)[];
+  traceMajor: Record<string, CharacterUnlock>;
+  extraTalent: Record<string, CharacterUnlock>;
+}
+
+export const CHARACTER_TEMPLATES: Record<string, CharacterTemplate> = {
   memory_striker: {
     id: 'memory_striker',
     path: 'remembrance',
@@ -134,6 +165,6 @@ export const CHARACTER_TEMPLATES = {
   },
 };
 
-export function getCharacterTemplate(id) {
-  return CHARACTER_TEMPLATES[id] || CHARACTER_TEMPLATES.pet_default;
+export function getCharacterTemplate(id?: string | null): CharacterTemplate {
+  return (id ? CHARACTER_TEMPLATES[id] : undefined) || CHARACTER_TEMPLATES.pet_default;
 }

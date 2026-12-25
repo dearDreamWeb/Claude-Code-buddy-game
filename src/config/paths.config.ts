@@ -3,8 +3,24 @@
  */
 
 import { getLang } from '../i18n/index.js';
+import type { BaseStats, PathId } from '../types/game.js';
 
-export const PATH_IDS = {
+interface PathMeta {
+  labelZh: string;
+  labelEn: string;
+  short: string;
+  dotBias: number;
+  followBias: number;
+}
+
+interface EnemyPathInput {
+  battlePath?: string | null;
+  baseStats?: Partial<BaseStats>;
+  tier?: string;
+  element?: string;
+}
+
+export const PATH_IDS: Record<PathId, PathId> = {
   destruction: 'destruction',
   hunt: 'hunt',
   erudition: 'erudition',
@@ -15,7 +31,7 @@ export const PATH_IDS = {
   remembrance: 'remembrance',
 };
 
-export const PATH_META = {
+export const PATH_META: Record<string, PathMeta> = {
   [PATH_IDS.destruction]: { labelZh: '毁灭', labelEn: 'Destruction', short: '对单爆发与溅射', dotBias: 0, followBias: 0.15 },
   [PATH_IDS.hunt]: { labelZh: '巡猎', labelEn: 'Hunt', short: '高速单体与追击', dotBias: 0, followBias: 0.35 },
   [PATH_IDS.erudition]: { labelZh: '智识', labelEn: 'Erudition', short: '群体与多段', dotBias: 0.05, followBias: 0 },
@@ -27,7 +43,7 @@ export const PATH_META = {
 };
 
 /** 生肖 + 萌宠 + 神兽 全物种命途 */
-export const SPECIES_PATH = {
+export const SPECIES_PATH: Record<string, PathId> = {
   rat: PATH_IDS.hunt,
   ox: PATH_IDS.preservation,
   tiger: PATH_IDS.destruction,
@@ -74,17 +90,17 @@ export const SPECIES_PATH = {
   warp_jingliu: PATH_IDS.destruction,
 };
 
-export function getPathForSpecies(speciesId) {
+export function getPathForSpecies(speciesId: string): PathId {
   return SPECIES_PATH[speciesId] || PATH_IDS.destruction;
 }
 
-export function getPathLabel(pathId) {
+export function getPathLabel(pathId: string): string {
   const meta = PATH_META[pathId];
   if (!meta) return pathId;
   return getLang() === 'en' ? (meta.labelEn || meta.labelZh || pathId) : (meta.labelZh || pathId);
 }
 
-export function inferEnemyPath(enemy) {
+export function inferEnemyPath(enemy: EnemyPathInput | null | undefined): string {
   if (enemy?.battlePath && PATH_META[enemy.battlePath]) return enemy.battlePath;
   const bs = enemy?.baseStats || {};
   const spd = bs.spd || 100;

@@ -3,6 +3,8 @@
  * 所有可调整的数值都集中在这里，方便平衡调整
  */
 
+import type { Rarity, Resources, ResourceAmounts, Pet } from '../types/game.js';
+
 export const RARITY = {
   COMMON: 'common',
   RARE: 'rare',
@@ -10,12 +12,12 @@ export const RARITY = {
   EPIC: 'epic',
   LEGENDARY: 'legendary',
   MYTHIC: 'mythic',
-};
+} satisfies Record<string, Rarity>;
 
 import { t } from '../i18n/index.js';
 
 /** 稀有度显示名称（i18n） */
-export function getRarityName(rarity) { return t(`rarity.${rarity}`); }
+export function getRarityName(rarity: string): string { return t(`rarity.${rarity}`); }
 /** @deprecated 使用 t('rarity.xxx') 或 getRarityName() */
 export const RARITY_NAMES = {
   common: '普通',
@@ -56,7 +58,8 @@ export const RARITY_MULTIPLIER = {
 };
 
 /** 稀有度进化所需条件 */
-export const EVOLUTION_REQUIREMENTS = {
+type EvolutionRequirements = Pick<Pet, 'level' | 'intimacy' | 'battleCount' | 'trainingCount' | 'chatCount' | 'companionDays' | 'loyalty'>;
+export const EVOLUTION_REQUIREMENTS: Partial<Record<string, EvolutionRequirements>> = {
   // common -> rare
   common: {
     level: 20,
@@ -152,7 +155,7 @@ export const MOOD = {
 };
 
 /** 心情显示名称（i18n） */
-export function getMoodName(mood) { return t(`mood.${mood}`); }
+export function getMoodName(mood: string): string { return t(`mood.${mood}`); }
 /** @deprecated 使用 t('mood.xxx') 或 getMoodName() */
 export const MOOD_NAMES = {
   excited: '兴奋',
@@ -184,7 +187,7 @@ export const PERSONALITIES = [
 ];
 
 /** 性格显示名称（i18n） */
-export function getPersonalityName(p) { return t(`personality.${p}`); }
+export function getPersonalityName(p: string): string { return t(`personality.${p}`); }
 /** @deprecated 使用 t('personality.xxx') 或 getPersonalityName() */
 export const PERSONALITY_NAMES = {
   clingy: '粘人',
@@ -198,7 +201,7 @@ export const PERSONALITY_NAMES = {
 };
 
 /** @type {import('../types/game.js').Resources} 初始资源 */
-export const INITIAL_RESOURCES = {
+export const INITIAL_RESOURCES: Resources = {
   gold: 200,
   food: 20,
   trainingTickets: 15,
@@ -223,7 +226,7 @@ export const INITIAL_RESOURCES = {
 };
 
 /** 每日签到奖励（按连续天数，循环取模） @type {import('../types/game.js').ResourceAmounts[]} */
-export const DAILY_CHECKIN_REWARDS = [
+export const DAILY_CHECKIN_REWARDS: ResourceAmounts[] = [
   { gold: 50, food: 3, trainingTickets: 1 },
   { gold: 60, food: 3, trainingTickets: 1 },
   { gold: 70, food: 4, trainingTickets: 2 },
@@ -248,7 +251,7 @@ export const CHAIN_BONUS_MAX = 0.5;
  * 遗器强化消耗（每次升3级的消耗）
  * 消耗 = 遗器尘埃 + 金币，按星级和目标等级递增
  */
-export const ENHANCE_COST = {
+export const ENHANCE_COST: Record<number, [number, number]> = {
   // [relicDust, gold] per 3-level step
   3: [4,  200],   // 3星遗器
   4: [8,  400],   // 4星遗器
@@ -259,7 +262,7 @@ export const ENHANCE_COST = {
  * 遗器分解返还（按星级和强化等级）
  * 返还 relicDust + gold
  */
-export const DECOMPOSE_RETURN = {
+export const DECOMPOSE_RETURN: Record<number, { dustBase: number; dustPerLevel: number; goldBase: number; goldPerLevel: number }> = {
   3: { dustBase: 2,  dustPerLevel: 1, goldBase: 50,  goldPerLevel: 20  },
   4: { dustBase: 4,  dustPerLevel: 2, goldBase: 100, goldPerLevel: 50  },
   5: { dustBase: 8,  dustPerLevel: 3, goldBase: 200, goldPerLevel: 100 },

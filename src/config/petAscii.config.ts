@@ -11,7 +11,7 @@
  * ==========================================
  */
 
- export const PET_ASCII = {
+ export const PET_ASCII: Record<string, string[]> = {
 
   // ── 十二生肖系列 (稀有度高) ──
 
@@ -195,6 +195,6 @@ const DEFAULT_ASCII = [
  * @param {string} speciesId - 宠物的唯一ID (如 'dragon', 'orange_cat')
  * @returns {string[]} 返回字符串数组
  */
-export function getPetAscii(speciesId) {
+export function getPetAscii(speciesId: string): string[] {
   return PET_ASCII[speciesId] || DEFAULT_ASCII;
 }

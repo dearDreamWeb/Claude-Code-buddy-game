@@ -6,16 +6,7 @@
 import { RARITY_MULTIPLIER } from '../config/game.config.js';
 import type { BattleModifier } from '../types/battle.js';
 
-interface BaseStats {
-  hp: number;
-  atk: number;
-  def: number;
-  spd: number;
-  crit: number;
-  critDmg: number;
-  elementAffinity?: number;
-  growth?: number;
-}
+import type { BaseStats } from '../types/game.js';
 
 /** 等级系数（每级增长比例） */
 const LEVEL_COEFFICIENT = 0.015;

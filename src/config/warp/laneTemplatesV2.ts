@@ -5,7 +5,9 @@
  * 卡池与构筑已接入；战斗使用 `warpLaneV2` 技能与脚本。
  */
 
-export const WARP_LANE_V2_PET_TEMPLATES = {
+import type { PetSpeciesTemplate } from '../../types/game.js';
+
+export const WARP_LANE_V2_PET_TEMPLATES: Record<string, PetSpeciesTemplate> = {
   warp_acheron: {
     id: 'warp_acheron',
     name: '黄泉',

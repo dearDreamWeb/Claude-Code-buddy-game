@@ -3,7 +3,9 @@
  * 主题：中国神话神兽，稀有度偏高，属性全面强化
  */
 
-export const DIVINE_PET_TEMPLATES = {
+import type { PetSpeciesTemplate } from '../../types/game.js';
+
+export const DIVINE_PET_TEMPLATES: Record<string, PetSpeciesTemplate> = {
   qilin: {
     id: 'qilin',
     name: '麒麟',

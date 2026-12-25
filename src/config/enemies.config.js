@@ -62,8 +62,7 @@ function generateScaledEnemy(level, tier = 'normal') {
     _dynamic: true,
     maxToughness: Math.max(24, 20 + Math.floor(level * 2.2)),
   };
-  scaled.battlePath = inferEnemyPath(scaled);
-  return scaled;
+  return { ...scaled, battlePath: inferEnemyPath(scaled) };
 }
 
 /** 根据宠物等级获取普通野怪列表 */

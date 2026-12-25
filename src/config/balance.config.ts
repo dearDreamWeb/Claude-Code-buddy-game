@@ -14,9 +14,12 @@
  */
 
 import { PATH_IDS } from './paths.config.js';
+import type { BaseStats } from '../types/game.js';
+
+type PanelStats = Pick<BaseStats, 'hp' | 'atk' | 'def' | 'spd'>;
 
 /** HSR Lv.80 E0 各命途期望面板（参考值，允许 ±15% 容差） */
-export const HSR_LV80_TARGETS = {
+export const HSR_LV80_TARGETS: Record<string, PanelStats> = {
   [PATH_IDS.destruction]:  { hp: 1250, atk: 720, def: 420, spd: 100 },
   [PATH_IDS.hunt]:         { hp: 1100, atk: 760, def: 400, spd: 107 },
   [PATH_IDS.erudition]:    { hp: 1150, atk: 700, def: 420, spd: 102 },
@@ -28,7 +31,7 @@ export const HSR_LV80_TARGETS = {
 };
 
 /** 当前曲线下，Lv.80 × 指定稀有度的基础值乘数 */
-export const RARITY_LV80_FACTOR = {
+export const RARITY_LV80_FACTOR: Record<string, number> = {
   common:    1 + 0.015 * 79 * 1.0,
   rare:      1 + 0.015 * 79 * 1.3,
   sr:        1 + 0.015 * 79 * 1.6,
@@ -41,7 +44,7 @@ export const RARITY_LV80_FACTOR = {
  * 根据命途 + 稀有度，回推期望的 baseStats。
  * 可用于数值校准脚本与平衡面板展示。
  */
-export function getExpectedBaseStats(pathId, rarity = 'mythic') {
+export function getExpectedBaseStats(pathId: string, rarity = 'mythic'): PanelStats {
   const tgt = HSR_LV80_TARGETS[pathId] || HSR_LV80_TARGETS[PATH_IDS.destruction];
   const f = RARITY_LV80_FACTOR[rarity] || RARITY_LV80_FACTOR.mythic;
   return {
@@ -57,7 +60,7 @@ export function getExpectedBaseStats(pathId, rarity = 'mythic') {
  * 返回 { hp, atk, def, spd } 每项 ratio：
  *   1.0 = 完全匹配，>1 偏高，<1 偏低，超过 ±0.15 视为失衡
  */
-export function calcPanelRatio(stats, pathId) {
+export function calcPanelRatio(stats: Partial<PanelStats>, pathId: string): PanelStats {
   const tgt = HSR_LV80_TARGETS[pathId] || HSR_LV80_TARGETS[PATH_IDS.destruction];
   return {
     hp:  stats.hp  ? stats.hp  / tgt.hp  : 0,

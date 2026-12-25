@@ -3,10 +3,12 @@
  * 旧版 6 元素（含水/光/暗）兼容映射，读档时统一迁移。
  */
 
-export const SR7_ELEMENTS = ['physical', 'fire', 'ice', 'thunder', 'wind', 'quantum', 'imaginary'];
+import type { CanonicalElement, ElementId } from '../types/game.js';
+
+export const SR7_ELEMENTS: CanonicalElement[] = ['physical', 'fire', 'ice', 'thunder', 'wind', 'quantum', 'imaginary'];
 
 /** 旧配置键 → 7 属性规范键 */
-export const LEGACY_TO_CANONICAL = {
+export const LEGACY_TO_CANONICAL: Record<ElementId, CanonicalElement> & Record<string, CanonicalElement | undefined> = {
   fire: 'fire',
   water: 'ice',
   wind: 'wind',
@@ -33,14 +35,15 @@ export const ELEMENT_LABELS_SR7 = {
  * @param {string} [raw]
  * @returns {string} 规范键，未知时回退为 fire
  */
-export function migrateElement(raw) {
+export function migrateElement(raw?: unknown): CanonicalElement {
   if (typeof raw !== 'string' || !raw.trim()) return 'fire';
   const k = raw.trim();
-  if (SR7_ELEMENTS.includes(k)) return k;
+  const canonical = SR7_ELEMENTS.find(element => element === k);
+  if (canonical) return canonical;
   return LEGACY_TO_CANONICAL[k] || 'fire';
 }
 
-export function getElementLabel(el) {
+export function getElementLabel(el: unknown): string {
   const c = migrateElement(el);
   return ELEMENT_LABELS_SR7[c] || c;
 }

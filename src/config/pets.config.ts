@@ -7,8 +7,9 @@ import { CUTE_PET_TEMPLATES } from './pets/cute.js';
 import { DIVINE_PET_TEMPLATES } from './pets/divine.js';
 import { WARP_LANE_PET_TEMPLATES } from './warp/laneTemplates.js';
 import { WARP_LANE_V2_PET_TEMPLATES } from './warp/laneTemplatesV2.js';
+import type { PetSpeciesTemplate } from '../types/game.js';
 
-export const PET_TEMPLATES = {
+export const PET_TEMPLATES: Record<string, PetSpeciesTemplate> = {
   ...ZODIAC_PET_TEMPLATES,
   ...CUTE_PET_TEMPLATES,
   ...DIVINE_PET_TEMPLATES,
@@ -17,11 +18,11 @@ export const PET_TEMPLATES = {
 };
 
 /** 获取所有宠物模板列表 */
-export function getAllPetTemplates() {
+export function getAllPetTemplates(): PetSpeciesTemplate[] {
   return Object.values(PET_TEMPLATES);
 }
 
 /** 按系列获取宠物模板 */
-export function getPetTemplatesBySeries(series) {
+export function getPetTemplatesBySeries(series: string): PetSpeciesTemplate[] {
   return Object.values(PET_TEMPLATES).filter(p => p.series === series);
 }

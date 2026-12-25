@@ -2,7 +2,9 @@
  * 可爱萌宠系列宠物模板
  */
 
-export const CUTE_PET_TEMPLATES = {
+import type { PetSpeciesTemplate } from '../../types/game.js';
+
+export const CUTE_PET_TEMPLATES: Record<string, PetSpeciesTemplate> = {
   orange_cat: {
     id: 'orange_cat',
     name: '橘猫',

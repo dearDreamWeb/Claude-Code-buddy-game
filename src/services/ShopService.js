@@ -73,7 +73,7 @@ export function getMysteryMerchant(shopStatus = {}, playerLevel = 1) {
 /**
  * 购买普通商品（补给/光锥核心/Boss兑换）
  * @param {object} resources
- * @param {{ cost: object, reward: object }} item
+ * @param {{ cost: object, reward: object, minPlayerLevel?: number }} item
  * @returns {{ success, message, newResources, relicDrop }}
  */
 export function purchaseItem(resources, item, playerLevel = 1) {

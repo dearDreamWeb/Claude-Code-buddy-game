@@ -3,7 +3,7 @@
  */
 
 /** 解锁副本 T 层所需的玩家等级（线性分段） */
-export function getMaxDungeonTierForPlayerLevel(playerLevel) {
+export function getMaxDungeonTierForPlayerLevel(playerLevel: number): number {
   const lv = Math.max(1, playerLevel || 1);
   if (lv >= 120) return 10;
   if (lv >= 90) return 9;
@@ -18,12 +18,12 @@ export function getMaxDungeonTierForPlayerLevel(playerLevel) {
 }
 
 /** 神秘商人高阶条目需要玩家等级 */
-export function canSeeMysteryTier(playerLevel, tier) {
+export function canSeeMysteryTier(playerLevel: number, tier: string): boolean {
   return (playerLevel || 1) >= (tier === 'high' ? 25 : 0);
 }
 
 /** 商店商品是否满足开拓者等级（无 minPlayerLevel 视为无限制） */
-export function meetsShopItemLevel(playerLevel, item) {
+export function meetsShopItemLevel(playerLevel: number, item: { minPlayerLevel?: number | null } | null | undefined): boolean {
   const need = item?.minPlayerLevel;
   if (need == null || need <= 1) return true;
   return Math.max(1, playerLevel || 1) >= need;

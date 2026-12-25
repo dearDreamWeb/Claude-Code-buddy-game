@@ -32,7 +32,6 @@ export function applyElementalAnomaly(attacker, defender, skill, logs, applyInco
         logs.push(t('battle.elem.fireDetonate', { n: result.hpDamage }));
       }
       break;
-    case 'water':
     case 'ice':
       defender.elementalStatuses.soaked = Math.max(defender.elementalStatuses.soaked || 0, 2);
       logs.push(t('battle.elem.soaked', { name: defender.name }));
@@ -61,7 +60,6 @@ export function applyElementalAnomaly(attacker, defender, skill, logs, applyInco
         logs.push(t('battle.elem.paralyze', { n: result.hpDamage }));
       }
       break;
-    case 'light':
     case 'quantum':
       attacker.elementalStatuses.radiance = Math.max(attacker.elementalStatuses.radiance || 0, 2);
       logs.push(t('battle.elem.radianceGain', { name: attacker.name }));
@@ -73,7 +71,6 @@ export function applyElementalAnomaly(attacker, defender, skill, logs, applyInco
         logs.push(t('battle.elem.radianceBurst', { dmg: result.hpDamage, shield }));
       }
       break;
-    case 'dark':
     case 'imaginary':
       defender.elementalStatuses.shadowblight = Math.max(defender.elementalStatuses.shadowblight || 0, 2);
       logs.push(t('battle.elem.shadowblight', { name: defender.name }));

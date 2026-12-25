@@ -4,6 +4,7 @@
 
 import { migrateElement, ELEMENT_LABELS_SR7 } from '../core/elementRegistry.js';
 import { getLang } from '../i18n/index.js';
+import type { ElementId } from '../types/game.js';
 
 export const ELEMENTS = {
   FIRE: 'fire',
@@ -43,8 +44,8 @@ export const ELEMENT_DISPLAY_NAMES_EN = {
   imaginary: 'Imaginary',
 };
 
-export function getElementLabel(element) {
-  const labelMap = getLang() === 'en' ? ELEMENT_DISPLAY_NAMES_EN : ELEMENT_DISPLAY_NAMES;
+export function getElementLabel(element: string): string {
+  const labelMap: Record<string, string> = getLang() === 'en' ? ELEMENT_DISPLAY_NAMES_EN : ELEMENT_DISPLAY_NAMES;
   return labelMap[element] || element;
 }
 
@@ -65,7 +66,7 @@ export const ELEMENT_COLORS = {
  * 克制：attacker 对 defender 若属克制链则 1.5x；被克 0.67x
  * 7 属性环：火→风→雷→冰→火；量子↔虚数；物理独立
  */
-export const ELEMENT_COUNTER = {
+export const ELEMENT_COUNTER: Record<ElementId, ElementId[]> = {
   physical: [],
   fire: ['wind'],
   wind: ['thunder'],
@@ -80,7 +81,7 @@ export const ELEMENT_COUNTER = {
 };
 
 /** 计算元素伤害倍率（双方先规范化到 7 属性再判克制） */
-export function getElementMultiplier(attackerElement, defenderElement) {
+export function getElementMultiplier(attackerElement: string | null | undefined, defenderElement: string | null | undefined): number {
   const a = migrateElement(attackerElement || 'fire');
   const d = migrateElement(defenderElement || 'fire');
 

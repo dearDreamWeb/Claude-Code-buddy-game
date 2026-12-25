@@ -26,6 +26,10 @@ export interface Resources extends ResourceAmounts {
 }
 
 export type Rarity = 'common' | 'rare' | 'sr' | 'epic' | 'legendary' | 'mythic';
+export type CanonicalElement = 'physical' | 'fire' | 'ice' | 'thunder' | 'wind' | 'quantum' | 'imaginary';
+export type ElementId = CanonicalElement | 'water' | 'light' | 'dark';
+export type PathId = 'destruction' | 'hunt' | 'erudition' | 'harmony' | 'nihility' | 'preservation' | 'abundance' | 'remembrance';
+export type PetSeries = 'zodiac' | 'cute' | 'divine' | 'warp_lane';
 export type Language = 'zh' | 'en';
 export type RelicSlot = 'head' | 'hand' | 'body' | 'feet' | 'orb' | 'rope';
 export type EquipmentSlots<T> = Record<RelicSlot, T | null>;
@@ -109,6 +113,30 @@ export interface PetTemplate {
   skills: string[];
   ultimateSkill?: string | null;
   characterTemplateId?: string | null;
+}
+
+export interface BaseStats {
+  hp: number;
+  atk: number;
+  def: number;
+  spd: number;
+  crit: number;
+  critDmg: number;
+  elementAffinity?: number;
+  growth?: number;
+}
+
+export interface PetSpeciesTemplate extends PetTemplate {
+  name: string;
+  series: PetSeries;
+  element: ElementId;
+  baseStats: BaseStats;
+  description: string;
+  evolutionName: string;
+  rarityBias: Rarity;
+  battlePath?: PathId;
+  maxEnergy?: number;
+  teaser?: boolean;
 }
 
 export interface Talent {

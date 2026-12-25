@@ -3,7 +3,9 @@
  * Lv.80 神话面板按 calcStat 反推基准值（约 target / 5.74）
  */
 
-export const WARP_LANE_PET_TEMPLATES = {
+import type { PetSpeciesTemplate } from '../../types/game.js';
+
+export const WARP_LANE_PET_TEMPLATES: Record<string, PetSpeciesTemplate> = {
   warp_jingyuan: {
     id: 'warp_jingyuan',
     name: '景元',

@@ -1,8 +1,12 @@
 import type { Combatant, BattleContext } from '../src/types/battle.js';
-import type { Pet, Resources, SaveData } from '../src/types/game.js';
+import type { Pet, Player, Resources, SaveData } from '../src/types/game.js';
 import { ResourceService } from '../src/services/ResourceService.js';
 import { LocalStorage } from '../src/storage/LocalStorage.js';
 import { runFollowUpChain } from '../src/core/battleFollowUp.js';
+import { addExpForPet } from '../src/core/experience.js';
+import { syncPlayerLevelFromTotalExpField } from '../src/services/PlayerProgressionService.js';
+import { addToTeam, getTeamPets } from '../src/services/TeamService.js';
+import { pickRandom, randInt } from '../src/utils/random.js';
 
 /**
  * 编译期回归用例，不执行游戏。若领域类型被放宽导致下方非法输入通过，tsc 会报错。
@@ -28,4 +32,22 @@ export function verifyTypeContracts(resources: Resources, pet: Pet, unit: Combat
   void storage.save(save);
   // @ts-expect-error 结构不完整的存档不能作为有效存档保存
   void storage.save({ saveVersion: 14, player: save.player });
+}
+
+export function verifyFoundationTypeContracts(save: SaveData, pet: Pet) {
+  const player: Player = syncPlayerLevelFromTotalExpField(save.player);
+  const teamPets: Pet[] = getTeamPets(save.team, save.pets);
+  const selected: Pet | undefined = pickRandom(teamPets);
+  if (selected) addExpForPet(selected, 10);
+
+  // @ts-expect-error 抽取结果必须保留数组元素的类型
+  const invalidSelection: string = pickRandom(teamPets);
+  // @ts-expect-error 随机范围必须是数值
+  randInt('1', 5);
+  // @ts-expect-error 经验增量必须是数值
+  addExpForPet(pet, '10');
+  // @ts-expect-error 编队槽位只能加入宠物 ID
+  addToTeam(save.team, pet);
+  // @ts-expect-error 玩家经验不能是文本
+  syncPlayerLevelFromTotalExpField({ ...player, playerTotalExp: '100' });
 }

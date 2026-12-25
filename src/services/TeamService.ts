@@ -6,11 +6,16 @@
  * slots[0] 为主控宠物（= activePetId）
  */
 
+import type { Pet, Team } from '../types/game.js';
+
+type TeamSnapshot = Partial<Team> | null | undefined;
+type PetListEntry = Pick<Pet, 'id'>;
+
 export const TEAM_SIZE = 4;
 export const DEFAULT_TEAM_NAME = '队伍1';
 export const TEAM_NAME_MAX_LEN = 24;
 
-function ensureTeamName(team) {
+function ensureTeamName(team: TeamSnapshot): string {
   const n = typeof team?.name === 'string' && team.name.trim()
     ? team.name.trim().slice(0, TEAM_NAME_MAX_LEN)
     : DEFAULT_TEAM_NAME;
@@ -18,14 +23,14 @@ function ensureTeamName(team) {
 }
 
 /** 保留队名，仅替换 slots */
-export function withSlots(team, slots) {
+export function withSlots(team: TeamSnapshot, slots: Team['slots']): Team {
   return { slots, name: ensureTeamName(team) };
 }
 
-export function setTeamName(team, rawName) {
+export function setTeamName(team: TeamSnapshot, rawName: unknown): Team {
   const trimmed = String(rawName ?? '').trim().slice(0, TEAM_NAME_MAX_LEN);
   const name = trimmed || DEFAULT_TEAM_NAME;
-  const base = Array.isArray(team?.slots) ? [...team.slots] : new Array(TEAM_SIZE).fill(null);
+  const base = Array.isArray(team?.slots) ? [...team.slots] : new Array<string | null>(TEAM_SIZE).fill(null);
   while (base.length < TEAM_SIZE) base.push(null);
   return { slots: base.slice(0, TEAM_SIZE), name };
 }
@@ -34,13 +39,13 @@ export function setTeamName(team, rawName) {
  * 为旧档或新档生成默认编队
  * 规则：activePetId 放 slot 0，其余宠物按顺序填入，最多 4 只
  */
-export function createDefaultTeam(pets, activePetId) {
-  const slots = new Array(TEAM_SIZE).fill(null);
+export function createDefaultTeam(pets: readonly PetListEntry[] | null | undefined, activePetId: string | null | undefined): Team {
+  const slots = new Array<string | null>(TEAM_SIZE).fill(null);
   if (!pets || pets.length === 0) {
     return withSlots({ name: DEFAULT_TEAM_NAME }, slots);
   }
 
-  const validActiveId = pets.some(p => p.id === activePetId) ? activePetId : pets[0].id;
+  const validActiveId = pets.find(p => p.id === activePetId)?.id ?? pets[0].id;
   slots[0] = validActiveId;
 
   const rest = pets.filter(p => p.id !== validActiveId);
@@ -54,31 +59,31 @@ export function createDefaultTeam(pets, activePetId) {
 /**
  * 获取编队中的宠物列表（保持顺序，过滤无效 id）
  */
-export function getTeamPets(team, allPets) {
+export function getTeamPets(team: TeamSnapshot, allPets: readonly Pet[]): Pet[] {
   if (!team?.slots) return [];
   const petMap = new Map(allPets.map(p => [p.id, p]));
   return team.slots
-    .filter(id => id && petMap.has(id))
-    .map(id => petMap.get(id));
+    .map(id => id ? petMap.get(id) : undefined)
+    .filter(pet => pet !== undefined);
 }
 
 /**
  * 获取编队中的有效 petId 列表
  */
-export function getTeamPetIds(team) {
+export function getTeamPetIds(team: TeamSnapshot): string[] {
   if (!team?.slots) return [];
-  return team.slots.filter(Boolean);
+  return team.slots.filter((id): id is string => Boolean(id));
 }
 
 /**
  * 检查宠物是否在编队中
  */
-export function isInTeam(team, petId) {
+export function isInTeam(team: TeamSnapshot, petId: string): boolean {
   return getTeamPetIds(team).includes(petId);
 }
 
 /** petId 在编队中的槽位索引 0–3，不在队返回 -1 */
-export function getTeamSlotIndex(team, petId) {
+export function getTeamSlotIndex(team: TeamSnapshot, petId: string | null | undefined): number {
   if (!team?.slots || typeof petId !== 'string') return -1;
   const i = team.slots.indexOf(petId);
   return i >= 0 ? i : -1;
@@ -88,7 +93,7 @@ export function getTeamSlotIndex(team, petId) {
  * 添加宠物到编队（放入第一个空位）
  * 返回新 team 或 null（队伍已满或已在队伍中）
  */
-export function addToTeam(team, petId) {
+export function addToTeam(team: Team, petId: string): Team | null {
   if (isInTeam(team, petId)) return null;
   const slots = [...team.slots];
   const emptyIdx = slots.indexOf(null);
@@ -100,10 +105,10 @@ export function addToTeam(team, petId) {
 /**
  * 用新增宠物填充现有编队空位
  */
-export function fillTeamSlots(team, petIds = []) {
+export function fillTeamSlots(team: TeamSnapshot, petIds: readonly (string | null)[] = []): Team {
   const slots = Array.isArray(team?.slots)
     ? [...team.slots]
-    : new Array(TEAM_SIZE).fill(null);
+    : new Array<string | null>(TEAM_SIZE).fill(null);
 
   for (const petId of petIds) {
     if (!petId || slots.includes(petId)) continue;
@@ -120,7 +125,7 @@ export function fillTeamSlots(team, petIds = []) {
  * 不允许移除 slot 0（主控宠物）
  * 返回新 team 或 null（不在队伍中或是主控）
  */
-export function removeFromTeam(team, petId) {
+export function removeFromTeam(team: Team, petId: string): Team | null {
   const idx = team.slots.indexOf(petId);
   if (idx <= 0) return null; // -1 = 不在队伍, 0 = 主控不可移除
   const slots = [...team.slots];
@@ -134,7 +139,7 @@ export function removeFromTeam(team, petId) {
 /**
  * 交换两个位置的宠物
  */
-export function swapPositions(team, idxA, idxB) {
+export function swapPositions(team: Team, idxA: number, idxB: number): Team | null {
   if (idxA < 0 || idxA >= TEAM_SIZE || idxB < 0 || idxB >= TEAM_SIZE) return null;
   if (idxA === idxB) return null;
   const slots = [...team.slots];
@@ -146,7 +151,7 @@ export function swapPositions(team, idxA, idxB) {
  * 设置主控宠物（将指定宠物移到 slot 0）
  * 返回 { team, activePetId }
  */
-export function setLeader(team, petId) {
+export function setLeader(team: Team, petId: string): { team: Team | null; activePetId: string } | null {
   const idx = team.slots.indexOf(petId);
   if (idx === -1 || idx === 0) return null;
   const newTeam = swapPositions(team, 0, idx);
@@ -157,7 +162,7 @@ export function setLeader(team, petId) {
  * 确保编队与 activePetId 一致
  * 如果 activePetId 不在 slot 0，调整编队
  */
-export function syncTeamWithActive(team, activePetId, allPets) {
+export function syncTeamWithActive(team: TeamSnapshot, activePetId: string, allPets: readonly PetListEntry[]): Team {
   if (!team?.slots) return createDefaultTeam(allPets, activePetId);
 
   const slots = [...team.slots];

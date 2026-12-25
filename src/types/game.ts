@@ -30,6 +30,20 @@ export type Language = 'zh' | 'en';
 export type RelicSlot = 'head' | 'hand' | 'body' | 'feet' | 'orb' | 'rope';
 export type EquipmentSlots<T> = Record<RelicSlot, T | null>;
 
+export interface LevelProgress {
+  level: number;
+  currentExp: number;
+  neededExp: number;
+  progress: number;
+}
+
+export interface ExperienceGain {
+  newTotalExp: number;
+  leveledUp: boolean;
+  oldLevel: number;
+  newLevel: number;
+}
+
 export interface StatValue {
   key: string;
   value: number;

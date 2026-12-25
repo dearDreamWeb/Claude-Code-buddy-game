@@ -35,8 +35,8 @@ export function calculateNodeReward(nodeType, curioEffects = {}, worldIndex = 0,
   const expBonus = (1 + (curioEffects.expBonus || 0)) * diff.rewardMult;
   const planarChance = (table.planarChance || 0) + (diff.planarDropBonus || 0);
 
-  const gold = table.gold ? Math.floor(randInt(...table.gold) * goldBonus) : 0;
-  const exp = table.exp ? Math.floor(randInt(...table.exp) * expBonus) : 0;
+  const gold = table.gold ? Math.floor(randInt(table.gold[0], table.gold[1]) * goldBonus) : 0;
+  const exp = table.exp ? Math.floor(randInt(table.exp[0], table.exp[1]) * expBonus) : 0;
   const suPoints = Math.floor((table.suPoints || 0) * diff.suPointMult);
   const items = [];
 

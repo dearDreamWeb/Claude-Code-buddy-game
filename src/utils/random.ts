@@ -3,17 +3,17 @@
  */
 
 /** 返回 [min, max] 之间的随机整数 */
-export function randInt(min, max) {
+export function randInt(min: number, max: number): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
 /** 返回 [0, 1) 之间的随机浮点数 */
-export function rand() {
+export function rand(): number {
   return Math.random();
 }
 
 /** 按权重随机选取，weights 是与 items 等长的数字数组 */
-export function weightedRandom(items, weights) {
+export function weightedRandom<T extends readonly unknown[]>(items: T, weights: readonly number[]): T[number] | undefined {
   const total = weights.reduce((a, b) => a + b, 0);
   let r = Math.random() * total;
   for (let i = 0; i < items.length; i++) {
@@ -24,14 +24,14 @@ export function weightedRandom(items, weights) {
 }
 
 /** 从数组中随机取一个元素 */
-export function pickRandom(arr) {
+export function pickRandom<T extends readonly unknown[]>(arr: T): T[number] | undefined {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
 /** 从数组中随机取 n 个不重复元素 */
-export function pickRandomN(arr, n) {
+export function pickRandomN<T>(arr: readonly T[], n: number): T[] {
   const copy = [...arr];
-  const result = [];
+  const result: T[] = [];
   for (let i = 0; i < Math.min(n, copy.length); i++) {
     const idx = Math.floor(Math.random() * (copy.length - i));
     result.push(copy[idx]);
@@ -41,6 +41,6 @@ export function pickRandomN(arr, n) {
 }
 
 /** 概率判断，p 为 0~1 的概率值 */
-export function chance(p) {
+export function chance(p: number): boolean {
   return Math.random() < p;
 }

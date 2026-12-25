@@ -4,8 +4,10 @@
 
 import { t, isZh } from '../i18n/index.js';
 
+export type TimeOfDay = 'morning' | 'afternoon' | 'evening' | 'night';
+
 /** 获取当前时间段：morning / afternoon / evening / night */
-export function getTimeOfDay() {
+export function getTimeOfDay(): TimeOfDay {
   const hour = new Date().getHours();
   if (hour >= 6 && hour < 12) return 'morning';
   if (hour >= 12 && hour < 18) return 'afternoon';
@@ -14,7 +16,7 @@ export function getTimeOfDay() {
 }
 
 /** 获取今天的日期字符串 YYYY-MM-DD */
-export function todayStr() {
+export function todayStr(): string {
   const date = new Date();
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -23,7 +25,7 @@ export function todayStr() {
 }
 
 /** 判断两个日期字符串是否是连续的两天 */
-export function isConsecutiveDay(prevDateStr, curDateStr) {
+export function isConsecutiveDay(prevDateStr: string | null | undefined, curDateStr: string | null | undefined): boolean {
   if (!prevDateStr || !curDateStr) return false;
 
   const [prevYear, prevMonth, prevDay] = prevDateStr.split('-').map(Number);
@@ -36,12 +38,12 @@ export function isConsecutiveDay(prevDateStr, curDateStr) {
 }
 
 /** 计算两个时间戳之间的小时数（浮点） */
-export function hoursBetween(tsA, tsB) {
+export function hoursBetween(tsA: number, tsB: number): number {
   return Math.abs(tsB - tsA) / (1000 * 60 * 60);
 }
 
 /** 格式化毫秒为 "X小时Y分钟" */
-export function formatDuration(ms) {
+export function formatDuration(ms: number): string {
   const totalMinutes = Math.floor(ms / 60000);
   const days = Math.floor(totalMinutes / (60 * 24));
   const remainingMinutesAfterDays = totalMinutes % (60 * 24);
@@ -55,7 +57,7 @@ export function formatDuration(ms) {
 /**
  * 与 formatDuration 相同语义，按当前语言选中文或英文片段（供 Boss 冷却、邮件等展示）
  */
-export function formatDurationLocalized(ms) {
+export function formatDurationLocalized(ms: number): string {
   if (isZh()) return formatDuration(ms);
   const totalMinutes = Math.floor(ms / 60000);
   const days = Math.floor(totalMinutes / (60 * 24));
@@ -68,12 +70,12 @@ export function formatDurationLocalized(ms) {
 }
 
 /** 获取当前时间戳 */
-export function now() {
+export function now(): number {
   return Date.now();
 }
 
 /** 获取当天 4 点等固定刷新点的周期起点 */
-export function getDailyResetStart(ts = now(), resetHour = 4) {
+export function getDailyResetStart(ts = now(), resetHour = 4): number {
   const date = new Date(ts);
   const reset = new Date(date);
   reset.setHours(resetHour, 0, 0, 0);
@@ -86,14 +88,14 @@ export function getDailyResetStart(ts = now(), resetHour = 4) {
 }
 
 /** 获取下一个每日刷新点 */
-export function getNextDailyReset(ts = now(), resetHour = 4) {
+export function getNextDailyReset(ts = now(), resetHour = 4): number {
   const start = new Date(getDailyResetStart(ts, resetHour));
   start.setDate(start.getDate() + 1);
   return start.getTime();
 }
 
 /** 获取每周固定刷新点的周期起点，默认周一凌晨4点 */
-export function getWeeklyResetStart(ts = now(), resetWeekday = 1, resetHour = 4) {
+export function getWeeklyResetStart(ts = now(), resetWeekday = 1, resetHour = 4): number {
   const date = new Date(ts);
   const reset = new Date(date);
   reset.setHours(resetHour, 0, 0, 0);
@@ -110,7 +112,7 @@ export function getWeeklyResetStart(ts = now(), resetWeekday = 1, resetHour = 4)
 }
 
 /** 获取下一个每周刷新点 */
-export function getNextWeeklyReset(ts = now(), resetWeekday = 1, resetHour = 4) {
+export function getNextWeeklyReset(ts = now(), resetWeekday = 1, resetHour = 4): number {
   const start = new Date(getWeeklyResetStart(ts, resetWeekday, resetHour));
   start.setDate(start.getDate() + 7);
   return start.getTime();

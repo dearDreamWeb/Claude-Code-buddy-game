@@ -7,11 +7,18 @@
  */
 
 import { MAX_PLAYER_LEVEL } from '../services/PlayerProgressionConstants.js';
+import type { ExperienceGain, LevelProgress } from '../types/game.js';
+
+export interface PlayerLevelCurvePoint {
+  level: number;
+  totalExpAtLevel: number;
+  expToNext: number;
+}
 
 /**
  * 升到指定玩家等级所需的累计总经验
  */
-export function expToPlayerLevel(level) {
+export function expToPlayerLevel(level: number): number {
   if (level <= 1) return 0;
   const n = level - 1;
   return Math.floor(18 * n + 6.5 * Math.pow(n, 1.75));
@@ -20,12 +27,12 @@ export function expToPlayerLevel(level) {
 /**
  * 根据总经验值计算玩家当前等级及进度
  */
-export function calcPlayerLevelFromTotalExp(totalExp) {
+export function calcPlayerLevelFromTotalExp(totalExp: number): LevelProgress {
   if (totalExp <= 0) {
     return { level: 1, currentExp: 0, neededExp: expToPlayerLevel(2), progress: 0 };
   }
 
-  let lo = 1, hi = MAX_PLAYER_LEVEL;
+  let lo = 1, hi: number = MAX_PLAYER_LEVEL;
   while (lo < hi) {
     const mid = (lo + hi + 1) >> 1;
     if (expToPlayerLevel(mid) <= totalExp) lo = mid;
@@ -45,7 +52,7 @@ export function calcPlayerLevelFromTotalExp(totalExp) {
 /**
  * 添加玩家经验
  */
-export function addPlayerExpFromTotal(currentTotalExp, gainedExp) {
+export function addPlayerExpFromTotal(currentTotalExp: number, gainedExp: number): ExperienceGain {
   const before = calcPlayerLevelFromTotalExp(currentTotalExp);
   const newTotalExp = currentTotalExp + gainedExp;
   const after = calcPlayerLevelFromTotalExp(newTotalExp);
@@ -60,10 +67,10 @@ export function addPlayerExpFromTotal(currentTotalExp, gainedExp) {
 /**
  * 生成最近若干级的“曲线预览”点（用于数据面板）
  */
-export function getPlayerLevelCurvePoints(centerLevel, radius = 3) {
+export function getPlayerLevelCurvePoints(centerLevel: number, radius = 3): PlayerLevelCurvePoint[] {
   const lo = Math.max(1, centerLevel - radius);
   const hi = Math.min(MAX_PLAYER_LEVEL, centerLevel + radius);
-  const rows = [];
+  const rows: PlayerLevelCurvePoint[] = [];
   for (let L = lo; L <= hi; L++) {
     const need = L >= MAX_PLAYER_LEVEL ? 0 : expToPlayerLevel(L + 1) - expToPlayerLevel(L);
     rows.push({ level: L, totalExpAtLevel: expToPlayerLevel(L), expToNext: need });

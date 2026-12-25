@@ -5,23 +5,23 @@ import os from 'os';
 import path from 'path';
 import fs from 'fs';
 
-function getSaveFileName(profileName = '') {
+function getSaveFileName(profileName = ''): string {
   const suffix = profileName ? `.${profileName}` : '';
   return `save${suffix}.json`;
 }
 
 /** 游戏数据根目录 ~/.pet-cli */
-export function getDataDir() {
+export function getDataDir(): string {
   return path.join(os.homedir(), '.pet-cli');
 }
 
 /** 存档文件路径 */
-export function getSavePath(profileName = '') {
+export function getSavePath(profileName = ''): string {
   return path.join(getDataDir(), getSaveFileName(profileName));
 }
 
 /** 确保数据目录存在 */
-export function ensureDataDir() {
+export function ensureDataDir(): string {
   const dir = getDataDir();
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
@@ -29,7 +29,7 @@ export function ensureDataDir() {
   return dir;
 }
 
-function collectLegacyBaseDirs() {
+function collectLegacyBaseDirs(): string[] {
   const dirs = new Set([process.cwd()]);
 
   if (process.argv[1]) {
@@ -49,10 +49,10 @@ function collectLegacyBaseDirs() {
 /**
  * 旧版本/旧安装方式可能遗留的存档候选路径
  */
-export function getLegacySaveCandidates(profileName = '') {
+export function getLegacySaveCandidates(profileName = ''): string[] {
   const fileName = getSaveFileName(profileName);
   const currentPath = path.resolve(getSavePath(profileName));
-  const candidates = new Set();
+  const candidates = new Set<string>();
 
   for (const baseDir of collectLegacyBaseDirs()) {
     candidates.add(path.join(baseDir, fileName));

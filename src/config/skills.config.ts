@@ -20,8 +20,9 @@ import { ENEMY_SKILLS } from './skills/enemy.js';
 import { WARP_LANE_SKILLS } from './skills/warpLane.js';
 import { WARP_LANE_V2_SKILLS } from './skills/warpLaneV2.js';
 import { getDisplaySkillDescription, getDisplaySkillName } from '../i18n/displaySkills.js';
+import type { SkillDefinition } from '../types/battle.js';
 
-function withDisplayText(skill) {
+function withDisplayText(skill: SkillDefinition): SkillDefinition & { rawName: string; rawDescription: string } {
   const rawName = skill.name;
   const rawDescription = skill.description;
   return {
@@ -49,11 +50,11 @@ export const SKILLS = Object.fromEntries(
 );
 
 /** 按稀有度获取可用技能列表 */
-export function getSkillsByRarity(rarity) {
+export function getSkillsByRarity(rarity: string): SkillDefinition[] {
   const rarityOrder = ['common', 'rare', 'sr', 'epic', 'legendary', 'mythic'];
   const rarityIndex = rarityOrder.indexOf(rarity);
   return Object.values(SKILLS).filter(skill => {
-    const skillIndex = rarityOrder.indexOf(skill.unlockRarity);
+    const skillIndex = rarityOrder.indexOf(skill.unlockRarity ?? '');
     return skillIndex <= rarityIndex;
   });
 }

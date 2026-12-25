@@ -2,13 +2,15 @@
  * 跃迁第二组角色技能脚本（黄泉神谕 / 阮·梅全队增益 / 符玄减防 / 镜流月相）
  */
 
-function allLivingParty(attacker, battleCtx) {
+import type { BattleContext, Combatant, SkillScriptHook } from '../../types/battle.js';
+
+function allLivingParty(attacker: Combatant, battleCtx: BattleContext | null | undefined): Combatant[] {
   const pc = battleCtx?._playerCombatants || [];
   const ps = battleCtx?._playerSummons || [];
   return [...pc, ...ps].filter(u => u?.isPlayer && u.currentHp > 0 && !u.untargetable);
 }
 
-export const WARP_LANE_V2_SCRIPT_HOOKS = {
+export const WARP_LANE_V2_SCRIPT_HOOKS: Record<string, SkillScriptHook> = {
   warp_acheron_skill: {
     afterExecute(ctx) {
       const a = ctx.attacker;

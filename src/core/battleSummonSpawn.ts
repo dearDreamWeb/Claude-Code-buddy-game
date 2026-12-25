@@ -5,9 +5,18 @@
 import { createSummonCombatant } from './battleSummon.js';
 import { getCharacterTemplate } from '../config/characterTemplates.js';
 import { t } from '../i18n/index.js';
+import type { BattleContext, Combatant } from '../types/battle.js';
+import type { Pet } from '../types/game.js';
 
-export function spawnInitialSummons({ teamPets, playerCombatants, enemyFrontline, battleCtx }) {
-  const logs = [];
+interface InitialSummonOptions {
+  teamPets?: Pet[] | null;
+  playerCombatants: Combatant[];
+  enemyFrontline: Combatant[];
+  battleCtx: BattleContext | null | undefined;
+}
+
+export function spawnInitialSummons({ teamPets, playerCombatants, enemyFrontline, battleCtx }: InitialSummonOptions): string[] {
+  const logs: string[] = [];
   if (!battleCtx?.summonState) return logs;
   const { playerSummons, enemySummons } = battleCtx.summonState;
 

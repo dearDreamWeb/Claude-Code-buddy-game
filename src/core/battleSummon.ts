@@ -4,10 +4,13 @@
 
 import { createCombatant } from './battleCombatant.js';
 import { SUMMON_TEMPLATES } from '../config/summonTemplates.js';
+import type { SummonTemplate } from '../config/summonTemplates.js';
+import type { BattleEntity, Combatant } from '../types/battle.js';
+import type { Pet, BaseStats } from '../types/game.js';
 import { getPathForSpecies } from '../config/paths.config.js';
 import { buildSummonDisplayName } from '../i18n/displayUnits.js';
 
-function buildSummonTemplateStats(owner, def) {
+function buildSummonTemplateStats(owner: Combatant, def: SummonTemplate): BaseStats {
   const inh = def.inherit;
   return {
     hp: Math.max(12, Math.floor(owner.maxHp * inh.hp + owner.atk * 0.08)),
@@ -27,7 +30,7 @@ function buildSummonTemplateStats(owner, def) {
  * @param {string} templateKey - SUMMON_TEMPLATES 键
  * @param {boolean} isPlayerSide
  */
-export function createSummonCombatant(owner, pet, templateKey, isPlayerSide) {
+export function createSummonCombatant(owner: Combatant, pet: Pet | null | undefined, templateKey: string, isPlayerSide: boolean): Combatant {
   const def = SUMMON_TEMPLATES[templateKey];
   if (!def) throw new Error(`unknown summon template ${templateKey}`);
 
@@ -36,7 +39,7 @@ export function createSummonCombatant(owner, pet, templateKey, isPlayerSide) {
   const name = buildSummonDisplayName(def.id, owner.name, rawName);
   const path = def.battlePath || getPathForSpecies(pet?.speciesId || 'shenying');
 
-  const entity = {
+  const entity: BattleEntity = {
     id: `summon_${owner.entityId || owner.name}_${templateKey}_${Date.now()}`,
     name,
     speciesId: def.id,

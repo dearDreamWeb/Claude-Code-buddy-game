@@ -6,8 +6,9 @@
 import { registerBurnLikeDot } from './battleDotSystem.js';
 import { applyActionForward, applyActionDelay } from './battleActionTimeline.js';
 import { t } from '../i18n/index.js';
+import type { Combatant, SkillDefinition, SkillEffect } from '../types/battle.js';
 
-export function collectPassiveEffects(skillIds, SKILLS) {
+export function collectPassiveEffects(skillIds: readonly string[], SKILLS: Record<string, SkillDefinition>) {
   return skillIds.reduce((effects, skillId) => {
     const skill = SKILLS[skillId];
     if (!skill || skill.type !== 'passive') return effects;
@@ -24,8 +25,8 @@ export function collectPassiveEffects(skillIds, SKILLS) {
   });
 }
 
-export function getCombatStats(combatant) {
-  const result = {
+export function getCombatStats(combatant: Combatant) {
+  const result: Record<string, number> & Pick<Combatant, 'atk' | 'def' | 'spd' | 'crit'> = {
     atk: combatant.atk,
     def: combatant.def,
     spd: combatant.spd,
@@ -41,7 +42,7 @@ export function getCombatStats(combatant) {
     result[modifier.stat] = Math.floor(result[modifier.stat] * (1 + modifier.value));
   }
 
-  const elemental = combatant.elementalStatuses || {};
+  const elemental: Record<string, number> = combatant.elementalStatuses || {};
   if (elemental.soaked > 0) {
     result.spd = Math.floor(result.spd * 0.88);
   }
@@ -57,7 +58,7 @@ export function getCombatStats(combatant) {
   return result;
 }
 
-export function applyPrimaryModifier(attacker, defender, effect, logs) {
+export function applyPrimaryModifier(attacker: Combatant, defender: Combatant, effect: SkillEffect | null | undefined, logs: string[]): void {
   if (!effect?.stat || effect.value === undefined || !effect.duration) return;
 
   const applyToEnemy = effect.target === 'enemy' || effect.value < 0;
@@ -72,7 +73,7 @@ export function applyPrimaryModifier(attacker, defender, effect, logs) {
   logs.push(formatModifierLog(target.name, effect.stat, effect.value, 'ratio', effect.duration));
 }
 
-export function applySecondaryModifiers(attacker, defender, effect, logs) {
+export function applySecondaryModifiers(attacker: Combatant, defender: Combatant, effect: SkillEffect | null | undefined, logs: string[]): void {
   if (!effect) return;
 
   if (effect.atkBuff) {
@@ -129,14 +130,14 @@ export function applySecondaryModifiers(attacker, defender, effect, logs) {
   }
 }
 
-export function resolveStatusChance(baseChance, attacker, defender) {
+export function resolveStatusChance(baseChance: number, attacker: Combatant | null | undefined, defender: Combatant | null | undefined): number {
   const hit = attacker?.effectHit || 0;
-  const res = (defender?.effectRes || 0) + (defender?.aventurineResistAura > 0 ? 50 : 0);
+  const res = (defender?.effectRes || 0) + ((defender?.aventurineResistAura || 0) > 0 ? 50 : 0);
   const delta = (hit - res) / 100;
   return Math.max(0, Math.min(0.98, baseChance + delta));
 }
 
-export function applyStun(attacker, defender, skill, logs) {
+export function applyStun(attacker: Combatant, defender: Combatant, skill: SkillDefinition, logs: string[]): void {
   if (!skill.effect?.stunChance) return;
   const chance = resolveStatusChance(skill.effect.stunChance, attacker, defender);
   if (Math.random() >= chance) return;
@@ -145,7 +146,7 @@ export function applyStun(attacker, defender, skill, logs) {
   logs.push(t('battle.status.stunApply', { name: defender.name, n: defender.stunDuration }));
 }
 
-export function applyDamageOverTime(attacker, defender, skill, logs) {
+export function applyDamageOverTime(attacker: Combatant, defender: Combatant, skill: SkillDefinition, logs: string[]): void {
   if (!skill.effect?.burnChance) return;
   const chance = resolveStatusChance(skill.effect.burnChance, attacker, defender);
   if (Math.random() >= chance) return;
@@ -162,7 +163,7 @@ export function applyDamageOverTime(attacker, defender, skill, logs) {
   registerBurnLikeDot(defender, attacker);
 }
 
-export function formatModifierLog(targetName, stat, value, mode = 'ratio', duration = null) {
+export function formatModifierLog(targetName: string, stat: string, value: number, mode = 'ratio', duration: number | null = null): string {
   const statLabel = t(`battle.statLong.${stat}`) || stat;
 
   const amount = mode === 'flat'
@@ -176,15 +177,15 @@ export function formatModifierLog(targetName, stat, value, mode = 'ratio', durat
     : t('battle.modlog.down', { name: targetName, stat: statLabel, amount, duration: durationText });
 }
 
-export function hasActivePositiveBuff(combatant) {
+export function hasActivePositiveBuff(combatant: Combatant): boolean {
   return combatant.buffs.some(buff => buff.duration > 0 && buff.value > 0);
 }
 
-export function hasActiveDebuff(combatant) {
+export function hasActiveDebuff(combatant: Combatant): boolean {
   return combatant.debuffs.some(debuff => debuff.duration > 0);
 }
 
-export function pickHighestImpactSkill(skills) {
+export function pickHighestImpactSkill<T extends SkillDefinition>(skills: readonly T[]): T | undefined {
   return [...skills].sort((a, b) => {
     const aScore = (a.damageMult || 0) + ((a.effect?.hits || 1) - 1) * 0.4 + (a.type === 'ultimate' ? 2 : 0);
     const bScore = (b.damageMult || 0) + ((b.effect?.hits || 1) - 1) * 0.4 + (b.type === 'ultimate' ? 2 : 0);

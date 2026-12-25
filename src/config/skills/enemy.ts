@@ -2,6 +2,8 @@
  * 怪物/Boss 专属技能
  */
 
+import type { SkillDefinition } from '../../types/battle.js';
+
 export const ENEMY_SKILLS = {
   // 通用控制
   terror_roar: {
@@ -138,4 +140,4 @@ export const ENEMY_SKILLS = {
     unlockRarity: 'common',
     scriptId: 'enemy_slime_split_script',
   },
-};
+} satisfies Record<string, SkillDefinition>;

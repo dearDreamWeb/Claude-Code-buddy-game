@@ -3,15 +3,16 @@
  */
 
 import { SKILL_SCRIPT_HOOKS } from '../config/skillScripts/register.js';
+import type { SkillDefinition, SkillScriptContext } from '../types/battle.js';
 
-export function runSkillScriptBefore(skill, ctx) {
+export function runSkillScriptBefore(skill: SkillDefinition, ctx: SkillScriptContext): string[] {
   if (!skill?.scriptId) return [];
   const hook = SKILL_SCRIPT_HOOKS[skill.scriptId];
   if (!hook?.beforeExecute) return [];
   return hook.beforeExecute(ctx) || [];
 }
 
-export function runSkillScriptAfter(skill, ctx) {
+export function runSkillScriptAfter(skill: SkillDefinition, ctx: SkillScriptContext): string[] {
   if (!skill?.scriptId) return [];
   const hook = SKILL_SCRIPT_HOOKS[skill.scriptId];
   if (!hook?.afterExecute) return [];

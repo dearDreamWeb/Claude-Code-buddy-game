@@ -6,7 +6,7 @@ import { RELIC_SETS, RELIC_SLOTS, getLCEffect, calcLCEnhancedStats } from './Equ
 import type { RelicSetBonus } from './relicSetCatalog.js';
 import type { BaseStats, EquipmentSlots, Inventory, LightCone, LightConeEffect, LightConeRef, Pet, Relic, RelicRef, RelicSlot } from '../types/game.js';
 
-type EquippedPet = Pick<Pet, 'equippedRelics' | 'equippedLightCone'>;
+type EquippedPet = Partial<Pick<Pet, 'equippedRelics' | 'equippedLightCone'>>;
 type EquipmentFailure = { success: false; message: string; occupiedByPetId?: string; occupiedByPetName?: string; updatedPet?: never };
 type RelicChange = EquipmentFailure | { success: true; updatedPet: Pet; unequippedRelicId: string | null; message?: never; occupiedByPetId?: never; occupiedByPetName?: never };
 type LightConeChange = EquipmentFailure | { success: true; updatedPet: Pet; unequippedLcId: string | null; message?: never };
@@ -66,17 +66,18 @@ export function syncEquipmentRefs(pet: Pet, inventory: Inventory | null | undefi
 
 // ── 遗器穿脱 ──────────────────────────────────────────────────────────────────
 
-export function getEquippedRelics(pet: Pick<Pet, 'equippedRelics'>, inventory: Inventory | null | undefined): Relic[] {
+export function getEquippedRelics(pet: Pick<EquippedPet, 'equippedRelics'>, inventory: Inventory | null | undefined): Relic[] {
   if (!pet.equippedRelics || !inventory?.relics) return [];
+  const slots = pet.equippedRelics;
   return RELIC_SLOTS
     .map(slot => {
-      const id = pet.equippedRelics[slot];
+      const id = slots[slot];
       return id ? inventory.relics.find(r => r.id === id) : null;
     })
     .filter((relic): relic is Relic => relic != null);
 }
 
-export function getEquippedLightCone(pet: Pick<Pet, 'equippedLightCone'> | null | undefined, inventory: Inventory | null | undefined): LightCone | null {
+export function getEquippedLightCone(pet: Pick<EquippedPet, 'equippedLightCone'> | null | undefined, inventory: Inventory | null | undefined): LightCone | null {
   if (!pet?.equippedLightCone || !inventory?.lightCones) return null;
   return inventory.lightCones.find(lc => lc.id === pet.equippedLightCone) || null;
 }

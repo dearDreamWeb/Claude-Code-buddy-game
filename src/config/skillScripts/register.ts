@@ -10,7 +10,9 @@ import { WARP_LANE_SCRIPT_HOOKS } from './warpLaneHooks.js';
 import { WARP_LANE_V2_SCRIPT_HOOKS } from './warpLaneV2Hooks.js';
 import { t } from '../../i18n/index.js';
 
-export const SKILL_SCRIPT_HOOKS = {
+import type { SkillScriptHook } from '../../types/battle.js';
+
+export const SKILL_SCRIPT_HOOKS: Record<string, SkillScriptHook> = {
   ...WARP_LANE_SCRIPT_HOOKS,
   ...WARP_LANE_V2_SCRIPT_HOOKS,
   sample_wind_slash: {

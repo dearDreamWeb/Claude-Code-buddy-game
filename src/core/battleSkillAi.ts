@@ -9,6 +9,7 @@ import {
 } from './battleModifiers.js';
 import { pickBossRotationSkill } from './battleBoss.js';
 import { getAvailableSkills } from './battleSkill.js';
+import type { BattleContext, Combatant } from '../types/battle.js';
 
 /**
  * @param {import('../types/battle.js').Combatant} enemy
@@ -16,7 +17,7 @@ import { getAvailableSkills } from './battleSkill.js';
  * @param {import('../types/battle.js').BattleContext | null} [battleCtx]
  * @returns {string}
  */
-export function aiChooseSkill(enemy, player, battleCtx = null) {
+export function aiChooseSkill(enemy: Combatant, player: Combatant, battleCtx: BattleContext | null = null): string {
   const available = getAvailableSkills(enemy, battleCtx);
   if (available.length === 0) return 'basic_attack';
 
@@ -29,7 +30,7 @@ export function aiChooseSkill(enemy, player, battleCtx = null) {
   }
   if (enemy.battlePath === 'hunt') {
     const bigHit = available.filter(s => s.type === 'active' && (s.damageMult || 0) >= 1.5);
-    if (bigHit.length && Math.random() < 0.35) return pickHighestImpactSkill(bigHit).id;
+    if (bigHit.length && Math.random() < 0.35) return pickHighestImpactSkill(bigHit)?.id || 'basic_attack';
   }
 
   const heal = available.find(s => s.type === 'heal');
@@ -45,7 +46,7 @@ export function aiChooseSkill(enemy, player, battleCtx = null) {
   if (ult && (enemy.turnsTaken >= 2 || player.currentHp / player.maxHp < 0.55)) return ult.id;
 
   const actives = available.filter(s => s.type === 'active');
-  if (actives.length > 0) return pickHighestImpactSkill(actives).id;
+  if (actives.length > 0) return pickHighestImpactSkill(actives)?.id || 'basic_attack';
 
-  return pickHighestImpactSkill(available).id;
+  return pickHighestImpactSkill(available)?.id || 'basic_attack';
 }

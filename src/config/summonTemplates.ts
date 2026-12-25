@@ -2,7 +2,20 @@
  * 召唤 / 忆灵 / 附属单位模板（继承比例可配置）
  */
 
-export const SUMMON_TEMPLATES = {
+import type { BaseStats, PathId } from '../types/game.js';
+
+export interface SummonTemplate {
+  id: string;
+  namePattern: (ownerName: string) => string;
+  inherit: Pick<BaseStats, 'hp' | 'atk' | 'def' | 'spd' | 'crit' | 'critDmg'>;
+  skills: string[];
+  battlePath: PathId;
+  fixedSpd?: number;
+  untargetable?: boolean;
+  ignoreDamage?: boolean;
+}
+
+export const SUMMON_TEMPLATES: Record<string, SummonTemplate> = {
   memory_echo: {
     id: 'memory_echo',
     namePattern: (ownerName) => `${ownerName}的忆灵`,

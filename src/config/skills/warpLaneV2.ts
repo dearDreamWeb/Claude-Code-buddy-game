@@ -2,6 +2,8 @@
  * 跃迁第二组角色技能（黄泉 / 阮·梅 / 符玄 / 镜流）
  */
 
+import type { SkillDefinition } from '../../types/battle.js';
+
 export const WARP_LANE_V2_SKILLS = {
   warp_acheron_skill: {
     id: 'warp_acheron_skill',
@@ -111,4 +113,4 @@ export const WARP_LANE_V2_SKILLS = {
     unlockRarity: 'mythic',
     scriptId: 'warp_jingliu_ultimate',
   },
-};
+} satisfies Record<string, SkillDefinition>;

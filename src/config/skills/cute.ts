@@ -2,6 +2,8 @@
  * 萌宠专属技能
  */
 
+import type { SkillDefinition } from '../../types/battle.js';
+
 export const CUTE_SKILLS = {
   // 橘猫：懒猫爆发
   lazy_burst: {
@@ -211,4 +213,4 @@ export const CUTE_SKILLS = {
     cooldown: 3,
     unlockRarity: 'rare',
   },
-};
+} satisfies Record<string, SkillDefinition>;

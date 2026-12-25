@@ -2,6 +2,8 @@
  * 通用技能：普通攻击、主动技能、增益、减益、回复、被动、大招
  */
 
+import type { SkillDefinition } from '../../types/battle.js';
+
 export const BASE_SKILLS = {
   // ===== 普通攻击 =====
   basic_attack: {
@@ -293,4 +295,4 @@ export const BASE_SKILLS = {
     cooldown: 8,
     unlockRarity: 'mythic',
   },
-};
+} satisfies Record<string, SkillDefinition>;

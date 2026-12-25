@@ -4,8 +4,10 @@
 
 import { migrateElement } from './elementRegistry.js';
 import { t } from '../i18n/index.js';
+import type { Combatant, SkillDefinition } from '../types/battle.js';
+import type { applyIncomingDamage as IncomingDamage } from './battleIncoming.js';
 
-export function applyElementalAnomaly(attacker, defender, skill, logs, applyIncomingDamage) {
+export function applyElementalAnomaly(attacker: Combatant, defender: Combatant, skill: SkillDefinition, logs: string[], applyIncomingDamage: typeof IncomingDamage): void {
   if (!skill?.element) return;
   const chanceBase = skill.type === 'ultimate' ? 0.9
     : skill.type === 'active' ? 0.65
@@ -16,10 +18,12 @@ export function applyElementalAnomaly(attacker, defender, skill, logs, applyInco
   if (Math.random() > triggerChance) return;
 
   const el = migrateElement(skill.element);
+  const defenderStatuses = defender.elementalStatuses ??= {};
+  const attackerStatuses = attacker.elementalStatuses ??= {};
 
   switch (el) {
     case 'fire':
-      if (!defender.isBurning || defender.burnDuration < 3) {
+      if (!defender.isBurning || (defender.burnDuration || 0) < 3) {
         defender.isBurning = true;
         defender.burnDuration = Math.max(defender.burnDuration || 0, 3);
         defender.burnDamageRate = Math.max(defender.burnDamageRate || 0.05, 0.06);
@@ -27,13 +31,13 @@ export function applyElementalAnomaly(attacker, defender, skill, logs, applyInco
         logs.push(t('battle.elem.fireIgnite', { name: defender.name }));
       }
       if ((defender.elementalStatuses?.windshear || 0) > 0) {
-        defender.elementalStatuses.windshear = 0;
+        defenderStatuses.windshear = 0;
         const result = applyIncomingDamage(defender, Math.max(1, Math.floor(defender.maxHp * 0.05)));
         logs.push(t('battle.elem.fireDetonate', { n: result.hpDamage }));
       }
       break;
     case 'ice':
-      defender.elementalStatuses.soaked = Math.max(defender.elementalStatuses.soaked || 0, 2);
+      defenderStatuses.soaked = Math.max(defenderStatuses.soaked || 0, 2);
       logs.push(t('battle.elem.soaked', { name: defender.name }));
       if (defender.isBurning) {
         defender.isBurning = false;
@@ -45,15 +49,15 @@ export function applyElementalAnomaly(attacker, defender, skill, logs, applyInco
       }
       break;
     case 'wind':
-      defender.elementalStatuses.windshear = Math.max(defender.elementalStatuses.windshear || 0, 2);
+      defenderStatuses.windshear = Math.max(defenderStatuses.windshear || 0, 2);
       logs.push(t('battle.elem.windMark', { name: defender.name }));
       extendElementalStatus(defender, logs);
       break;
     case 'thunder':
-      defender.elementalStatuses.shocked = Math.max(defender.elementalStatuses.shocked || 0, 2);
+      defenderStatuses.shocked = Math.max(defenderStatuses.shocked || 0, 2);
       logs.push(t('battle.elem.shock', { name: defender.name }));
       if ((defender.elementalStatuses.soaked || 0) > 0) {
-        defender.elementalStatuses.soaked = 0;
+        defenderStatuses.soaked = 0;
         defender.isStunned = true;
         defender.stunDuration = Math.max(defender.stunDuration || 0, 1);
         const result = applyIncomingDamage(defender, Math.max(1, Math.floor(defender.maxHp * 0.06)));
@@ -61,10 +65,10 @@ export function applyElementalAnomaly(attacker, defender, skill, logs, applyInco
       }
       break;
     case 'quantum':
-      attacker.elementalStatuses.radiance = Math.max(attacker.elementalStatuses.radiance || 0, 2);
+      attackerStatuses.radiance = Math.max(attackerStatuses.radiance || 0, 2);
       logs.push(t('battle.elem.radianceGain', { name: attacker.name }));
       if ((defender.elementalStatuses.shadowblight || 0) > 0) {
-        defender.elementalStatuses.shadowblight = 0;
+        defenderStatuses.shadowblight = 0;
         const result = applyIncomingDamage(defender, Math.max(1, Math.floor(defender.maxHp * 0.07)));
         const shield = Math.max(1, Math.floor(attacker.maxHp * 0.05 * (1 + (attacker.specializationBonuses?.shieldPower || 0))));
         attacker.shield += shield;
@@ -72,10 +76,10 @@ export function applyElementalAnomaly(attacker, defender, skill, logs, applyInco
       }
       break;
     case 'imaginary':
-      defender.elementalStatuses.shadowblight = Math.max(defender.elementalStatuses.shadowblight || 0, 2);
+      defenderStatuses.shadowblight = Math.max(defenderStatuses.shadowblight || 0, 2);
       logs.push(t('battle.elem.shadowblight', { name: defender.name }));
       if ((defender.elementalStatuses.radiance || 0) > 0) {
-        defender.elementalStatuses.radiance = 0;
+        defenderStatuses.radiance = 0;
         const heal = Math.max(1, Math.floor(attacker.maxHp * 0.06));
         attacker.currentHp = Math.min(attacker.maxHp, attacker.currentHp + heal);
         if (defender.shield > 0) {
@@ -95,7 +99,7 @@ export function applyElementalAnomaly(attacker, defender, skill, logs, applyInco
   }
 }
 
-function extendElementalStatus(defender, logs) {
+function extendElementalStatus(defender: Combatant, logs: string[]): void {
   const candidates = [
     { key: 'isBurning', label: defender.burnLabel || t('battle.label.burn') },
     { key: 'shocked', label: t('battle.label.shocked') },
@@ -104,19 +108,19 @@ function extendElementalStatus(defender, logs) {
   ];
   for (const candidate of candidates) {
     if (candidate.key === 'isBurning' && defender.isBurning) {
-      defender.burnDuration += 1;
+      defender.burnDuration = (defender.burnDuration || 0) + 1;
       logs.push(t('battle.elem.windSpread', { label: candidate.label }));
       return;
     }
     if (candidate.key !== 'isBurning' && (defender.elementalStatuses?.[candidate.key] || 0) > 0) {
-      defender.elementalStatuses[candidate.key] += 1;
+      if (defender.elementalStatuses) defender.elementalStatuses[candidate.key] += 1;
       logs.push(t('battle.elem.windSpread', { label: candidate.label }));
       return;
     }
   }
 }
 
-export function processElementalStatuses(combatant, logs, applyIncomingDamage) {
+export function processElementalStatuses(combatant: Combatant, logs: string[], applyIncomingDamage: typeof IncomingDamage): void {
   if (!combatant.elementalStatuses) return;
 
   if (combatant.elementalStatuses.shocked > 0) {
@@ -140,7 +144,7 @@ export function processElementalStatuses(combatant, logs, applyIncomingDamage) {
     if (combatant.elementalStatuses.radiance <= 0) logs.push(t('battle.elem.radianceEnd', { name: combatant.name }));
   }
 
-  for (const key of ['soaked', 'windshear', 'shadowblight', 'entangled', 'imprisoned']) {
+  for (const key of ['soaked', 'windshear', 'shadowblight', 'entangled', 'imprisoned'] as const) {
     if ((combatant.elementalStatuses[key] || 0) <= 0) continue;
     combatant.elementalStatuses[key] -= 1;
     if (combatant.elementalStatuses[key] <= 0) {

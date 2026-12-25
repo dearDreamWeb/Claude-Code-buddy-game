@@ -9,17 +9,22 @@ import { addBleedDot } from './battleDotSystem.js';
 import { BATTLE_EVENT_TYPES } from './battleEventBus.js';
 import { t } from '../i18n/index.js';
 import { getElementLabel } from '../config/elements.config.js';
+import type { BattleContext, Combatant, SkillDefinition } from '../types/battle.js';
+import type { CanonicalElement } from '../types/game.js';
+import type { applyIncomingDamage as IncomingDamage } from './battleIncoming.js';
+
+type ToughnessEntity = { element?: string; level?: number; maxToughness?: number; toughness?: number; weaknesses?: string[] };
 
 const SR7 = ['physical', 'fire', 'ice', 'thunder', 'wind', 'quantum', 'imaginary'];
 
-function pickWeaknesses(excludeEl, count = 3) {
+function pickWeaknesses(excludeEl: string, count = 3): string[] {
   return SR7.filter(e => e !== excludeEl).slice(0, count);
 }
 
 /**
  * 从实体生成敌方韧性字段（战斗单位用）
  */
-export function buildEnemyToughnessFields(entity) {
+export function buildEnemyToughnessFields(entity: ToughnessEntity) {
   const el = migrateElement(entity.element || 'fire');
   const maxT = entity.maxToughness != null
     ? entity.maxToughness
@@ -38,7 +43,7 @@ export function buildEnemyToughnessFields(entity) {
   };
 }
 
-function formatWeakList(weaknesses) {
+function formatWeakList(weaknesses: readonly string[] | null | undefined): string {
   return (weaknesses || []).map(w => getElementLabel(w) || w).join('/');
 }
 
@@ -46,8 +51,8 @@ function formatWeakList(weaknesses) {
  * 单次攻击段结算减韧 / 击破（仅敌方为目标）
  */
 /** @param {import('../types/battle.js').BattleContext | null} [battleCtx] */
-export function applyToughnessOnHit(attacker, defender, skill, logs, applyIncomingDamage, ctx = {}, battleCtx = null) {
-  if (defender.isPlayer || (defender.maxToughness || 0) <= 0) return;
+export function applyToughnessOnHit(attacker: Combatant, defender: Combatant, skill: SkillDefinition, logs: string[], applyIncomingDamage: typeof IncomingDamage, ctx: { extraDelay?: number } = {}, battleCtx: BattleContext | null = null): void {
+  if (defender.isPlayer || !defender.maxToughness || defender.maxToughness <= 0 || defender.toughness == null) return;
 
   const rawEl = skill?.element || (attacker.isPlayer ? attacker.element : null);
   if (!rawEl) return;
@@ -102,7 +107,7 @@ export function applyToughnessOnHit(attacker, defender, skill, logs, applyIncomi
   }
 }
 
-function applyBreakEffectByElement(el, attacker, defender, logs, applyIncomingDamage, battleCtx = null) {
+function applyBreakEffectByElement(el: CanonicalElement, attacker: Combatant, defender: Combatant, logs: string[], applyIncomingDamage: typeof IncomingDamage, battleCtx: BattleContext | null = null): void {
   switch (el) {
     case 'physical':
       addBleedDot(defender, attacker, 0.05, 3);
@@ -158,7 +163,7 @@ function applyBreakEffectByElement(el, attacker, defender, logs, applyIncomingDa
 }
 
 /** 敌方回合开始：从击破恢复韧性 */
-export function recoverEnemyToughnessAfterBreak(combatant, logs) {
+export function recoverEnemyToughnessAfterBreak(combatant: Combatant, logs: string[]): void {
   if (combatant.isPlayer || !combatant.isBroken || !combatant.maxToughness) return;
   combatant.toughness = combatant.maxToughness;
   combatant.isBroken = false;
@@ -166,7 +171,7 @@ export function recoverEnemyToughnessAfterBreak(combatant, logs) {
   logs.push(t('battle.tgh.recover', { name: combatant.name }));
 }
 
-export function formatEnemyToughnessBrief(c) {
+export function formatEnemyToughnessBrief(c: Combatant): string {
   if (c.isPlayer || !c.maxToughness) return '';
   const weaknesses = Array.isArray(c.weaknesses) && c.weaknesses.length
     ? c.weaknesses
@@ -182,7 +187,7 @@ export function formatEnemyToughnessBrief(c) {
 }
 
 /** 图鉴：根据模板元素预览弱点与韧性（无战斗实例时） */
-export function formatMonsterToughnessPreview(entry) {
+export function formatMonsterToughnessPreview(entry: ToughnessEntity & { recommendedLevel?: number }): string {
   const fields = buildEnemyToughnessFields({
     element: entry.element,
     level: entry.recommendedLevel || 30,

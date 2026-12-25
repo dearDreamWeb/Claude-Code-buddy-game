@@ -6,13 +6,14 @@ import { PET_TEMPLATES } from './pets.config.js';
 import { getCharacterTemplate } from './characterTemplates.js';
 import { getPathForSpecies } from './paths.config.js';
 import { SKILLS } from './skills.config.js';
+import type { SkillEffect } from '../types/battle.js';
 
-function skillSemanticTags(skillId) {
+function skillSemanticTags(skillId: string): string[] {
   const s = SKILLS[skillId];
   if (!s) return [];
   const t = [];
   const id = String(skillId);
-  const ef = s.effect || {};
+  const ef: SkillEffect = s.effect || {};
   if (ef.dotDamage || ef.burn || ef.bleedChance || ef.detonateDots) t.push('DoT');
   if (ef.healPercent || s.type === 'heal') t.push('治疗');
   if (ef.stunChance || s.type === 'debuff') t.push('妨害');
@@ -24,13 +25,13 @@ function skillSemanticTags(skillId) {
   return t;
 }
 
-export function buildUnitLinkageProfile(speciesId) {
+export function buildUnitLinkageProfile(speciesId: string) {
   const pet = PET_TEMPLATES[speciesId];
   if (!pet) return null;
   const tpl = getCharacterTemplate(pet.characterTemplateId);
   const path = pet.battlePath || getPathForSpecies(speciesId);
-  const skillIds = [...new Set([...(pet.skills || []), pet.ultimateSkill].filter(Boolean))];
-  const tags = new Set();
+  const skillIds = [...new Set([...(pet.skills || []), pet.ultimateSkill].filter((id): id is string => Boolean(id)))];
+  const tags = new Set<string>();
   for (const sid of skillIds) {
     for (const x of skillSemanticTags(sid)) tags.add(x);
   }

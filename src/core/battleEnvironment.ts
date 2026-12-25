@@ -2,6 +2,8 @@
  * 终局/关卡环境：可配置增益、敌方词缀、湍流等，写入 combatant 与 battleCtx
  */
 
+import type { BattleContext, BattleEnvironment, Combatant } from '../types/battle.js';
+
 /**
  * @param {object} env
  * @param {number} [env.playerAtkPct] 我方造成伤害乘区（加算）
@@ -12,7 +14,7 @@
  * @param {string} [env.weaknessBonusElement] 末日幻影：该属性攻击对 Boss 额外易伤
  * @param {number} [env.weaknessBonusPct]
  */
-export function attachEnvironmentToCombatants(env, playerCombatants, enemyFrontline, playerSummons, enemySummons) {
+export function attachEnvironmentToCombatants(env: BattleEnvironment | null | undefined, playerCombatants: Combatant[], enemyFrontline: Combatant[], playerSummons: Combatant[] | null | undefined, enemySummons: Combatant[] | null | undefined): void {
   if (!env) return;
   const pOut = 1 + (env.playerAtkPct || 0);
   const pSpd = 1 + (env.playerSpdPct || 0);
@@ -31,7 +33,7 @@ export function attachEnvironmentToCombatants(env, playerCombatants, enemyFrontl
   }
 }
 
-export function applyEnvOutgoingDamage(attacker, defender, finalDamage, battleCtx) {
+export function applyEnvOutgoingDamage(attacker: Combatant, defender: Combatant, finalDamage: number, battleCtx: BattleContext | null | undefined): number {
   let d = finalDamage;
   if (attacker._envOutgoingMult) d = Math.floor(d * attacker._envOutgoingMult);
   // 敌方承伤乘区在 applyIncomingDamage 与 _envDamageTakenMult 统一处理
@@ -43,18 +45,18 @@ export function applyEnvOutgoingDamage(attacker, defender, finalDamage, battleCt
   return Math.max(1, d);
 }
 
-export function getTurbulenceLogsAndApply(battleCtx, actionIdx) {
+export function getTurbulenceLogsAndApply(battleCtx: BattleContext | null | undefined, actionIdx: number): string[] {
   const env = battleCtx?.environment;
   if (!env?.turbulenceEvery || actionIdx <= 0 || actionIdx % env.turbulenceEvery !== 0) return [];
   const msg = env.turbulenceMessage || '【湍流】环境效果搅动，双方能量微涨';
   const bump = env.turbulenceEnergyBump ?? 3;
-  for (const u of battleCtx._turbulenceTargets || []) {
+  for (const u of battleCtx?._turbulenceTargets || []) {
     if (u.currentHp > 0) u.currentEnergy = Math.min(u.maxEnergy ?? 100, (u.currentEnergy || 0) + bump);
   }
   return [msg];
 }
 
-export function registerTurbulenceTargets(battleCtx, playerCombatants, enemyFrontline) {
+export function registerTurbulenceTargets(battleCtx: BattleContext | null | undefined, playerCombatants: Combatant[], enemyFrontline: Combatant[]): void {
   if (!battleCtx?.environment?.turbulenceEvery) return;
   battleCtx._turbulenceTargets = [...(playerCombatants || []), ...(enemyFrontline || [])].filter(u => u.currentHp > 0);
 }

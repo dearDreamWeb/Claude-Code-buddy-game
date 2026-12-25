@@ -1,4 +1,80 @@
-import type { Pet } from './game.js';
+import type { BaseStats, Inventory, LightConeEffect, Pet, PetTemplate } from './game.js';
+import type { SpecializationBonuses } from '../services/skillGrowthData.js';
+
+export interface BattleEnvironment {
+  playerAtkPct?: number;
+  playerSpdPct?: number;
+  enemyDamageTakenPct?: number;
+  enemyAtkPct?: number;
+  playerDamageTakenPct?: number;
+  weaknessBonusElement?: string;
+  weaknessBonusPct?: number;
+  turbulenceEvery?: number;
+  turbulenceMessage?: string;
+  turbulenceEnergyBump?: number;
+}
+
+export interface BossPhase {
+  threshold: number;
+  name: string;
+  announcement: string;
+  rotation: string[];
+  onEnter?: { atkBuff?: number; spdBuff?: number; critBuff?: number; shieldPct?: number };
+}
+
+export interface DotStack {
+  key: string;
+  type: 'burn' | 'poison' | 'shock' | 'bleed';
+  sourceId?: string;
+  sourceName?: string;
+  maxHpRatio: number;
+  duration: number;
+  stacks: number;
+}
+
+export interface BattleEntity extends Partial<Pet> {
+  name: string;
+  level: number;
+  baseStats?: BaseStats;
+  template?: PetTemplate & { baseStats: BaseStats; battlePath?: string; maxEnergy?: number };
+  inventory?: Inventory | null;
+  isBoss?: boolean;
+  tier?: string;
+  maxEnergy?: number;
+  maxToughness?: number;
+  toughness?: number;
+  weaknesses?: string[];
+  entityId?: string;
+  _warpElemDmgPct?: number;
+  _warpEffectResFlat?: number;
+  summonAllyTemplate?: string;
+}
+
+export interface CombatantOptions {
+  allPets?: readonly Pet[] | null;
+  teamBondPets?: readonly Pet[] | null;
+  chainRound?: number;
+  summonSkipBond?: boolean;
+}
+
+export interface SkillScriptContext {
+  attacker: Combatant;
+  defender: Combatant;
+  skill: SkillDefinition;
+  skillId?: string;
+  battleCtx?: BattleContext | null;
+  execOpts?: { skipEnergyGain?: boolean } | null;
+  totalDamage?: number;
+  hadCrit?: boolean;
+  logs?: string[];
+  playerCombatants?: Combatant[];
+  playerSummons?: Combatant[] | null;
+}
+
+export interface SkillScriptHook {
+  beforeExecute?: (ctx: SkillScriptContext) => string[];
+  afterExecute?: (ctx: SkillScriptContext) => string[];
+}
 
 export interface BattleModifier {
   stat: string;
@@ -56,7 +132,43 @@ export interface Combatant extends TimelineUnit {
   breakJustApplied?: boolean;
   warpEnergyRegenMult?: number;
   aventurineResistAura?: number;
-  lightConeEffects?: { type?: string; teamCritRatePct?: number; teamCritDmgFlat?: number }[];
+  lightConeEffects?: LightConeEffect[];
+  equipmentStats?: Record<string, number> | null;
+  warpShieldCritDmgPct?: number;
+  warpVulnOnFollowUp?: number;
+  chainMomentumBonus?: number;
+  specializationBonuses?: SpecializationBonuses;
+  isBurning?: boolean;
+  burnDuration?: number;
+  burnDamageRate?: number;
+  burnLabel?: string;
+  elementalStatuses?: Record<string, number>;
+  dotStacks?: DotStack[];
+  bossPhases?: BossPhase[] | null;
+  bossPhaseIndex?: number;
+  bossPhaseRotationIndex?: number;
+  lastStandUsed?: boolean;
+  lastStandRate?: number;
+  chainHealRate?: number;
+  rewardExpBonus?: number;
+  rewardGoldBonus?: number;
+  effectHit?: number;
+  effectRes?: number;
+  actionDelay?: number;
+  level?: number;
+  sparkleCritDmgBonus?: number;
+  aventurineFortuneMark?: { turns: number; vulnPct: number };
+  acheronStacks?: number;
+  _acheronUltBaseMult?: number;
+  jingliuMoon?: number;
+  _jingliuUltBaseMult?: number;
+  summonerEntityId?: string;
+  summonerName?: string;
+  summonAllyTemplate?: string;
+  _summonLordSpawned?: boolean;
+  _summonEchoSpawned?: boolean;
+  _summonDroneSpawned?: boolean;
+  _envOutgoingMult?: number;
   characterTemplateId?: string | null;
   summonTemplateId?: string;
   passiveEffects?: { damageReduction?: number; normalDmgBonus?: number; critBonus?: number };
@@ -82,6 +194,14 @@ export interface SkillResult {
 }
 
 export interface SkillEffect {
+  stat?: string;
+  target?: string;
+  statusName?: string;
+  damageReduction?: number;
+  normalDmgBonus?: number;
+  critBonus?: number;
+  actionForward?: number;
+  actionDelay?: number;
   value?: number;
   atkBuff?: number;
   spdBuff?: number;
@@ -186,7 +306,7 @@ export interface BattleContext {
   jingLord?: { ownerCombatant: Combatant; segments: number };
   trackFictionDamage?: boolean;
   fictionDamageTotal?: number;
-  environment?: Record<string, unknown>;
+  environment?: BattleEnvironment;
   [key: string]: unknown;
 }
 

@@ -2,6 +2,8 @@
  * 跃迁首批角色技能（景元 / 花火 / 知更鸟 / 砂金）+ 神君段攻击
  */
 
+import type { SkillDefinition } from '../../types/battle.js';
+
 export const WARP_LANE_SKILLS = {
   warp_jing_skill: {
     id: 'warp_jing_skill',
@@ -126,4 +128,4 @@ export const WARP_LANE_SKILLS = {
     unlockRarity: 'mythic',
     scriptId: 'warp_lord_strike',
   },
-};
+} satisfies Record<string, SkillDefinition>;

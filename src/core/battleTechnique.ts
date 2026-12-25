@@ -10,8 +10,9 @@ import { addSp } from './battleResourceContext.js';
 import { addEnergy, ensureCombatantEnergy } from './battleSpEnergy.js';
 import { getWarpTechniqueCallout } from '../config/warp/ultimateCallouts.js';
 import { t } from '../i18n/index.js';
+import type { BattleContext, Combatant } from '../types/battle.js';
 
-export function applyBattleTechnique(playerCombatants, enemyFrontline, techniqueId, battleCtx, logs) {
+export function applyBattleTechnique(playerCombatants: Combatant[], enemyFrontline: Combatant[], techniqueId: string, battleCtx: BattleContext | null | undefined, logs: string[]): void {
   const tech = TECHNIQUES[techniqueId];
   if (!tech || !battleCtx) return;
 
@@ -42,7 +43,7 @@ export function applyBattleTechnique(playerCombatants, enemyFrontline, technique
       break;
     case 'enemy_toughness':
       for (const e of enemyFrontline) {
-        if (e.currentHp <= 0 || !e.maxToughness) continue;
+        if (e.currentHp <= 0 || !e.maxToughness || e.toughness == null) continue;
         const cut = Math.max(1, Math.floor(e.maxToughness * (tech.ratio ?? 0.1)));
         const prev = e.toughness;
         e.toughness = Math.max(0, prev - cut);

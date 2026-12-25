@@ -16,6 +16,9 @@ import { buildEnemyToughnessFields } from './battleToughness.js';
 import { applyTemplateProgression } from './characterTemplateApply.js';
 import { t } from '../i18n/index.js';
 import { getDisplayUnitName } from '../i18n/displayUnits.js';
+import type { BattleEntity, Combatant, CombatantOptions } from '../types/battle.js';
+
+const moodMultipliers: Record<string, number> = MOOD_MULTIPLIER;
 
 /**
  * 创建战斗单位（宠物或野怪）
@@ -27,11 +30,11 @@ import { getDisplayUnitName } from '../i18n/displayUnits.js';
  * @param {number}  [opts.chainRound]  - 连战场次（chain_momentum 用）
  * @param {boolean} [opts.summonSkipBond] - 召唤物不参与编队羁绊
  */
-export function createCombatant(entity, isPlayer = false, opts = {}) {
+export function createCombatant(entity: BattleEntity, isPlayer = false, opts: CombatantOptions = {}): Combatant {
   const displayName = getDisplayUnitName(entity);
-  const baseStats = isPlayer
-    ? calcAllStats(entity.template.baseStats, entity.level, entity.rarity)
-    : calcAllStats(entity.baseStats, entity.level, entity.rarity || 'common');
+  const sourceStats = isPlayer ? entity.template?.baseStats : entity.baseStats;
+  if (!sourceStats) throw new Error('Missing combatant base stats');
+  const baseStats = calcAllStats(sourceStats, entity.level, entity.rarity || 'common');
   const equipmentSummary = isPlayer && entity.inventory
     ? calcEquipmentStats(entity, entity.inventory)
     : { stats: null, lcEffects: [] };
@@ -44,7 +47,7 @@ export function createCombatant(entity, isPlayer = false, opts = {}) {
     : baseStats;
 
   if (isPlayer) {
-    const btBonus = getBreakthroughBonus(entity);
+    const btBonus = getBreakthroughBonus({ breakthroughStage: entity.breakthroughStage ?? 0 });
     if (btBonus > 0) {
       stats = {
         ...stats,
@@ -127,7 +130,7 @@ export function createCombatant(entity, isPlayer = false, opts = {}) {
   const toughnessEff = (eqs?.toughness_eff || 0) / 100;
   const actionDelay = (eqs?.action_delay || 0) / 100;
 
-  const moodMult = isPlayer ? (MOOD_MULTIPLIER[entity.mood] || 1.0) : 1.0;
+  const moodMult = isPlayer ? (moodMultipliers[entity.mood ?? 'calm'] || 1.0) : 1.0;
   const loyaltyBonus = isPlayer ? 1 + Math.floor((entity.loyalty || 0) / 100) * 0.05 : 1.0;
 
   const awakeningPassive = isPlayer ? (entity.awakeningPassive || null) : null;
@@ -141,7 +144,7 @@ export function createCombatant(entity, isPlayer = false, opts = {}) {
   const bossPhases = !isPlayer && entity.isBoss ? buildBossPhases(entity) : null;
   const critRate = Math.min(100, stats.crit + critTalentBonus + passiveEffects.critBonus * 100 + specialization.bonuses.critFlat);
   const battlePath = isPlayer
-    ? (entity.battlePath || entity.template?.battlePath || getPathForSpecies(entity.speciesId))
+    ? (entity.battlePath || entity.template?.battlePath || getPathForSpecies(entity.speciesId ?? ''))
     : inferEnemyPath(entity);
 
   const enemyToughness = !isPlayer ? buildEnemyToughnessFields(entity) : null;
@@ -150,7 +153,7 @@ export function createCombatant(entity, isPlayer = false, opts = {}) {
     name: displayName,
     rawName: entity.name,
     speciesId: entity.speciesId || entity.template?.id,
-    element: enemyToughness?.element ?? (entity.element || entity.template?.element),
+    element: enemyToughness?.element ?? (entity.element || entity.template?.element || 'fire'),
     isPlayer,
     maxHp,
     currentHp: maxHp,
@@ -194,7 +197,7 @@ export function createCombatant(entity, isPlayer = false, opts = {}) {
     burnLabel: t('battle.label.burn'),
     skillCooldowns: {},
     currentEnergy: 0,
-    maxEnergy: Number.isFinite(entity.template?.maxEnergy) ? entity.template.maxEnergy : (entity.maxEnergy ?? 100),
+    maxEnergy: typeof entity.template?.maxEnergy === 'number' && Number.isFinite(entity.template.maxEnergy) ? entity.template.maxEnergy : (entity.maxEnergy ?? 100),
     turnsTaken: 0,
     isBoss: Boolean(entity.isBoss),
     elementalStatuses: {

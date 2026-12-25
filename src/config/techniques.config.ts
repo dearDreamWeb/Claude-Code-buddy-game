@@ -2,7 +2,16 @@
  * 秘技 / 战前技：开战前一次性效果（框架 + 样例）
  */
 
-export const TECHNIQUES = {
+interface Technique {
+  id: string;
+  name: string;
+  description: string;
+  apply: 'player_sp' | 'ally_energy' | 'enemy_delay' | 'enemy_toughness';
+  value?: number;
+  ratio?: number;
+}
+
+export const TECHNIQUES: Record<string, Technique> = {
   tech_sp_rally: {
     id: 'tech_sp_rally',
     name: '战前集结',

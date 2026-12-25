@@ -5,8 +5,9 @@
 import { applyActionForward } from '../../core/battleActionTimeline.js';
 import { addSp, getSp, getMaxSp } from '../../core/battleResourceContext.js';
 import { t } from '../../i18n/index.js';
+import type { BattleContext, Combatant, SkillScriptHook } from '../../types/battle.js';
 
-function aliveAllies(attacker, battleCtx) {
+function aliveAllies(attacker: Combatant, battleCtx: BattleContext | null | undefined): Combatant[] {
   const pc = battleCtx?._playerCombatants || [];
   const ps = battleCtx?._playerSummons || [];
   return [...pc, ...ps].filter(u => u?.isPlayer && u.currentHp > 0 && u !== attacker && !u.untargetable);
@@ -14,14 +15,14 @@ function aliveAllies(attacker, battleCtx) {
 
 /** HSR 神君段数上限 10（超过截断） */
 export const JING_LORD_MAX_SEGMENTS = 10;
-function addJingLordSegments(jl, delta) {
+function addJingLordSegments(jl: BattleContext['jingLord'], delta: number): number {
   if (!jl) return 0;
   const before = jl.segments || 0;
   jl.segments = Math.min(JING_LORD_MAX_SEGMENTS, before + delta);
   return jl.segments - before;
 }
 
-export const WARP_LANE_SCRIPT_HOOKS = {
+export const WARP_LANE_SCRIPT_HOOKS: Record<string, SkillScriptHook> = {
   warp_jing_skill: {
     afterExecute(ctx) {
       const logs = [];
@@ -52,7 +53,7 @@ export const WARP_LANE_SCRIPT_HOOKS = {
   },
   warp_sparkle_skill: {
     beforeExecute(ctx) {
-      const logs = [];
+      const logs: string[] = [];
       const ally = ctx.defender;
       if (!ally || ally === ctx.attacker) return logs;
       applyActionForward(ally, 0.5, logs);
@@ -88,14 +89,14 @@ export const WARP_LANE_SCRIPT_HOOKS = {
   warp_robin_skill: {
     afterExecute(ctx) {
       if ((ctx.totalDamage || 0) > 0) {
-        return [t('battle.hook.robinNight', { dmg: ctx.totalDamage })];
+        return [t('battle.hook.robinNight', { dmg: ctx.totalDamage || 0 })];
       }
       return [];
     },
   },
   warp_robin_ultimate: {
     afterExecute(ctx) {
-      const logs = [];
+      const logs: string[] = [];
       const atk = ctx.attacker?.atk || 0;
       const bonus = Math.floor(atk * 0.228 + 200);
       const pool = [...(ctx.battleCtx?._playerCombatants || []), ...(ctx.battleCtx?._playerSummons || [])]

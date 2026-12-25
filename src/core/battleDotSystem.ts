@@ -5,18 +5,20 @@
 import { t } from '../i18n/index.js';
 import { triggerLastStand } from './battleBoss.js';
 import { BATTLE_EVENT_TYPES } from './battleEventBus.js';
+import type { BattleContext, Combatant, DotStack } from '../types/battle.js';
+import type { applyIncomingDamage as IncomingDamage } from './battleIncoming.js';
 
-function dotKey(type, sourceId) {
+function dotKey(type: DotStack['type'], sourceId?: string): string {
   return `${type}::${sourceId || 'env'}`;
 }
 
-export function ensureDotStacks(combatant) {
+export function ensureDotStacks(combatant: Combatant): DotStack[] {
   if (!combatant.dotStacks) combatant.dotStacks = [];
   return combatant.dotStacks;
 }
 
 /** 从 legacy 灼烧/中毒 同步到栈（applyDamageOverTime 后调用） */
-export function registerBurnLikeDot(defender, attacker) {
+export function registerBurnLikeDot(defender: Combatant, attacker: Combatant | null | undefined): void {
   if (!defender.isBurning || (defender.burnDuration || 0) <= 0) return;
   const type = (defender.burnLabel || '').includes('毒') ? 'poison' : 'burn';
   const stacks = ensureDotStacks(defender);
@@ -32,7 +34,7 @@ export function registerBurnLikeDot(defender, attacker) {
   }
 }
 
-export function addShockDot(defender, attacker, duration = 2) {
+export function addShockDot(defender: Combatant, attacker: Combatant | null | undefined, duration = 2): void {
   const stacks = ensureDotStacks(defender);
   const k = dotKey('shock', attacker?.entityId);
   let row = stacks.find(s => s.key === k && s.type === 'shock');
@@ -45,13 +47,13 @@ export function addShockDot(defender, attacker, duration = 2) {
   }
 }
 
-export function addBleedDot(defender, attacker, ratio = 0.04, duration = 3) {
+export function addBleedDot(defender: Combatant, attacker: Combatant | null | undefined, ratio = 0.04, duration = 3): void {
   const stacks = ensureDotStacks(defender);
   const k = dotKey('bleed', attacker?.entityId);
   stacks.push({ key: k, type: 'bleed', sourceId: attacker?.entityId, sourceName: attacker?.name, maxHpRatio: ratio, duration, stacks: 1 });
 }
 
-export function tickDotsAtTurnStart(combatant, applyIncomingDamage, logs) {
+export function tickDotsAtTurnStart(combatant: Combatant, applyIncomingDamage: typeof IncomingDamage, logs: string[]): void {
   const bonus = combatant.debuffs?.some(d => d.stat === 'def' && d.value < 0) ? 1.08 : 1;
 
   if (combatant.isBurning && (!combatant.dotStacks || combatant.dotStacks.length === 0)) {
@@ -68,7 +70,7 @@ export function tickDotsAtTurnStart(combatant, applyIncomingDamage, logs) {
   const next = [];
   for (const row of ensureDotStacks(combatant)) {
     if (row.duration <= 0) continue;
-    const windshearBonus = combatant.elementalStatuses?.windshear > 0 ? 1.25 : 1;
+    const windshearBonus = (combatant.elementalStatuses?.windshear || 0) > 0 ? 1.25 : 1;
     const mult = row.maxHpRatio * (row.stacks || 1) * bonus * windshearBonus;
     const raw = Math.max(1, Math.floor(combatant.maxHp * mult));
     const result = applyIncomingDamage(combatant, raw);
@@ -95,13 +97,13 @@ export function tickDotsAtTurnStart(combatant, applyIncomingDamage, logs) {
   }
 }
 
-function labelDot(type) {
+function labelDot(type: DotStack['type']): string {
   const key = { burn: 'battle.dot.label.burn', poison: 'battle.dot.label.poison', shock: 'battle.dot.label.shock', bleed: 'battle.dot.label.bleed' }[type];
   return key ? t(key) : type;
 }
 
 /** @param {import('../types/battle.js').BattleContext | null} [battleCtx] */
-export function detonateDotsOnTarget(defender, attacker, mult, applyIncomingDamage, logs, battleCtx = null) {
+export function detonateDotsOnTarget(defender: Combatant, attacker: Combatant, mult: number, applyIncomingDamage: typeof IncomingDamage, logs: string[], battleCtx: BattleContext | null = null): number {
   const stacks = ensureDotStacks(defender);
   let sum = 0;
   for (const row of stacks) {

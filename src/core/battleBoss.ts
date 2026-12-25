@@ -4,6 +4,7 @@
 
 import { SKILLS } from '../config/skills.config.js';
 import { t } from '../i18n/index.js';
+import type { BossPhase, Combatant, SkillDefinition } from '../types/battle.js';
 
 const PHASE_NAME_KEY = new Map([
   ['试探阶段', 'boss.phase.trial'],
@@ -18,17 +19,17 @@ const PHASE_TEXT_KEY = new Map([
   ['高倍率技能与控制开始交替压上。', 'boss.phaseText.fury'],
 ]);
 
-function localizeBossPhaseName(name) {
+function localizeBossPhaseName(name: string): string {
   const key = PHASE_NAME_KEY.get(name);
   return key ? t(key) : name;
 }
 
-function localizeBossPhaseText(text) {
+function localizeBossPhaseText(text: string): string {
   const key = PHASE_TEXT_KEY.get(text);
   return key ? t(key) : text;
 }
 
-export function buildBossPhases(entity) {
+export function buildBossPhases(entity: { skills?: string[] }): BossPhase[] {
   const skillPool = [...new Set((entity.skills || []).filter(id => id !== 'basic_attack'))];
   const ultimate = skillPool.find(id => (SKILLS[id]?.type || '') === 'ultimate') || skillPool.at(-1) || 'basic_attack';
   const buff = skillPool.find(id => ['buff', 'debuff'].includes(SKILLS[id]?.type)) || skillPool[0] || 'basic_attack';
@@ -53,26 +54,26 @@ export function buildBossPhases(entity) {
       threshold: 0.35,
       name: '狂怒阶段',
       announcement: '高倍率技能与控制开始交替压上。',
-      rotation: [...new Set([ultimate, pressure, buff, skillPool.at(-1), opener[0]])].filter(Boolean),
+      rotation: [...new Set([ultimate, pressure, buff, skillPool.at(-1), opener[0]])].filter((id): id is string => Boolean(id)),
       onEnter: { atkBuff: 0.25, critBuff: 8, shieldPct: 0.12 },
     },
   ];
 }
 
-export function getBossOpeningLogs(combatant) {
+export function getBossOpeningLogs(combatant: Combatant | null | undefined): string[] {
   if (!combatant?.isBoss || !combatant.bossPhases?.length) return [];
   const phase = combatant.bossPhases[0];
   return [t('battle.boss.open', { name: combatant.name, phase: localizeBossPhaseName(phase.name) })];
 }
 
-export function checkBossPhaseTransition(combatant) {
+export function checkBossPhaseTransition(combatant: Combatant | null | undefined): string[] {
   if (!combatant?.isBoss || !combatant.bossPhases?.length || combatant.currentHp <= 0) return [];
   const ratio = combatant.currentHp / combatant.maxHp;
   let nextIndex = 0;
   for (let i = combatant.bossPhases.length - 1; i >= 0; i--) {
     if (ratio <= combatant.bossPhases[i].threshold) { nextIndex = i; break; }
   }
-  if (nextIndex <= combatant.bossPhaseIndex) return [];
+  if (nextIndex <= (combatant.bossPhaseIndex ?? 0)) return [];
 
   const phase = combatant.bossPhases[nextIndex];
   combatant.bossPhaseIndex = nextIndex;
@@ -112,14 +113,14 @@ export function checkBossPhaseTransition(combatant) {
   return logs;
 }
 
-export function pickBossRotationSkill(enemy, available) {
+export function pickBossRotationSkill(enemy: Combatant | null | undefined, available: readonly SkillDefinition[]): string | null {
   if (!enemy?.isBoss || !enemy.bossPhases?.length) return null;
-  const phase = enemy.bossPhases[enemy.bossPhaseIndex] || enemy.bossPhases[0];
+  const phase = enemy.bossPhases[enemy.bossPhaseIndex ?? 0] || enemy.bossPhases[0];
   const availableIds = new Set(available.map(skill => skill.id));
   const rotation = phase.rotation || [];
   if (!rotation.length) return null;
   for (let offset = 0; offset < rotation.length; offset++) {
-    const idx = (enemy.bossPhaseRotationIndex + offset) % rotation.length;
+    const idx = ((enemy.bossPhaseRotationIndex ?? 0) + offset) % rotation.length;
     const skillId = rotation[idx];
     if (availableIds.has(skillId)) {
       enemy.bossPhaseRotationIndex = (idx + 1) % rotation.length;
@@ -129,7 +130,7 @@ export function pickBossRotationSkill(enemy, available) {
   return null;
 }
 
-export function triggerLastStand(combatant, logs) {
+export function triggerLastStand(combatant: Combatant, logs: string[]): void {
   if (
     combatant.currentHp <= 0 ||
     combatant.lastStandUsed ||

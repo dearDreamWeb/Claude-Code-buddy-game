@@ -2,6 +2,8 @@
  * 生肖专属技能
  */
 
+import type { SkillDefinition } from '../../types/battle.js';
+
 export const ZODIAC_SKILLS = {
   // 鼠：雷速突刺
   thunder_dash: {
@@ -220,4 +222,4 @@ export const ZODIAC_SKILLS = {
     cooldown: 5,
     unlockRarity: 'epic',
   },
-};
+} satisfies Record<string, SkillDefinition>;

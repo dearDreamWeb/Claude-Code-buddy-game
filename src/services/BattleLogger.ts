@@ -8,8 +8,9 @@ import { getSpCost, ensureCombatantEnergy } from '../core/battleSpEnergy.js';
 import { getPathLabel } from '../config/paths.config.js';
 import { getWarpSkillVoiceLines } from '../config/warp/ultimateCallouts.js';
 import { t } from '../i18n/index.js';
+import type { BattleContext, BattleModifier, BattleWinner, Combatant } from '../types/battle.js';
 
-export function buildInitiativeLine(player, enemy, playerFirst, playerSpeed, enemySpeed) {
+export function buildInitiativeLine(player: Combatant, enemy: Combatant, playerFirst: boolean, playerSpeed: number, enemySpeed: number): string {
   const first = playerFirst ? player.name : enemy.name;
   return t('battle.initiative', {
     first,
@@ -21,7 +22,7 @@ export function buildInitiativeLine(player, enemy, playerFirst, playerSpeed, ene
 }
 
 /** @param {import('../types/battle.js').BattleContext | null} [battleCtx] */
-export function buildBattleStateLine(player, enemy, battleCtx = null) {
+export function buildBattleStateLine(player: Combatant, enemy: Combatant, battleCtx: BattleContext | null = null): string {
   const enExtra = formatEnemyToughnessBrief(enemy);
   let pEn = '';
   let eEn = '';
@@ -67,23 +68,24 @@ export function buildBattleStateLine(player, enemy, battleCtx = null) {
   });
 }
 
-export function buildStatusLine(player, enemy) {
+export function buildStatusLine(player: Combatant, enemy: Combatant): string {
   return t('battle.statusLine', { p: describeStatuses(player), e: describeStatuses(enemy) });
 }
 
-export function buildCooldownLine(player, enemy) {
+export function buildCooldownLine(player: Combatant, enemy: Combatant): string {
   return t('battle.cooldownLine', { p: describeCooldowns(player), e: describeCooldowns(enemy) });
 }
 
-function skillTypeLabel(type) {
-  const key = {
+function skillTypeLabel(type: string): string {
+  const keys: Record<string, string> = {
     normal: 'battle.skill.type.normal',
     active: 'battle.skill.type.active',
     ultimate: 'battle.skill.type.ultimate',
     buff: 'battle.skill.type.buff',
     debuff: 'battle.skill.type.debuff',
     heal: 'battle.skill.type.heal',
-  }[type];
+  };
+  const key = keys[type];
   return key ? t(key) : t('battle.skill.type.fallback');
 }
 
@@ -93,7 +95,7 @@ function skillTypeLabel(type) {
  * @param {string} skillId
  * @param {import('../types/battle.js').BattleContext | null} [battleCtx]
  */
-export function buildSkillDeclaration(actor, target, skillId, battleCtx = null) {
+export function buildSkillDeclaration(actor: Combatant, target: Combatant, skillId: string, battleCtx: BattleContext | null = null): string[] {
   const skill = SKILLS[skillId];
   if (!skill) return [t('battle.declare.fallback', { name: actor.name })];
   const skillLevel = actor.skillLevels?.[skillId] || 0;
@@ -137,13 +139,13 @@ export function buildSkillDeclaration(actor, target, skillId, battleCtx = null) 
   return lines;
 }
 
-export function formatWinner(winner, playerName, enemyName) {
+export function formatWinner(winner: BattleWinner, playerName: string, enemyName: string): string {
   if (winner === 'player') return t('battle.winner.playerWins', { name: playerName });
   if (winner === 'enemy') return t('battle.winner.enemyWins', { name: enemyName });
   return t('battle.winner.draw', { p: playerName, e: enemyName });
 }
 
-function describeStatuses(combatant) {
+function describeStatuses(combatant: Combatant): string {
   const sep = t('battle.list.sep');
   const entries = [];
 
@@ -159,7 +161,7 @@ function describeStatuses(combatant) {
     entries.push(t('battle.status.stun', { n: combatant.stunDuration }));
   }
 
-  if (combatant.isBurning && combatant.burnDuration > 0) {
+  if (combatant.isBurning && (combatant.burnDuration || 0) > 0) {
     entries.push(`${combatant.burnLabel}(${combatant.burnDuration})`);
   }
 
@@ -167,7 +169,7 @@ function describeStatuses(combatant) {
     entries.push(t('battle.status.shield', { n: combatant.shield }));
   }
 
-  const elemental = combatant.elementalStatuses || {};
+  const elemental: Record<string, number> = combatant.elementalStatuses || {};
   if (elemental.soaked > 0) entries.push(t('battle.e.soaked', { n: elemental.soaked }));
   if (elemental.windshear > 0) entries.push(t('battle.e.windshear', { n: elemental.windshear }));
   if (elemental.shocked > 0) entries.push(t('battle.e.shocked', { n: elemental.shocked }));
@@ -181,7 +183,7 @@ function describeStatuses(combatant) {
   return entries.length > 0 ? entries.join(sep) : t('battle.state.none');
 }
 
-function describeCooldowns(combatant) {
+function describeCooldowns(combatant: Combatant): string {
   const sep = t('battle.list.sep');
   const entries = Object.entries(combatant.skillCooldowns)
     .filter(([, remaining]) => remaining > 0)
@@ -190,7 +192,7 @@ function describeCooldowns(combatant) {
   return entries.length > 0 ? entries.join(sep) : t('battle.state.none');
 }
 
-function formatModifier(modifier, positive) {
+function formatModifier(modifier: BattleModifier, positive: boolean): string {
   const label = t(`battle.mod.${modifier.stat}`) || modifier.stat;
   const amount = modifier.mode === 'flat'
     ? `${Math.abs(modifier.value)}%`

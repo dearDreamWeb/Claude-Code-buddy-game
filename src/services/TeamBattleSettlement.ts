@@ -16,18 +16,22 @@ import { getEquipmentRewardBonuses } from '../logic/EquipManager.js';
 import { calcBonds } from './BondService.js';
 import { buildPetExpFractions } from './petExpShare.js';
 import { rollDropTable } from './BattleSettlement.js';
+import type { BattleRewardSource, BattleSettlementOptions, BattleWinner, TeamBattleSettlement } from '../types/battle.js';
+import type { Pet, ResourceAmounts, Resources } from '../types/game.js';
 
-function getStaminaCost(battleType) {
+type PetSettlementOptions = Pick<BattleSettlementOptions, 'inventory' | 'isChain' | 'isLevelBoss'> & { bondExpBonus?: number; leaderId?: string | null };
+
+function getStaminaCost(battleType: string): number {
   return battleType === 'elite' ? ELITE_STAMINA_COST : BATTLE_STAMINA_COST;
 }
 
-function addDrops(total, drops = {}) {
+function addDrops(total: ResourceAmounts, drops: ResourceAmounts = {}): void {
   for (const [key, value] of Object.entries(drops)) {
     total[key] = (total[key] || 0) + value;
   }
 }
 
-function rollCommonDrops(drops, battleType, enemyCount) {
+function rollCommonDrops(drops: ResourceAmounts, battleType: string, enemyCount: number): void {
   const attempts = Math.max(1, enemyCount);
   const foodChance = battleType === 'training' ? 0.04 : 0.08;
   const ticketChance = battleType === 'training' ? 0.02 : 0.04;
@@ -40,18 +44,18 @@ function rollCommonDrops(drops, battleType, enemyCount) {
   }
 }
 
-function resolveMoodAfterWin(mood) {
+function resolveMoodAfterWin(mood: string): string {
   if (mood === MOOD.SAD) return MOOD.CALM;
   if (mood === MOOD.CALM) return MOOD.HAPPY;
   return mood;
 }
 
-function resolveMoodAfterLose(mood) {
+function resolveMoodAfterLose(mood: string): string {
   if (mood === MOOD.EXCITED || mood === MOOD.HAPPY) return MOOD.CALM;
   return MOOD.TIRED;
 }
 
-function buildPetResult(pet, baseExpForPet, winner, opts) {
+function buildPetResult(pet: Pet, baseExpForPet: number, winner: BattleWinner, opts: PetSettlementOptions) {
   const { inventory = null, bondExpBonus = 0 } = opts;
   const { expBonus: equipExpBonus } = inventory
     ? getEquipmentRewardBonuses(pet, inventory)
@@ -78,11 +82,11 @@ function buildPetResult(pet, baseExpForPet, winner, opts) {
   return { petId: pet.id, expGained, leveledUp, newLevel, updatedPet };
 }
 
-export function settleTeamBattle(teamPets, resources, enemies, winner, battleType, opts = {}) {
+export function settleTeamBattle(teamPets: Pet[], resources: Resources, enemies: readonly Partial<BattleRewardSource>[], winner: BattleWinner, battleType: string, opts: BattleSettlementOptions = {}): TeamBattleSettlement {
   const staminaCost = opts.staminaCostOverride ?? getStaminaCost(battleType);
   const newResources = ResourceService.deduct(resources, { stamina: staminaCost });
   const bondScope = opts.teamBondPets || opts.allPets;
-  const { totalBonus: bondBonus } = bondScope ? calcBonds(bondScope) : { totalBonus: {} };
+  const { totalBonus: bondBonus } = calcBonds(bondScope);
   const leaderPet = teamPets[0];
   const { goldBonus: leaderGoldBonus } = leaderPet && opts.inventory
     ? getEquipmentRewardBonuses(leaderPet, opts.inventory)
@@ -90,7 +94,7 @@ export function settleTeamBattle(teamPets, resources, enemies, winner, battleTyp
   const bondGoldBonus = bondBonus.gold_bonus || 0;
   const bondExpBonus = bondBonus.exp_bonus || 0;
 
-  const drops = {};
+  const drops: ResourceAmounts = {};
   let totalExpGained = 0;
 
   if (winner === 'player') {
@@ -142,12 +146,12 @@ export function settleTeamBattle(teamPets, resources, enemies, winner, battleTyp
     baseExpShare: teamPets.length > 0 ? Math.floor(totalExpGained / teamPets.length) : 0,
     drops,
     petResults,
-    updatedPets: opts.allPets.map(pet => updatedPetMap.get(pet.id) || pet),
+    updatedPets: (opts.allPets || teamPets).map(pet => updatedPetMap.get(pet.id) || pet),
     newResources: ResourceService.add(newResources, drops),
   };
 }
 
-function buildBossPetResult(pet, baseExpForPet, winner, opts) {
+function buildBossPetResult(pet: Pet, baseExpForPet: number, winner: BattleWinner, opts: PetSettlementOptions) {
   const { inventory = null, bondExpBonus = 0, isLevelBoss = false, leaderId = null } = opts;
   const { expBonus: equipExpBonus } = inventory
     ? getEquipmentRewardBonuses(pet, inventory)
@@ -160,7 +164,7 @@ function buildBossPetResult(pet, baseExpForPet, winner, opts) {
 
   let intimacyChange = 0;
   let loyaltyChange = 0;
-  let moodChange = null;
+  let moodChange: string | null = null;
   if (winner === 'player') {
     intimacyChange = randInt(3, 8);
     loyaltyChange = 3;
@@ -188,11 +192,11 @@ function buildBossPetResult(pet, baseExpForPet, winner, opts) {
 /**
  * 编队 Boss 结算（单次掉落池，经验按参战比例分配）
  */
-export function settleTeamBossBattle(teamPets, resources, boss, winner, opts = {}) {
+export function settleTeamBossBattle(teamPets: Pet[], resources: Resources, boss: BattleRewardSource, winner: BattleWinner, opts: BattleSettlementOptions = {}): TeamBattleSettlement {
   const staminaCost = opts.staminaCostOverride ?? BOSS_STAMINA_COST;
   const newResources = ResourceService.deduct(resources, { stamina: staminaCost });
   const bondScope = opts.teamBondPets || opts.allPets;
-  const { totalBonus: bondBonus } = bondScope ? calcBonds(bondScope) : { totalBonus: {} };
+  const { totalBonus: bondBonus } = calcBonds(bondScope);
   const leaderPet = teamPets[0];
   const { expBonus: equipExpBonus, goldBonus: equipGoldBonus } = leaderPet && opts.inventory
     ? getEquipmentRewardBonuses(leaderPet, opts.inventory)
@@ -201,7 +205,7 @@ export function settleTeamBossBattle(teamPets, resources, boss, winner, opts = {
   const goldBonus = equipGoldBonus + (bondBonus.gold_bonus || 0);
 
   let expGained = 0;
-  let drops = {};
+  let drops: ResourceAmounts = {};
 
   if (winner === 'player') {
     const [minExp, maxExp] = boss.expReward;
@@ -233,7 +237,7 @@ export function settleTeamBossBattle(teamPets, resources, boss, winner, opts = {
     expGained,
     drops,
     petResults,
-    updatedPets: opts.allPets.map(pet => updatedPetMap.get(pet.id) || pet),
+    updatedPets: (opts.allPets || teamPets).map(pet => updatedPetMap.get(pet.id) || pet),
     newResources: ResourceService.add(newResources, drops),
   };
 }

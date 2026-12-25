@@ -5,9 +5,11 @@
 import { SKILLS } from '../config/skills.config.js';
 import { ARCHETYPE_LABELS } from './archetypeDetect.js';
 import { buildTeamArchetypeReport, formatLcArchetypeHints } from './teamArchetypeAnalysis.js';
+import type { Inventory, Pet } from '../types/game.js';
+import type { SkillEffect } from '../types/battle.js';
 
-function collectSkillIds(pets) {
-  const ids = new Set();
+function collectSkillIds(pets: readonly Pet[]): string[] {
+  const ids = new Set<string>();
   for (const p of pets) {
     for (const s of p.skills || []) ids.add(s);
     if (p.ultimateSkill) ids.add(p.ultimateSkill);
@@ -15,7 +17,7 @@ function collectSkillIds(pets) {
   return [...ids];
 }
 
-export function summarizeTeamArchetype(teamPets, inventory = null) {
+export function summarizeTeamArchetype(teamPets: Pet[] | null | undefined, inventory: Inventory | null = null) {
   const report = buildTeamArchetypeReport(teamPets, inventory);
   if (!teamPets?.length) {
     return { lines: [], hint: report.hints, primary: 'balanced', dotScore: 0, followScore: 0, labelZh: '均衡' };
@@ -26,7 +28,7 @@ export function summarizeTeamArchetype(teamPets, inventory = null) {
   let followScore = report.scores.follow_up ?? 0;
   for (const id of skillIds) {
     const sk = SKILLS[id];
-    const e = sk?.effect || {};
+    const e: SkillEffect = sk?.effect || {};
     if (e.burnChance || e.detonateDots || e.bleedChance) dotScore += 0.01;
     if (sk?.type === 'active' && (sk.damageMult || 0) >= 1.8) followScore += 0.01;
   }
@@ -49,6 +51,6 @@ export function summarizeTeamArchetype(teamPets, inventory = null) {
   };
 }
 
-export function archetypeLabel(id) {
+export function archetypeLabel(id: string): string {
   return ARCHETYPE_LABELS[id] || id;
 }

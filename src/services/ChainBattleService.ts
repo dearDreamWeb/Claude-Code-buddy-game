@@ -4,6 +4,9 @@
 
 import { BATTLE_STAMINA_COST, ELITE_STAMINA_COST, CHAIN_BONUS_PER_WIN } from '../config/game.config.js';
 import { settleBattle } from './BattleSettlement.js';
+import type { BattleService } from './BattleService.js';
+import type { BattleEnemy, BattleStartOptions, ChainCount, ChainHooks, ChainBattleResult } from '../types/battle.js';
+import type { Pet, Resources, ResourceAmounts } from '../types/game.js';
 
 /**
  * 连续战斗（自动执行多场，返回汇总）
@@ -15,7 +18,7 @@ import { settleBattle } from './BattleSettlement.js';
  * @param {function} startBattle - BattleService.startBattle
  * @param {function} runBattle - BattleService.runBattle
  */
-export async function runChainBattle(pet, resources, battleType, count, hooks, startBattle, runBattle, options = {}) {
+export async function runChainBattle(pet: Pet, resources: Resources, battleType: string, count: ChainCount, hooks: ChainHooks<BattleEnemy, ReturnType<typeof settleBattle>> | null, startBattle: typeof BattleService.startBattle, runBattle: typeof BattleService.runBattle, options: BattleStartOptions = {}): Promise<ChainBattleResult> {
   const normalizedHooks = typeof hooks === 'function'
     ? { onRoundEnd: hooks }
     : (hooks || {});
@@ -29,7 +32,7 @@ export async function runChainBattle(pet, resources, battleType, count, hooks, s
   let currentResources = resources;
   let consecutiveWins = 0;
   let totalExp = 0;
-  let totalDrops = {};
+  const totalDrops: ResourceAmounts = {};
   let wins = 0;
   let losses = 0;
   const maxCount = typeof count === 'number' ? count : 999;

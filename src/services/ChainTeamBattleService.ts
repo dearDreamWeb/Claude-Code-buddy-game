@@ -7,12 +7,14 @@ import { startTeamBattle, runTeamBattle } from './TeamBattleService.js';
 import { settleTeamBattle } from './TeamBattleSettlement.js';
 import { snapshotTeamCarry, snapshotParticipation } from './teamBattleCarry.js';
 import { BattleService } from './BattleService.js';
+import type { BattleEnemy, ChainCount, ChainHooks, TeamBattleStartOptions, ChainTeamBattleResult } from '../types/battle.js';
+import type { Pet, Resources, ResourceAmounts } from '../types/game.js';
 
-function getStaminaCost(battleType) {
+function getStaminaCost(battleType: string): number {
   return battleType === 'elite' ? ELITE_STAMINA_COST : BATTLE_STAMINA_COST;
 }
 
-export async function runChainTeamBattle(teamPets, resources, battleType, count, hooks, options = {}) {
+export async function runChainTeamBattle(teamPets: Pet[], resources: Resources, battleType: string, count: ChainCount, hooks: ChainHooks<BattleEnemy[], ReturnType<typeof settleTeamBattle>> | null, options: TeamBattleStartOptions = {}): Promise<ChainTeamBattleResult> {
   const normalizedHooks = typeof hooks === 'function'
     ? { onRoundEnd: hooks }
     : (hooks || {});
@@ -27,7 +29,7 @@ export async function runChainTeamBattle(teamPets, resources, battleType, count,
   let currentResources = resources;
   let consecutiveWins = 0;
   let totalExp = 0;
-  let totalDrops = {};
+  const totalDrops: ResourceAmounts = {};
   let wins = 0;
   let losses = 0;
   const maxCount = typeof count === 'number' ? count : 999;
@@ -97,7 +99,7 @@ export async function runChainTeamBattle(teamPets, resources, battleType, count,
 
     const orderIds = currentTeam.map(p => p.id);
     const byId = new Map(settlement.updatedPets.map(p => [p.id, p]));
-    currentTeam = orderIds.map(id => byId.get(id)).filter(Boolean);
+    currentTeam = orderIds.map(id => byId.get(id)).filter((pet): pet is Pet => pet != null);
 
     currentResources = settlement.newResources;
     currentCarryState = winner === 'player'

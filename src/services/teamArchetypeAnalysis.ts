@@ -7,8 +7,11 @@ import { PATH_IDS, getPathForSpecies, getPathLabel } from '../config/paths.confi
 import { createCombatant } from '../core/battle.js';
 import { getEquippedLightCone } from '../logic/EquipManager.js';
 import { detectArchetypeScores, pickPrimaryArchetype, ARCHETYPE_LABELS } from './archetypeDetect.js';
+import type { Inventory, Pet } from '../types/game.js';
 
-function combatSnapshot(pet, allPets, inventory) {
+type AnalysisPet = Pet & { atk?: number; spd?: number; crit?: number; inventory?: Inventory | null };
+
+function combatSnapshot(pet: AnalysisPet, allPets: readonly Pet[], inventory: Inventory | null | undefined) {
   const template = PET_TEMPLATES[pet.speciesId];
   if (!template) return { atk: pet.atk || 0, spd: pet.spd || 100, crit: pet.crit || 0, path: getPathForSpecies(pet.speciesId) };
   const inv = inventory || pet.inventory;
@@ -19,7 +22,7 @@ function combatSnapshot(pet, allPets, inventory) {
   );
 }
 
-function assignRoles(teamPets, inventory) {
+function assignRoles(teamPets: AnalysisPet[], inventory: Inventory | null | undefined) {
   const snaps = teamPets.map(p => ({
     pet: p,
     c: combatSnapshot(p, teamPets, inventory),
@@ -42,7 +45,7 @@ function assignRoles(teamPets, inventory) {
   };
 }
 
-function spOutlook(teamPets) {
+function spOutlook(teamPets: readonly Pet[]) {
   const paths = teamPets.map(p => p.battlePath || getPathForSpecies(p.speciesId));
   let consume = 0;
   let gen = 0;
@@ -55,7 +58,7 @@ function spOutlook(teamPets) {
   return { label: 'SP 均衡', detail: '战技与普攻穿插即可维持循环。' };
 }
 
-function speedAxis(teamPets, inventory) {
+function speedAxis(teamPets: AnalysisPet[], inventory: Inventory | null | undefined) {
   if (!teamPets?.length) return { label: '—', detail: '编队未满。' };
   const snaps = teamPets.map(p => combatSnapshot(p, teamPets, inventory));
   const maxSpd = Math.max(...snaps.map(s => s.spd || 0), 0);
@@ -69,7 +72,7 @@ function speedAxis(teamPets, inventory) {
   return { label: '速度轴标准', detail: '可稳定跑追击/击破窗口。' };
 }
 
-function gapHints(primary, scores, roles, paths) {
+function gapHints(primary: string, scores: Record<string, number>, roles: ReturnType<typeof assignRoles>, paths: string[]): string[] {
   const gaps = [];
   if ((primary === 'break_team' || primary === 'super_break') && !paths.includes(PATH_IDS.preservation)) {
     gaps.push('击破/超击破更稳需要存护提供受击面与击破窗口。');
@@ -92,8 +95,8 @@ function gapHints(primary, scores, roles, paths) {
   return gaps.slice(0, 4);
 }
 
-function substituteHints(primary) {
-  const map = {
+function substituteHints(primary: string): string[] {
+  const map: Record<string, string[]> = {
     break_team: ['存护·琥珀壁垒类光锥', '击破特攻主词条遗器', '虚无行迹（易伤）'],
     super_break: ['存护 + 击破特攻', '记忆/同谐拉条光锥', '脚部速度'],
     dot: ['虚无命途', '持续伤害套装', '效果命中'],
@@ -108,7 +111,7 @@ function substituteHints(primary) {
   return map[primary] || map.balanced;
 }
 
-function buildReasonLines(primary, scores, paths) {
+function buildReasonLines(primary: string, scores: Record<string, number>, paths: string[]): string[] {
   const label = ARCHETYPE_LABELS[primary] || primary;
   const topPaths = [...new Set(paths)].map(p => getPathLabel(p));
   const sorted = Object.entries(scores).sort((a, b) => b[1] - a[1]).slice(0, 3);
@@ -122,7 +125,7 @@ function buildReasonLines(primary, scores, paths) {
 /**
  * @param {object[]|null} inventory
  */
-export function buildTeamArchetypeReport(teamPets, inventory) {
+export function buildTeamArchetypeReport(teamPets: AnalysisPet[] | null | undefined, inventory: Inventory | null | undefined) {
   if (!teamPets?.length) {
     return {
       primaryId: 'balanced',
@@ -130,8 +133,8 @@ export function buildTeamArchetypeReport(teamPets, inventory) {
       lines: [],
       hints: ['编队未满，流派判定将偏均衡。'],
       reasons: [],
-      scores: {},
-      roles: {},
+      scores: {} as Record<string, number>,
+      roles: {} as Partial<ReturnType<typeof assignRoles>>,
       spOutlook: spOutlook([]),
       speedAxis: speedAxis([], inventory),
       gaps: [],
@@ -171,7 +174,7 @@ export function buildTeamArchetypeReport(teamPets, inventory) {
 /**
  * 光锥与命途契合一行（用于构筑分析）
  */
-export function formatLcArchetypeHints(teamPets, inventory, primaryId) {
+export function formatLcArchetypeHints(teamPets: readonly Pet[], inventory: Inventory | null | undefined, primaryId: string): string[] {
   const flow = ARCHETYPE_LABELS[primaryId] || primaryId;
   const rows = [];
   for (const p of teamPets) {

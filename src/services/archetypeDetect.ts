@@ -4,11 +4,13 @@
 
 import { PATH_IDS, getPathForSpecies } from '../config/paths.config.js';
 import { SKILLS } from '../config/skills.config.js';
+import type { Pet } from '../types/game.js';
+import type { SkillEffect } from '../types/battle.js';
 
-const CARRY_PATHS = new Set([PATH_IDS.destruction, PATH_IDS.hunt, PATH_IDS.erudition]);
+const CARRY_PATHS = new Set<string>([PATH_IDS.destruction, PATH_IDS.hunt, PATH_IDS.erudition]);
 
-function collectSkillIds(pets) {
-  const ids = new Set();
+function collectSkillIds(pets: readonly Pet[]): string[] {
+  const ids = new Set<string>();
   for (const p of pets || []) {
     for (const s of p.skills || []) ids.add(s);
     if (p.ultimateSkill) ids.add(p.ultimateSkill);
@@ -16,7 +18,7 @@ function collectSkillIds(pets) {
   return [...ids];
 }
 
-function skillSignals(skillIds) {
+function skillSignals(skillIds: string[]) {
   let dot = 0;
   let follow = 0;
   let breakSig = 0;
@@ -28,7 +30,7 @@ function skillSignals(skillIds) {
   for (const id of skillIds) {
     const sk = SKILLS[id];
     if (!sk) continue;
-    const e = sk.effect || {};
+    const e: SkillEffect = sk.effect || {};
     const dm = sk.damageMult || 0;
     if (e.burnChance || e.detonateDots || e.bleedChance) dot += 1.4;
     if (e.detonateDots) dot += 0.8;
@@ -43,7 +45,7 @@ function skillSignals(skillIds) {
   return { dot, follow, breakSig, superBreak, crit, control, summon };
 }
 
-function pathScores(paths) {
+function pathScores(paths: string[]) {
   const out = {
     dot: 0,
     follow_up: 0,
@@ -107,7 +109,7 @@ function pathScores(paths) {
 /**
  * @returns {{ scores: Record<string, number>, paths: string[], skillIds: string[] }}
  */
-export function detectArchetypeScores(teamPets) {
+export function detectArchetypeScores(teamPets: readonly Pet[] | null | undefined): { scores: Record<string, number>; paths: string[]; skillIds: string[] } {
   if (!teamPets?.length) {
     return { scores: { balanced: 1 }, paths: [], skillIds: [] };
   }
@@ -143,7 +145,7 @@ const TIE_BREAK = [
   'counter', 'control', 'summon',
 ];
 
-export function pickPrimaryArchetype(scores) {
+export function pickPrimaryArchetype(scores: Record<string, number>): string {
   const entries = Object.entries(scores).filter(([k]) => k !== 'balanced');
   if (entries.length === 0) return 'balanced';
   entries.sort((a, b) => b[1] - a[1]);
@@ -159,7 +161,7 @@ export function pickPrimaryArchetype(scores) {
   return entries[0][0];
 }
 
-export const ARCHETYPE_LABELS = {
+export const ARCHETYPE_LABELS: Record<string, string> = {
   balanced: '均衡',
   hybrid: '混合',
   dot: '持续伤害（DoT）',

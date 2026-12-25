@@ -11,38 +11,54 @@ import {
 } from './SkillGrowthService.js';
 import { describeEidolonForPet } from '../core/characterTemplateApply.js';
 import { getCharacterTemplate } from '../config/characterTemplates.js';
+import type { Combatant, SkillEffect } from '../types/battle.js';
+import type { Inventory, LightCone, Pet } from '../types/game.js';
+import type { PetRole } from './relicScore.js';
+import type { Specialization } from './skillGrowthData.js';
+
+type GrowthSummary = NonNullable<ReturnType<typeof buildSkillGrowthSummary>>;
+interface BuildTipInput {
+  pet: Pet;
+  combatant: Combatant;
+  specialization: Specialization;
+  role: PetRole;
+  topSkill: GrowthSummary | null;
+  lc: LightCone | null;
+  setBonuses: ReturnType<typeof calcSetBonuses>['bonuses'];
+  relicSummary: ReturnType<typeof summarizeRelics>;
+}
 
 export { buildTeamArchetypeReport } from './teamArchetypeAnalysis.js';
 
-function formatPercent(value) {
+function formatPercent(value: number): string {
   return `${Math.round(value * 100)}%`;
 }
 
-function getSpeedTier(spd) {
+function getSpeedTier(spd: number) {
   if (spd >= 180) return { label: '抢先阈值', desc: '大多数副本可稳定先手' };
   if (spd >= 150) return { label: '高速阈值', desc: '适合节奏专精和控场流' };
   if (spd >= 120) return { label: '标准阈值', desc: '大多数战斗能稳定循环技能' };
   return { label: '偏慢阈值', desc: '建议优先补速度鞋或速度副词条' };
 }
 
-function calcOutputScore(combatant, topSkill) {
+function calcOutputScore(combatant: Combatant, topSkill: GrowthSummary | null): number {
   const critFactor = 1 + (combatant.crit / 100) * ((combatant.critDmg || 150) / 100 - 1);
   const skillFactor = topSkill?.finalDamageMult || 1;
   return Math.round((combatant.atk * critFactor * skillFactor) / 10);
 }
 
-function calcSurvivalScore(combatant) {
+function calcSurvivalScore(combatant: Combatant): number {
   const mitigation = 1 + combatant.def / 220;
   return Math.round((combatant.maxHp * mitigation + (combatant.shield || 0)) / 12);
 }
 
-function calcControlScore(pet, combatant) {
+function calcControlScore(pet: Pet, combatant: Combatant): number {
   const skillIds = [...new Set([...(pet.skills || []), ...(pet.ultimateSkill ? [pet.ultimateSkill] : [])])];
   const controlSignals = skillIds
     .map(id => buildSkillGrowthSummary(id, pet))
-    .filter(Boolean)
+    .filter((item): item is GrowthSummary => item != null)
     .reduce((sum, item) => {
-      const effect = item.skill.effect || {};
+      const effect: SkillEffect = item.skill.effect || {};
       const chance = (effect.stunChance || 0) + (effect.burnChance || 0);
       const duration = (effect.stunDuration || 0) + (effect.burnDuration || 0) + (effect.duration || 0);
       return sum + chance * 100 + duration * 5;
@@ -50,7 +66,7 @@ function calcControlScore(pet, combatant) {
   return Math.round(controlSignals + (combatant.specializationBonuses?.ailmentChance || 0) * 120);
 }
 
-function summarizeRelics(pet, inventory) {
+function summarizeRelics(pet: Pet, inventory: Inventory | null | undefined) {
   const role = detectPetRole(pet);
   return getEquippedRelics(pet, inventory).map(relic => {
     const scored = scoreRelicDetailed(relic, role);
@@ -64,7 +80,7 @@ function summarizeRelics(pet, inventory) {
   });
 }
 
-function buildTips({ pet, combatant, specialization, role, topSkill, lc, setBonuses, relicSummary }) {
+function buildTips({ pet, combatant, specialization, role, topSkill, lc, setBonuses, relicSummary }: BuildTipInput): string[] {
   const tips = [];
 
   const warpTpl = pet.speciesId?.startsWith('warp_')
@@ -144,14 +160,14 @@ function buildTips({ pet, combatant, specialization, role, topSkill, lc, setBonu
     tips.push('高评分遗器数量还少。推荐继续刷遗器秘境中高层，把关键部位先抬到 A/S 档。');
   }
 
-  if (topSkill?.level < 3) {
+  if (topSkill && topSkill.level < 3) {
     tips.push(`当前核心技能「${topSkill?.skill?.name || '未知技能'}」行迹等级偏低，优先升到 Lv.3 才能把输出拉开。`);
   }
 
   return [...new Set(tips)].slice(0, 6);
 }
 
-export function analyzeBuild(pet, inventory, allPets) {
+export function analyzeBuild(pet: Pet, inventory: Inventory | null | undefined, allPets: Pet[]) {
   const template = PET_TEMPLATES[pet.speciesId];
   const battlePath = pet.battlePath || getPathForSpecies(pet.speciesId);
   const pathLabel = getPathLabel(battlePath);
@@ -163,7 +179,7 @@ export function analyzeBuild(pet, inventory, allPets) {
   const { bonuses: setBonuses } = calcSetBonuses(getEquippedRelics(pet, inventory));
   const growthSkills = listUpgradeableSkills(pet)
     .map(skill => buildSkillGrowthSummary(skill.id, pet))
-    .filter(Boolean)
+    .filter((item): item is GrowthSummary => item != null)
     .sort((a, b) => (b.finalDamageMult || 0) - (a.finalDamageMult || 0));
   const topSkill = growthSkills[0] || null;
   const speedTier = getSpeedTier(combatant.spd);
@@ -221,7 +237,7 @@ export function analyzeBuild(pet, inventory, allPets) {
   };
 }
 
-export function buildSynergyLines(analysis) {
+export function buildSynergyLines(analysis: ReturnType<typeof analyzeBuild>): string[] {
   const lines = [];
   const { specialization, topSkill, lc, setBonuses, combatant, pathLabel, battlePath, eidolonLines, traceLines, extraTalentLines } = analysis;
 
@@ -252,8 +268,8 @@ export function buildSynergyLines(analysis) {
   lines.push(`实战关键属性：攻击 ${combatant.atk} / 防御 ${combatant.def} / 速度 ${combatant.spd} / 暴击 ${combatant.crit}% / 暴伤 ${combatant.critDmg}%`);
   lines.push(`击破与异常：击破特攻 ${((combatant.breakDmg || 0) * 100).toFixed(1)}% / 削韧效率 ${((combatant.toughnessEff || 0) * 100).toFixed(1)}% / 行动延后加成 ${((combatant.actionDelay || 0) * 100).toFixed(1)}% / 效果命中 ${combatant.effectHit ?? 0} / 效果抵抗 ${combatant.effectRes ?? 0}`);
 
-  if (combatant.rewardExpBonus > 0 || combatant.rewardGoldBonus > 0) {
-    lines.push(`收益向加成：经验 ${formatPercent(combatant.rewardExpBonus)}，金币 ${formatPercent(combatant.rewardGoldBonus)}`);
+  if ((combatant.rewardExpBonus || 0) > 0 || (combatant.rewardGoldBonus || 0) > 0) {
+    lines.push(`收益向加成：经验 ${formatPercent(combatant.rewardExpBonus || 0)}，金币 ${formatPercent(combatant.rewardGoldBonus || 0)}`);
   }
 
   return lines;

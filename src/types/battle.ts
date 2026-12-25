@@ -1,4 +1,4 @@
-import type { BaseStats, Inventory, LightConeEffect, Pet, PetTemplate } from './game.js';
+import type { BaseStats, Inventory, LightConeEffect, Pet, PetTemplate, ResourceAmounts, Resources } from './game.js';
 import type { SpecializationBonuses } from '../services/skillGrowthData.js';
 
 export interface BattleEnvironment {
@@ -32,7 +32,10 @@ export interface DotStack {
   stacks: number;
 }
 
-export interface BattleEntity extends Partial<Pet> {
+export interface BattleEntity extends Partial<Pick<Pet,
+  'id' | 'speciesId' | 'element' | 'rarity' | 'mood' | 'loyalty' | 'skills' | 'ultimateSkill' | 'skillLevels' |
+  'specialization' | 'talents' | 'equippedRelics' | 'equippedLightCone' | 'breakthroughStage' | 'awakeningPassive' |
+  'battlePath' | 'eidolon' | 'characterTemplateId' | 'traceMajorUnlocks' | 'extraTalentUnlocks'>> {
   name: string;
   level: number;
   baseStats?: BaseStats;
@@ -55,6 +58,147 @@ export interface CombatantOptions {
   teamBondPets?: readonly Pet[] | null;
   chainRound?: number;
   summonSkipBond?: boolean;
+}
+
+export type DropTable = Partial<Record<string, readonly number[]>>;
+
+export interface BattleRewardSource {
+  expReward: readonly number[];
+  goldReward: readonly number[];
+  dropTable?: DropTable;
+}
+
+export interface EnemyTemplate extends BattleRewardSource {
+  id: string;
+  name: string;
+  element: string;
+  baseStats: BaseStats;
+  skills: string[];
+  tier?: string;
+  description?: string;
+  battlePath?: string;
+  maxToughness?: number;
+  weaknesses?: string[];
+  summonAllyTemplate?: string;
+  isTraining?: boolean;
+  _dynamic?: boolean;
+}
+
+export interface EnemyEncounterTemplate extends EnemyTemplate {
+  levelRange: number[];
+}
+
+export interface BossTemplate extends EnemyTemplate {
+  levelScale?: number;
+  requiredLevel?: number;
+}
+
+export interface BattleEnemy extends EnemyTemplate {
+  level: number;
+  rarity?: string;
+  isBoss?: boolean;
+}
+
+export type CarryState = Partial<Pick<Combatant, 'currentHp' | 'currentMp'>>;
+export type TeamCarryState = Record<string, CarryState>;
+export type BattleParticipation = Record<string, 'alive' | 'fainted'>;
+
+export interface BattleStartOptions extends CombatantOptions {
+  inventory?: Inventory | null;
+  battleContextOverrides?: Partial<BattleContext>;
+  techniqueId?: string | null;
+  carryState?: CarryState | null;
+}
+
+export interface TeamBattleStartOptions extends Omit<BattleStartOptions, 'carryState'> {
+  carryState?: TeamCarryState | null;
+  enemies?: BattleEnemy[];
+  staminaCostOverride?: number;
+  skipStaminaCheck?: boolean;
+  environment?: BattleEnvironment;
+  trackFictionDamage?: boolean;
+}
+
+export interface BattleSettlementOptions {
+  inventory?: Inventory | null;
+  allPets?: readonly Pet[] | null;
+  teamBondPets?: readonly Pet[] | null;
+  isRareEncounter?: boolean;
+  isChain?: boolean;
+  isLevelBoss?: boolean;
+  chainBonus?: number;
+  expMultiplier?: number;
+  staminaCostOverride?: number;
+  participation?: Record<string, string>;
+  benchIds?: ReadonlySet<string> | null;
+  expLeaderId?: string;
+  substituteMult?: number;
+  rollDropTable?: (table: DropTable) => ResourceAmounts;
+}
+
+export type ChainCount = number | 'stamina' | 'death';
+
+type RoundEnd<E, S> = (round: number, enemy: E, logs: string[], winner: BattleWinner, isRareEncounter: boolean, settlement: S, streak: number) => void | Promise<void>;
+export type ChainHooks<E, S> = RoundEnd<E, S> | {
+  onRoundStart?: ((round: number, enemy: E, isRareEncounter: boolean) => void | Promise<void>) | null;
+  onTurn?: ((round: number, enemy: E, logs: string[], isRareEncounter: boolean) => void | Promise<void>) | null;
+  onRoundEnd?: RoundEnd<E, S> | null;
+};
+
+interface SettlementBase {
+  expGained: number;
+  drops: ResourceAmounts;
+  newResources: Resources;
+}
+
+export interface PetBattleSettlement extends SettlementBase {
+  leveledUp: boolean;
+  newLevel: number;
+  updatedPet: Pet;
+  petResults?: never;
+  updatedPets?: never;
+  baseExpShare?: never;
+}
+
+export interface TeamBattleSettlement extends SettlementBase {
+  petResults: { petId: string; expGained: number; leveledUp: boolean; newLevel: number; updatedPet: Pet }[];
+  updatedPets: Pet[];
+  baseExpShare?: number;
+  leveledUp?: never;
+  newLevel?: never;
+  updatedPet?: never;
+}
+
+export interface ChainSummary {
+  total: number;
+  wins: number;
+  losses: number;
+  totalExp: number;
+  totalDrops: ResourceAmounts;
+}
+
+type ChainRoundResult<E, S> = { stopped: string; round?: never; winner?: never; settlement?: never; isRareEncounter?: never } | {
+  round: number;
+  winner: BattleWinner;
+  settlement: S;
+  isRareEncounter: boolean;
+  stopped?: never;
+} & E;
+
+export interface ChainBattleResult {
+  results: ChainRoundResult<{ enemy: BattleEnemy }, PetBattleSettlement>[];
+  summary: ChainSummary;
+  finalPet: Pet;
+  finalTeamPets?: never;
+  finalResources: Resources;
+}
+
+export interface ChainTeamBattleResult {
+  results: ChainRoundResult<{ enemies: BattleEnemy[] }, TeamBattleSettlement>[];
+  summary: ChainSummary;
+  finalTeamPets: Pet[];
+  finalPet?: never;
+  finalResources: Resources;
 }
 
 export interface SkillScriptContext {

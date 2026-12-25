@@ -3,8 +3,9 @@
  */
 
 import { calcBonds } from './BondService.js';
+import type { Pet } from '../types/game.js';
 
-export function summarizeTeamBonds(teamPets) {
+export function summarizeTeamBonds(teamPets: readonly Pet[] | null | undefined) {
   const { activeBonds, totalBonus } = calcBonds(teamPets || []);
   const tips = [];
   const elCount = new Set((teamPets || []).map(p => p.element)).size;

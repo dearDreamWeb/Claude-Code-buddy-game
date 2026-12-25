@@ -4,8 +4,18 @@
 
 import { ensureCombatantEnergy } from '../core/battleSpEnergy.js';
 import { t } from '../i18n/index.js';
+import type { BattleContext, Combatant } from '../types/battle.js';
 
-function formatSquad(units, battleCtx) {
+interface TeamBattleState {
+  playerCombatants: Combatant[];
+  playerSummons: Combatant[];
+  enemyFrontline: Combatant[];
+  enemySummons: Combatant[];
+  enemyReserveCount: number;
+  battleCtx: BattleContext | null | undefined;
+}
+
+function formatSquad(units: Combatant[], battleCtx: BattleContext | null | undefined): string {
   const living = units.filter(unit => unit.currentHp > 0);
   if (living.length === 0) return t('battle.squad.wiped');
 
@@ -26,7 +36,7 @@ function formatSquad(units, battleCtx) {
   }).join('  /  ');
 }
 
-function formatOurSide(playerCombatants, playerSummons, battleCtx) {
+function formatOurSide(playerCombatants: Combatant[], playerSummons: Combatant[], battleCtx: BattleContext | null | undefined): string {
   let state = formatSquad(playerCombatants, battleCtx);
   if (playerSummons?.length) {
     state += t('battle.allySummon', { s: formatSquad(playerSummons, battleCtx) });
@@ -34,7 +44,7 @@ function formatOurSide(playerCombatants, playerSummons, battleCtx) {
   return state;
 }
 
-function formatEnemySide(enemyFrontline, enemySummons, battleCtx) {
+function formatEnemySide(enemyFrontline: Combatant[], enemySummons: Combatant[], battleCtx: BattleContext | null | undefined): string {
   let state = formatSquad(enemyFrontline, battleCtx);
   if (enemySummons?.length) {
     state += t('battle.enemySummon', { s: formatSquad(enemySummons, battleCtx) });
@@ -49,7 +59,7 @@ export function buildTeamBattleStateLines({
   enemySummons,
   enemyReserveCount,
   battleCtx,
-}) {
+}: TeamBattleState): string[] {
   if (!battleCtx) return [];
 
   return [

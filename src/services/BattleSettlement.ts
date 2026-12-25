@@ -14,11 +14,13 @@ import { addExpForPet } from '../core/experience.js';
 import { randInt, chance } from '../utils/random.js';
 import { getEquipmentRewardBonuses } from '../logic/EquipManager.js';
 import { calcBonds } from './BondService.js';
+import type { BattleRewardSource, BattleSettlementOptions, BattleWinner, DropTable, PetBattleSettlement } from '../types/battle.js';
+import type { Pet, ResourceAmounts, Resources } from '../types/game.js';
 
 /**
  * 结算普通/精英/稀有遭遇战斗
  */
-export function settleBattle(pet, resources, enemy, winner, battleType, opts = {}) {
+export function settleBattle(pet: Pet, resources: Resources, enemy: BattleRewardSource, winner: BattleWinner, battleType: string, opts: BattleSettlementOptions = {}): PetBattleSettlement {
   const staminaCost = battleType === 'elite' ? ELITE_STAMINA_COST : BATTLE_STAMINA_COST;
   const newResources = ResourceService.deduct(resources, { stamina: staminaCost });
   const chainBonus = Math.min(opts.chainBonus || 0, CHAIN_BONUS_MAX);
@@ -30,17 +32,17 @@ export function settleBattle(pet, resources, enemy, winner, battleType, opts = {
     : { expBonus: 0, goldBonus: 0 };
 
   // 羁绊加成（exp_bonus / gold_bonus）
-  const { totalBonus: bondBonus } = opts.allPets ? calcBonds(opts.allPets) : { totalBonus: {} };
+  const { totalBonus: bondBonus } = calcBonds(opts.allPets);
   const bondExpBonus  = bondBonus.exp_bonus  || 0;
   const bondGoldBonus = bondBonus.gold_bonus || 0;
   const expBonus  = equipExpBonus  + bondExpBonus;
   const goldBonus = equipGoldBonus + bondGoldBonus;
 
   let expGained = 0;
-  let drops = {};
+  let drops: ResourceAmounts = {};
   let intimacyChange = 0;
   let loyaltyChange = 0;
-  let moodChange = null;
+  let moodChange: string | null = null;
 
   if (winner === 'player') {
     const [minExp, maxExp] = enemy.expReward;
@@ -118,20 +120,20 @@ export function settleBattle(pet, resources, enemy, winner, battleType, opts = {
 /**
  * 结算 Boss 战斗
  */
-export function settleBossBattle(pet, resources, boss, winner, opts = {}) {
+export function settleBossBattle(pet: Pet, resources: Resources, boss: BattleRewardSource, winner: BattleWinner, opts: BattleSettlementOptions = {}): PetBattleSettlement {
   const newResources = ResourceService.deduct(resources, { stamina: BOSS_STAMINA_COST });
   const { expBonus: equipExpBonus, goldBonus: equipGoldBonus } = opts.inventory
     ? getEquipmentRewardBonuses(pet, opts.inventory)
     : { expBonus: 0, goldBonus: 0 };
-  const { totalBonus: bondBonus } = opts.allPets ? calcBonds(opts.allPets) : { totalBonus: {} };
+  const { totalBonus: bondBonus } = calcBonds(opts.allPets);
   const expBonus  = equipExpBonus  + (bondBonus.exp_bonus  || 0);
   const goldBonus = equipGoldBonus + (bondBonus.gold_bonus || 0);
 
   let expGained = 0;
-  let drops = {};
+  let drops: ResourceAmounts = {};
   let intimacyChange = 0;
   let loyaltyChange = 0;
-  let moodChange = null;
+  let moodChange: string | null = null;
 
   if (winner === 'player') {
     const [minExp, maxExp] = boss.expReward;
@@ -177,10 +179,12 @@ export function settleBossBattle(pet, resources, boss, winner, opts = {}) {
 /**
  * 根据 dropTable 随机掉落
  */
-export function rollDropTable(dropTable) {
+export function rollDropTable(dropTable: DropTable | null | undefined): ResourceAmounts {
   if (!dropTable) return {};
-  const result = {};
-  for (const [key, [min, max]] of Object.entries(dropTable)) {
+  const result: ResourceAmounts = {};
+  for (const [key, range] of Object.entries(dropTable)) {
+    if (!range) continue;
+    const [min, max] = range;
     const amount = randInt(min, max);
     if (amount > 0) result[key] = amount;
   }

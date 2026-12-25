@@ -1,7 +1,22 @@
 import { isZh, t } from '../../i18n/index.js';
 import { getDisplayUnitName } from '../../i18n/displayUnits.js';
+import type { SkillDefinition } from '../../types/battle.js';
 
-const WARP_BATTLE_VOICES = {
+interface VoiceActor {
+  speciesId?: string;
+  name?: string;
+  __warpBattleVoiceCounters?: Record<string, number>;
+}
+
+interface BattleVoiceSet {
+  ultimateActivate?: string;
+  ultimateCast?: string;
+  skill: string[];
+  technique?: string;
+  victory?: string;
+}
+
+const WARP_BATTLE_VOICES: Record<string, BattleVoiceSet> = {
   warp_jingyuan: {
     ultimateActivate: '该出奇兵了。',
     ultimateCast: '煌煌威灵，遵吾敕命。斩无赦！',
@@ -60,12 +75,12 @@ const WARP_BATTLE_VOICES = {
   },
 };
 
-function getWarpVoiceSet(actor) {
+function getWarpVoiceSet(actor: VoiceActor | null | undefined): BattleVoiceSet | null {
   if (!actor?.speciesId) return null;
   return WARP_BATTLE_VOICES[actor.speciesId] || null;
 }
 
-function nextRotatingLine(actor, key, candidates) {
+function nextRotatingLine(actor: VoiceActor, key: string, candidates: string[]): string | null {
   if (!Array.isArray(candidates) || candidates.length === 0) return null;
   if (candidates.length === 1) return candidates[0];
   const counters = actor.__warpBattleVoiceCounters || (actor.__warpBattleVoiceCounters = {});
@@ -74,15 +89,15 @@ function nextRotatingLine(actor, key, candidates) {
   return candidates[index % candidates.length];
 }
 
-function enNote(key) {
+function enNote(key: string): string {
   return isZh() ? '' : ` ${t(key)}`;
 }
 
-function actorLabel(actor) {
+function actorLabel(actor: VoiceActor): string {
   return getDisplayUnitName(actor);
 }
 
-export function getWarpSkillVoiceLines(actor, skillId, skill) {
+export function getWarpSkillVoiceLines(actor: VoiceActor, skillId: string | undefined, skill: SkillDefinition | null | undefined): string[] {
   const voices = getWarpVoiceSet(actor);
   if (!voices || !skill) return [];
 
@@ -109,13 +124,13 @@ export function getWarpSkillVoiceLines(actor, skillId, skill) {
   return line ? [`【战技喊话】${actorLabel(actor)}：${line}${enNote('battle.voice.suffix.skill')}`] : [];
 }
 
-export function getWarpTechniqueCallout(combatants = []) {
+export function getWarpTechniqueCallout(combatants: VoiceActor[] = []): string | null {
   const actor = combatants.find(unit => getWarpVoiceSet(unit)?.technique);
   if (!actor) return null;
-  return `【秘技喊话】${actorLabel(actor)}：${getWarpVoiceSet(actor).technique}${enNote('battle.voice.suffix.tech')}`;
+  return `【秘技喊话】${actorLabel(actor)}：${getWarpVoiceSet(actor)?.technique}${enNote('battle.voice.suffix.tech')}`;
 }
 
-export function getWarpVictoryCallouts(combatants = []) {
+export function getWarpVictoryCallouts(combatants: VoiceActor[] = []): string[] {
   const seen = new Set();
   return combatants
     .filter(unit => {
@@ -124,9 +139,9 @@ export function getWarpVictoryCallouts(combatants = []) {
       seen.add(unit.speciesId);
       return true;
     })
-    .map(unit => `【战斗胜利】${actorLabel(unit)}：${getWarpVoiceSet(unit).victory}${enNote('battle.voice.suffix.victory')}`);
+    .map(unit => `【战斗胜利】${actorLabel(unit)}：${getWarpVoiceSet(unit)?.victory}${enNote('battle.voice.suffix.victory')}`);
 }
 
-export function getWarpUltimateCallout(actor, skill) {
+export function getWarpUltimateCallout(actor: VoiceActor, skill: SkillDefinition | null | undefined): string | null {
   return getWarpSkillVoiceLines(actor, skill?.id, skill)[1] || null;
 }

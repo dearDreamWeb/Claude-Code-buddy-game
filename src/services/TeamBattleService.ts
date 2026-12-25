@@ -15,26 +15,28 @@ import { applyTeamCarryState } from './teamBattleCarry.js';
 import { createBattleResourceContext } from '../core/battleResourceContext.js';
 import { applyBattleTechnique } from '../core/battleTechnique.js';
 import { t } from '../i18n/index.js';
+import type { BattleEnemy, BattleRenderer, BossTemplate, Combatant, EnemyEncounterTemplate, TeamBattleStartOptions } from '../types/battle.js';
+import type { Pet, Resources } from '../types/game.js';
 
 const MAX_FRONT_ENEMIES = 5;
 const RARE_ENCOUNTER_CHANCE = 0.05;
 
-function getStaminaCost(battleType) {
+function getStaminaCost(battleType: string): number {
   return battleType === 'elite' ? ELITE_STAMINA_COST : BATTLE_STAMINA_COST;
 }
 
-function getReferenceLevel(teamPets) {
+function getReferenceLevel(teamPets: readonly Pet[]): number {
   const levels = teamPets.map(pet => calcLevelFromExpForPet(pet).level);
   return Math.max(...levels, 1);
 }
 
-function getEnemyCount(teamSize, battleType) {
+function getEnemyCount(teamSize: number, battleType: string): number {
   if (battleType === 'training') return randInt(Math.max(2, teamSize - 1), Math.max(2, teamSize));
   if (battleType === 'elite') return randInt(Math.max(3, teamSize), Math.min(6, teamSize + 2));
   return randInt(Math.max(2, teamSize), Math.min(5, teamSize + 1));
 }
 
-function createEnemy(template, level, battleType, index) {
+function createEnemy(template: EnemyEncounterTemplate, level: number, battleType: string, index: number): BattleEnemy {
   const [minLv, maxLv] = template.levelRange;
   const enemyLevel = battleType === 'training'
     ? Math.max(1, Math.min(maxLv, Math.max(minLv, level - randInt(4, 8))))
@@ -50,11 +52,11 @@ function createEnemy(template, level, battleType, index) {
   };
 }
 
-function buildEnemyWave(level, battleType, teamSize) {
+function buildEnemyWave(level: number, battleType: string, teamSize: number): { enemies: BattleEnemy[]; isRareEncounter: boolean } {
   const isTraining = battleType === 'training';
   const isElite = battleType === 'elite';
   const enemyCount = getEnemyCount(teamSize, battleType);
-  let rareTemplate = null;
+  let rareTemplate: EnemyEncounterTemplate | undefined;
 
   if (!isTraining && !isElite && chance(RARE_ENCOUNTER_CHANCE)) {
     const rareCandidates = getRareEncounterForLevel(level);
@@ -69,15 +71,15 @@ function buildEnemyWave(level, battleType, teamSize) {
 
   if (!baseCandidates?.length) return { enemies: [], isRareEncounter: false };
 
-  const enemies = [];
+  const enemies: BattleEnemy[] = [];
   for (let i = 0; i < enemyCount; i++) {
     const template = i === 0 && rareTemplate ? rareTemplate : pickRandom(baseCandidates);
-    enemies.push(createEnemy(template, level, battleType, i));
+    if (template) enemies.push(createEnemy(template, level, battleType, i));
   }
   return { enemies, isRareEncounter: Boolean(rareTemplate) };
 }
 
-function buildOpeningLogs(combatant) {
+function buildOpeningLogs(combatant: Combatant): string[] {
   const logs = [];
   if (combatant.awakeningPassive === 'battle_shield') {
     const shieldAmt = Math.max(1, Math.floor(combatant.maxHp * 0.15));
@@ -87,20 +89,20 @@ function buildOpeningLogs(combatant) {
   if (combatant.specializationBonuses?.startingMp) {
     logs.push(t('battle.svc.specMp', { name: combatant.name, n: combatant.specializationBonuses.startingMp }));
   }
-  if (combatant.awakeningPassive === 'chain_momentum' && combatant.chainMomentumBonus > 0) {
+  if (combatant.awakeningPassive === 'chain_momentum' && (combatant.chainMomentumBonus || 0) > 0) {
     logs.push(t('battle.svc.chainMom', {
       name: combatant.name,
-      p: (combatant.chainMomentumBonus * 100).toFixed(0),
+      p: ((combatant.chainMomentumBonus || 0) * 100).toFixed(0),
     }));
   }
   return logs;
 }
 
-export function startTeamBattle(teamPets, resources, battleType = 'wild', options = {}) {
+export function startTeamBattle(teamPets: Pet[], resources: Resources, battleType = 'wild', options: TeamBattleStartOptions = {}) {
   const staminaCost = options.staminaCostOverride ?? getStaminaCost(battleType);
   if (!options.skipStaminaCheck) {
     if (!ResourceService.hasEnough(resources, { stamina: staminaCost })) {
-      return { success: false, message: t('battle.svc.stamina', { n: staminaCost }) };
+      return { success: false as const, message: t('battle.svc.stamina', { n: staminaCost }) };
     }
   }
 
@@ -113,7 +115,7 @@ export function startTeamBattle(teamPets, resources, battleType = 'wild', option
     enemies = wave.enemies;
     isRareEncounter = wave.isRareEncounter;
   }
-  if (enemies.length === 0) return { success: false, message: t('battle.svc.noOpponent') };
+  if (enemies.length === 0) return { success: false as const, message: t('battle.svc.noOpponent') };
 
   const chainRound = options.chainRound || 1;
   const playerCombatants = teamPets.map(pet => {
@@ -149,7 +151,7 @@ export function startTeamBattle(teamPets, resources, battleType = 'wild', option
   }
 
   return {
-    success: true,
+    success: true as const,
     enemies,
     playerCombatants,
     enemyFrontline,
@@ -160,17 +162,17 @@ export function startTeamBattle(teamPets, resources, battleType = 'wild', option
   };
 }
 
-export async function runTeamBattle(playerCombatants, enemyFrontline, enemyReserve, onTurn = null, options = {}) {
+export async function runTeamBattle(playerCombatants: Combatant[], enemyFrontline: Combatant[], enemyReserve: Combatant[], onTurn: BattleRenderer | null = null, options: Parameters<typeof _runTeamBattle>[4] = {}) {
   return _runTeamBattle(playerCombatants, enemyFrontline, enemyReserve, onTurn, { maxFrontEnemies: MAX_FRONT_ENEMIES, ...options });
 }
 
 /**
  * 编队 vs 单体 Boss（前台 1，多阶段机制沿用单 Boss 逻辑）
  */
-export function startTeamBossBattle(teamPets, resources, bossTemplate, playerLevel, options = {}) {
+export function startTeamBossBattle(teamPets: Pet[], resources: Resources, bossTemplate: BossTemplate, playerLevel: number, options: TeamBattleStartOptions = {}) {
   if (!options.skipStaminaCheck) {
     if (!ResourceService.hasEnough(resources, { stamina: BOSS_STAMINA_COST })) {
-      return { success: false, message: t('battle.svc.staminaBoss', { n: BOSS_STAMINA_COST }) };
+      return { success: false as const, message: t('battle.svc.staminaBoss', { n: BOSS_STAMINA_COST }) };
     }
   }
 
@@ -205,7 +207,7 @@ export function startTeamBossBattle(teamPets, resources, bossTemplate, playerLev
   }
 
   return {
-    success: true,
+    success: true as const,
     enemy,
     playerCombatants,
     enemyFrontline: [bossCombatant],

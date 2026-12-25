@@ -2,11 +2,13 @@
  * 连战编队状态：跨场次继承 HP/MP 与开场连战回复
  */
 
-export function applyTeamCarryState(playerCombatants, carryState, chainRound, startLogs = []) {
+import type { BattleParticipation, Combatant, TeamCarryState } from '../types/battle.js';
+
+export function applyTeamCarryState(playerCombatants: Combatant[], carryState: TeamCarryState | null | undefined, chainRound: number, startLogs: string[] = []): void {
   if (!carryState || !playerCombatants?.length) return;
 
   for (const c of playerCombatants) {
-    const st = carryState[c.entityId];
+    const st = carryState[c.entityId ?? 'undefined'];
     if (!st) continue;
     c.currentHp = Math.max(0, Math.min(c.maxHp, st.currentHp ?? c.maxHp));
     c.currentMp = Math.max(0, Math.min(c.maxMp, st.currentMp ?? c.currentMp));
@@ -27,19 +29,19 @@ export function applyTeamCarryState(playerCombatants, carryState, chainRound, st
   }
 }
 
-export function snapshotTeamCarry(playerCombatants) {
-  const carry = {};
+export function snapshotTeamCarry(playerCombatants: Combatant[]): TeamCarryState {
+  const carry: TeamCarryState = {};
   for (const c of playerCombatants) {
-    carry[c.entityId] = { currentHp: c.currentHp, currentMp: c.currentMp };
+    carry[c.entityId ?? 'undefined'] = { currentHp: c.currentHp, currentMp: c.currentMp };
   }
   return carry;
 }
 
 /** 结算用：参战存活 / 力竭 */
-export function snapshotParticipation(playerCombatants) {
-  const o = {};
+export function snapshotParticipation(playerCombatants: Combatant[]): BattleParticipation {
+  const o: BattleParticipation = {};
   for (const c of playerCombatants) {
-    o[c.entityId] = c.currentHp > 0 ? 'alive' : 'fainted';
+    o[c.entityId ?? 'undefined'] = c.currentHp > 0 ? 'alive' : 'fainted';
   }
   return o;
 }

@@ -28,7 +28,7 @@ export const zhOnboarding = {
   'onboarding.guide.stage2.boss': 'Boss 挑战',
   'onboarding.guide.stage2.bossDesc': '每日/周本/等级 Boss，丰厚奖励',
   'onboarding.guide.stage2.line7': '战斗采用回合制，技能有元素属性，利用克制关系可以造成更高伤害。',
-  'onboarding.guide.stage2.line8': '火克风，风克雷，雷克水，水克火；光暗互克。',
+  'onboarding.guide.stage2.line8': '七属性：物理、火、冰、雷、风、量子、虚数。火→风→雷→冰→火，量子与虚数互克；物理独立。命中敌方弱点可削韧并触发击破。',
 
   'onboarding.guide.stage3.title': '🏛️ 副本系统',
   'onboarding.guide.stage3.line1': '副本是装备和材料的核心产出来源，分 T1-T10 难度。',
@@ -53,7 +53,7 @@ export const zhOnboarding = {
   'onboarding.guide.stage4.trace': '行迹',
   'onboarding.guide.stage4.traceDesc': '升级战技/终结技等节点与切换专精，消耗技能书与金币',
   'onboarding.guide.stage4.enhance': '强化',
-  'onboarding.guide.stage4.enhanceDesc': '遗器消耗遗器尘埃与金币；光锥可强化至 +10',
+  'onboarding.guide.stage4.enhanceDesc': '遗器消耗遗器尘埃与金币，五星最高 +15；光锥 Lv.1–80，需在等级上限时晋阶',
   'onboarding.guide.stage4.line7': '在「宠物/角色管理」里三项入口并列，便于直接养成。',
 
   'onboarding.guide.stage5.title': '🛒 商店与资源',
@@ -82,5 +82,5 @@ export const zhOnboarding = {
   'onboarding.guide.stage6.offlineDesc': '离线期间自动积累经验和金币（最长 8 小时）',
   'onboarding.guide.stage6.mail': '邮箱',
   'onboarding.guide.stage6.mailDesc': '查收系统补偿和活动奖励',
-  'onboarding.guide.stage6.line7': '所有每日内容在凌晨 4:00 重置，周本在每周一 4:00 重置。',
+  'onboarding.guide.stage6.line7': '签到、首次行为奖励和每日战斗任务在 0:00 重置；每日 Boss、祈福和神秘商人在 4:00 重置，周本在每周一 4:00 重置。',
 };

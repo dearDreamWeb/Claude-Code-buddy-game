@@ -46,7 +46,7 @@ export const ELEMENT_DISPLAY_NAMES_EN = {
 
 export function getElementLabel(element: string): string {
   const labelMap: Record<string, string> = getLang() === 'en' ? ELEMENT_DISPLAY_NAMES_EN : ELEMENT_DISPLAY_NAMES;
-  return labelMap[element] || element;
+  return labelMap[element] ? labelMap[migrateElement(element)] : element;
 }
 
 export const ELEMENT_COLORS = {

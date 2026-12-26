@@ -3,7 +3,8 @@
  */
 
 import { OFFLINE_REWARD_CAP_HOURS, MOOD_MULTIPLIER } from '../config/game.config.js';
-import { now, formatDuration } from '../utils/time.js';
+import { now, formatDurationLocalized } from '../utils/time.js';
+import { t } from '../i18n/index.js';
 import { addExpForPet, calcLevelFromExpForPet } from '../core/experience.js';
 import { chance } from '../utils/random.js';
 import { calcPlayerOfflineExp } from './PlayerProgressionService.js';
@@ -67,7 +68,7 @@ export class OfflineRewardService {
     const moodMult = moodMultipliers[pet.mood] || 1.0;
 
     // 天赋加成
-    const idleTalent = pet.talents?.find(t => t.id === 'idle_bonus');
+    const idleTalent = pet.talents?.find(talent => talent.id === 'idle_bonus');
     const talentMult = idleTalent ? 1 + idleTalent.value : 1.0;
 
     const totalMult = rarityMult * moodMult * talentMult;
@@ -106,15 +107,15 @@ export class OfflineRewardService {
    * 格式化收益展示文本
    */
   static formatRewards(rewards: OfflineRewards | null): string {
-    if (!rewards) return '离线时间太短，没有收益';
+    if (!rewards) return t('common.offlineShort');
     const lines = [
-      `离线时长：${formatDuration(rewards.offlineHours * 3600 * 1000)}${rewards.cappedAt ? `（已达上限 ${OFFLINE_REWARD_CAP_HOURS} 小时）` : ''}`,
-      `经验：+${rewards.exp}`,
-      `开拓者经验：+${rewards.playerExp || 0}`,
-      `金币：+${rewards.gold}`,
+      t('offline.duration', { duration: formatDurationLocalized(rewards.offlineHours * 3600 * 1000), cap: rewards.cappedAt ? t('offline.cap', { hours: OFFLINE_REWARD_CAP_HOURS }) : '' }),
+      t('offline.exp', { n: rewards.exp }),
+      t('offline.playerExp', { n: rewards.playerExp || 0 }),
+      t('offline.resource', { name: t('res.gold'), n: rewards.gold }),
     ];
-    if (rewards.food > 0) lines.push(`食物：+${rewards.food}`);
-    if (rewards.crystals > 0) lines.push(`星琼：+${rewards.crystals} ✨`);
+    if (rewards.food > 0) lines.push(t('offline.resource', { name: t('res.food'), n: rewards.food }));
+    if (rewards.crystals > 0) lines.push(`${t('offline.resource', { name: t('res.crystals'), n: rewards.crystals })} ✨`);
     return lines.join('\n');
   }
 }

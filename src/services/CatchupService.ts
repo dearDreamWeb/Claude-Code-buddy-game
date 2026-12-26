@@ -6,6 +6,7 @@ import { todayStr } from '../utils/time.js';
 import { ResourceService } from './ResourceService.js';
 import { calcLevelFromExpForPet } from '../core/experience.js';
 import type { ResourceAmounts, SaveData } from '../types/game.js';
+import { t } from '../i18n/index.js';
 
 const MIN_ABSENT_DAYS = 7;
 const MAX_ABSENT_DAYS = 30;
@@ -66,12 +67,12 @@ export class CatchupService {
 
   static formatRewards(rewards: ResourceAmounts): string {
     const lines = [];
-    if (rewards.gold) lines.push(`💰 金币 ×${rewards.gold}`);
-    if (rewards.food) lines.push(`🍖 食物 ×${rewards.food}`);
-    if (rewards.trainingTickets) lines.push(`📋 训练券 ×${rewards.trainingTickets}`);
-    if (rewards.potions) lines.push(`🧪 体力药剂 ×${rewards.potions}`);
-    if (rewards.crystals) lines.push(`💎 星琼 ×${rewards.crystals}`);
-    if (rewards.skillBooks) lines.push(`📖 技能书 ×${rewards.skillBooks}`);
+    if (rewards.gold) lines.push(`💰 ${t('res.gold')} ×${rewards.gold}`);
+    if (rewards.food) lines.push(`🍖 ${t('res.food')} ×${rewards.food}`);
+    if (rewards.trainingTickets) lines.push(`📋 ${t('res.trainingTickets')} ×${rewards.trainingTickets}`);
+    if (rewards.potions) lines.push(`🧪 ${t('res.potions')} ×${rewards.potions}`);
+    if (rewards.crystals) lines.push(`💎 ${t('res.crystals')} ×${rewards.crystals}`);
+    if (rewards.skillBooks) lines.push(`📖 ${t('res.skillBooks')} ×${rewards.skillBooks}`);
     return lines.join('\n');
   }
 }

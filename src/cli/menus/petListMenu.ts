@@ -17,6 +17,7 @@ import { showLightConeMenu } from '../../ui/lightConeMenu.js';
 import { showBuildMenu } from './buildMenu.js';
 import { getTeamSlotIndex } from '../../services/TeamService.js';
 import { t } from '../../i18n/index.js';
+import { getDisplayUnitName } from '../../i18n/displayUnits.js';
 
 const RARITY_ORDER: Record<string, number> = { common: 0, rare: 1, sr: 2, epic: 3, legendary: 4, mythic: 5 };
 
@@ -97,9 +98,9 @@ async function renderPetList(saveData: SaveData) {
     const title = getPetPrimaryTitle(pet);
     const titleMark = title ? chalk.yellow(` [${title}]`) : '';
     return {
-      name: `${chalk.cyan(pet.name.padEnd(8))}  Lv.${chalk.yellow(String(level).padStart(3))}  ${colorPetRarity(pet).padEnd(12)}  ${colorElement(pet.element).padEnd(8)}  ${t('petList.intimacyLabel')}${chalk.magenta(pet.intimacy || 0)}${slotMark}${activeMark}${awakenMark}${btMark}${titleMark}`,
+      name: `${chalk.cyan(getDisplayUnitName(pet).padEnd(8))}  Lv.${chalk.yellow(String(level).padStart(3))}  ${colorPetRarity(pet).padEnd(12)}  ${colorElement(pet.element).padEnd(8)}  ${t('petList.intimacyLabel')}${chalk.magenta(pet.intimacy || 0)}${slotMark}${activeMark}${awakenMark}${btMark}${titleMark}`,
       value: pet.id,
-      short: pet.name,
+      short: getDisplayUnitName(pet),
     };
   });
 
@@ -135,7 +136,7 @@ async function renderPetList(saveData: SaveData) {
   const { sub } = await inquirer.prompt([{
     type: 'list',
     name: 'sub',
-    message: chalk.bold(t('petList.selectedPrompt', { name: selected.name })),
+    message: chalk.bold(t('petList.selectedPrompt', { name: getDisplayUnitName(selected) })),
     choices: subChoices,
     pageSize: 10,
   }]);
@@ -163,13 +164,13 @@ async function renderPetList(saveData: SaveData) {
     const { confirm } = await inquirer.prompt([{
       type: 'confirm',
       name: 'confirm',
-      message: t('petList.switchConfirm', { name: chalk.cyan(selected.name) }),
+      message: t('petList.switchConfirm', { name: chalk.cyan(getDisplayUnitName(selected)) }),
       default: true,
     }]);
     if (!confirm) return { switched: false };
     return {
       switched: true,
-      petName: selected.name,
+      petName: getDisplayUnitName(selected),
       saveData: { ...saveData, activePetId: selected.id },
     };
   }
@@ -267,7 +268,7 @@ function sortPets(pets: Pet[], sortBy: string) {
     case 'intimacy':
       return pets.sort((a, b) => (b.intimacy || 0) - (a.intimacy || 0));
     case 'name':
-      return pets.sort((a, b) => a.name.localeCompare(b.name));
+      return pets.sort((a, b) => getDisplayUnitName(a).localeCompare(getDisplayUnitName(b)));
     default:
       return pets;
   }

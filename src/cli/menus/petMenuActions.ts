@@ -27,7 +27,7 @@ export async function handleFeed(saveData: SaveData, pet: Pet) {
 
   console.log(chalk.cyan(`\n${result.message}`));
   console.log(chalk.gray(`  ${t('petAction.expGain', { exp: result.expGained, intimacy: result.intimacyGained })}`));
-  if (result.moodChange) console.log(chalk.yellow(`  ${t('petAction.moodChange', { mood: result.moodChange })}`));
+  if (result.moodChange) console.log(chalk.yellow(`  ${t('petAction.moodChange', { mood: t(`mood.${result.moodChange}`) })}`));
   if (result.leveledUp) printLevelUp(pet.name, result.oldLevel, result.newLevel);
 
   const dailyResult = DailyService.markFirstAction(saveData.daily, 'firstFeed');

@@ -5,6 +5,7 @@
 import { getAllPetTemplates, PET_TEMPLATES } from '../config/pets.config.js';
 import { ENEMY_TEMPLATES } from '../config/enemies.config.js';
 import { DAILY_BOSS_POOL, WEEKLY_BOSS_POOL, LEVEL_BOSSES } from '../config/boss.config.js';
+import { t as translate } from '../i18n/index.js';
 
 import type { Pet, ResourceAmounts } from '../types/game.js';
 
@@ -125,7 +126,7 @@ const TITLES = [
 ];
 
 export function getPetTitles(pet: Pet) {
-  return TITLES.filter(t => t.check(pet)).slice(0, 3).map(t => t.label);
+  return TITLES.filter(t => t.check(pet)).slice(0, 3).map(t => translate(`petTitle.${t.id}`));
 }
 
 export function getPetPrimaryTitle(pet: Pet) {

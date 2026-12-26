@@ -10,13 +10,15 @@ import { colorPetRarity, colorElement } from './display.js';
 import { getSeriesLabel, getUnitSubLabel } from '../utils/seriesLabel.js';
 import { MAIN_MENU_SIGNAL, isMainMenuSignal, mainMenuChoice } from './menuUtils.js';
 import { getTeamSlotIndex } from '../services/TeamService.js';
+import { t } from '../i18n/index.js';
+import { getDisplayUnitName } from '../i18n/displayUnits.js';
 
 /**
  * @returns {Promise<string|null|symbol>} petId | null 取消 | MAIN_MENU_SIGNAL
  */
 import type { SaveData } from '../types/game.js';
 
-export async function promptTargetPetForBuild(saveData: SaveData, message = chalk.bold('选择目标宠物/角色：')) {
+export async function promptTargetPetForBuild(saveData: SaveData, message = chalk.bold(t('petTarget.prompt'))) {
   const pets = saveData.pets || [];
   if (pets.length === 0) return null;
 
@@ -27,13 +29,13 @@ export async function promptTargetPetForBuild(saveData: SaveData, message = chal
     const subLabel = getUnitSubLabel(p, tpl);
     const isLeader = p.id === saveData.activePetId;
     const slotIdx = getTeamSlotIndex(saveData.team, p.id);
-    const mark = isLeader ? chalk.green(' ★主控') : (slotIdx >= 0 ? chalk.cyan(` ·编队#${slotIdx + 1}`) : '');
+    const mark = isLeader ? chalk.green(t('petTarget.leader')) : (slotIdx >= 0 ? chalk.cyan(t('petTarget.slot', { n: slotIdx + 1 })) : '');
     return {
-      name: `${chalk.bold(p.name)}  Lv.${level}  ${colorPetRarity(p)}  ${colorElement(p.element)}  ${chalk.gray(`${series}${subLabel ? ` · ${subLabel}` : ''}`)}${mark}`,
+      name: `${chalk.bold(getDisplayUnitName(p))}  Lv.${level}  ${colorPetRarity(p)}  ${colorElement(p.element)}  ${chalk.gray(`${series}${subLabel ? ` · ${subLabel}` : ''}`)}${mark}`,
       value: p.id,
     };
   });
-  choices.push({ name: '← 取消', value: '_cancel' });
+  choices.push({ name: `← ${t('common.cancel')}`, value: '_cancel' });
   choices.push(mainMenuChoice());
 
   const { id } = await inquirer.prompt<{ id: string }>([{

@@ -93,7 +93,7 @@ export const HELP_TOPICS_EN = {
         'Traces: skill/ult nodes; costs books and gold. Spec at Lv.40: balanced, burst, sustain, control, tempo.',
       ]},
       { subtitle: 'Mail & codes', lines: [
-        'System mail: one-time per save (see in-game). Redeem codes in Settings. Codes listed in README.user.',
+        'System mail: one-time per save (see in-game). Redeem codes in Settings. Codes are listed in README.md.',
       ]},
       { subtitle: 'Return & tools', lines: [
         '7+ days away: return bundle on login. Help, stats, saves, and codex are on the main menu.',
@@ -110,7 +110,7 @@ export const HELP_TOPICS_EN = {
         'Relic Cavern T1–10, Light-Cone tower T1–10, mat dungeons, infinite tower, rotating event dungeons.',
       ]},
       { subtitle: 'Elements', lines: [
-        '7 types: Physical, Fire, Ice, Thunder, Wind, Quantum, Imaginary. Advantage ×1.5, disadvantage ×0.67.',
+        'Seven elements: Physical, Fire, Ice, Lightning, Wind, Quantum, Imaginary. Fire → Wind → Lightning → Ice → Fire; Quantum ↔ Imaginary; Physical is independent. Advantage ×1.5, disadvantage ×0.67.',
       ]},
       { subtitle: 'Toughness & break', lines: [
         'Weakness types reduce toughness; break deals extra damage and delay; effects depend on element.',
@@ -134,7 +134,7 @@ export const HELP_TOPICS_EN = {
         '6 slots, 2pc/4pc sets, enhance with dust + gold, dismantle for dust.',
       ]},
       { subtitle: 'Light cones', lines: [
-        'One per pet; from tower, forge, or exchange; enhance Lv.1–80.',
+        'One per pet; from tower, forge, or exchange. Level from Lv.1 to 80; ascend at Lv.20/30/40/50/60/70 to raise the cap.',
       ]},
       { subtitle: 'Traces', lines: [
         'Upgrade nodes in pet menu; spec switch and build hints available.',
@@ -147,8 +147,11 @@ export const HELP_TOPICS_EN = {
   reset: {
     title: 'Reset rules',
     sections: [
-      { subtitle: 'Daily (4:00)', lines: [
-        'Check-in, first chat/feed/train, daily battle task, daily boss, fortune, mystery merchant.',
+      { subtitle: 'Daily (midnight)', lines: [
+        'Check-in, first chat/feed/train, daily battle task.',
+      ]},
+      { subtitle: 'Daily (04:00)', lines: [
+        'Daily boss, Fortune and Mysterious Merchant.',
       ]},
       { subtitle: 'Weekly (Mon 4:00)', lines: [
         'Weekly boss attempts, challenge weekly board, event dungeon rotation & attempts.',

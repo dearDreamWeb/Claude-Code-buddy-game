@@ -15,6 +15,7 @@ import { ResourceService } from './ResourceService.js';
 import { breakthrough } from './BreakthroughService.js';
 import { EXP_PER_TRAVELER_GUIDE, EXP_PER_CHARACTER_MATERIAL } from '../config/growthMaterials.config.js';
 import type { Pet, Player, Resources } from '../types/game.js';
+import { t } from '../i18n/index.js';
 
 export type GrowthMode = 'plus1' | 'plus10' | 'materialCap' | 'maxLevel';
 
@@ -96,7 +97,7 @@ export function applyPetGrowthMode(pet: Pet, resources: Resources, mode: GrowthM
   let r = { ...resources };
   if ((r.characterMaterials || 0) <= 0) {
     return {
-      pet: syncPetLevel(p), resources: r, usedMats: 0, hitStepLimit: false, message: '凝缩以太不足',
+        pet: syncPetLevel(p), resources: r, usedMats: 0, hitStepLimit: false, message: t('growth.aetherShort'),
     };
   }
 
@@ -149,6 +150,6 @@ export function applyPetGrowthMode(pet: Pet, resources: Resources, mode: GrowthM
     resources: r,
     usedMats,
     hitStepLimit,
-    message: hitStepLimit ? '升级步数已达安全上限（数据异常或材料极多）；已停止，可再试一次' : undefined,
+    message: hitStepLimit ? t('growth.stepLimit') : undefined,
   };
 }

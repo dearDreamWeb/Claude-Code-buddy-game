@@ -115,7 +115,7 @@ export function printPetCard(pet: Pet, options: { showAscii?: boolean } = {}) {
   const progressBar = makeProgressBar(progress, 20);
 
   const lines = [
-    `${chalk.bold(t('display.name'))}: ${chalk.cyan(getDisplayUnitName(pet))}  ${chalk.gray(`(${template.name})`)}`,
+    `${chalk.bold(t('display.name'))}: ${chalk.cyan(getDisplayUnitName(pet))}  ${chalk.gray(`(${getDisplayUnitName(template)})`)}`,
     `${chalk.bold(t('display.path'))}: ${chalk.magenta(getPathLabel(pathId))}`,
     `${chalk.bold(t('display.rarity'))}: ${colorPetRarity(pet)}  ${chalk.bold(t('display.element'))}: ${colorElement(pet.element)}`,
     `${chalk.bold(t('display.level'))}: ${chalk.yellow(`Lv.${level}`)}  ${chalk.gray(`${currentExp}/${neededExp === Infinity ? 'MAX' : neededExp} EXP`)}`,
@@ -129,7 +129,13 @@ export function printPetCard(pet: Pet, options: { showAscii?: boolean } = {}) {
     `${t('display.critRate')}: ${chalk.hex('#FF69B4')(stats.crit + '%')}  ${t('display.critDmg')}: ${chalk.hex('#FF8C00')(stats.critDmg + '%')}`,
     '',
     chalk.bold(t('display.talentsTitle')),
-    pet.talents?.map(talent => `  · ${chalk.cyan(talent.name)}: ${chalk.gray(talent.description)}`).join('\n') || `  ${t('display.none')}`,
+    pet.talents?.map(talent => {
+      const nameKey = `talent.${talent.id}.name`;
+      const descKey = `talent.${talent.id}.desc`;
+      const name = t(nameKey);
+      const description = t(descKey, { n: Math.round(talent.value * 100) });
+      return `  · ${chalk.cyan(name === nameKey ? talent.name : name)}: ${chalk.gray(description === descKey ? talent.description : description)}`;
+    }).join('\n') || `  ${t('display.none')}`,
   ];
 
   console.log(boxen(lines.join('\n'), {

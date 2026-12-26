@@ -55,7 +55,12 @@ function formatTime(s: string) {
  * 将行情字段数组渲染为终端字符串（buddy 风格）
  */
 export function renderStock(parts: string[]) {
-  const change = parseFloat(parts[31]);
+  const textField = (index: number) => parts[index]?.trim() || '—';
+  const numberField = (index: number, suffix = '') => {
+    const value = parts[index]?.trim();
+    return value && Number.isFinite(Number(value)) ? `${value}${suffix}` : '—';
+  };
+  const change = Number(numberField(31));
   const isUp   = change > 0;
   const isDown = change < 0;
   const color  = isUp ? UP : isDown ? DOWN : chalk.white;
@@ -64,8 +69,8 @@ export function renderStock(parts: string[]) {
 
   // 1. 标题卡片
   const header = [
-    `${chalk.bold.yellow(parts[1])}  ${DIM('(' + parts[2] + ')')}`,
-    `${color.bold('当前  ' + parts[3])}   ${color((isUp ? '+' : '') + parts[31] + '  (' + parts[32] + '%)')}`,
+    `${chalk.bold.yellow(textField(1))}  ${DIM('(' + textField(2) + ')')}`,
+    `${color.bold('当前  ' + numberField(3))}   ${color((isUp ? '+' : '') + numberField(31) + '  (' + numberField(32, '%') + ')')}`,
     `${DIM('更新：' + formatTime(parts[30]))}`,
   ].join('\n');
 
@@ -82,26 +87,27 @@ export function renderStock(parts: string[]) {
     style: { 'padding-left': 2, 'padding-right': 2 },
   });
   infoTable.push(
-    [DIM('今开'), parts[5],              DIM('最高'),   UP(parts[33])],
-    [DIM('昨收'), parts[4],              DIM('最低'),   DOWN(parts[34])],
-    [DIM('成交量'), parts[6] + ' 手',   DIM('成交额'), parts[37] + ' 万'],
-    [DIM('涨停'), UP(parts[47] || '—'), DIM('跌停'),   DOWN(parts[48] || '—')],
-    [DIM('换手率'), parts[38] + '%',    DIM('振幅'),   parts[43] + '%'],
-    [DIM('总市值'), parts[45] + ' 亿',  DIM('流通市值'), parts[44] + ' 亿'],
-    [DIM('市盈率'), parts[39] || '—',   DIM('市净率'), parts[46] || '—'],
+    [DIM('今开'), numberField(5),              DIM('最高'),   UP(numberField(33))],
+    [DIM('昨收'), numberField(4),              DIM('最低'),   DOWN(numberField(34))],
+    [DIM('成交量'), numberField(6, ' 手'),    DIM('成交额'), numberField(37, ' 万')],
+    [DIM('涨停'), UP(numberField(47)),        DIM('跌停'),   DOWN(numberField(48))],
+    [DIM('换手率'), numberField(38, '%'),     DIM('振幅'),   numberField(43, '%')],
+    [DIM('总市值'), numberField(45, ' 亿'),   DIM('流通市值'), numberField(44, ' 亿')],
+    [DIM('市盈率'), numberField(39),          DIM('市净率'), numberField(46)],
   );
   lines.push(infoTable.toString());
 
   // 3. 五档盘口
   lines.push(`\n ${chalk.bold('📊 盘口五档')}`);
   const volIdxs = [10, 12, 14, 16, 18, 20, 22, 24, 26, 28];
-  const maxV = Math.max(...volIdxs.map(i => parseFloat(parts[i]) || 0), 1);
-  const bar = (label: string, price: string, vol: string, c: typeof UP) =>
-    ` ${LBL(label.padEnd(4))} ${c((price || '—').padEnd(8))} ${c('█'.repeat(Math.round((parseFloat(vol) / maxV) * 20)).padEnd(20, '░'))} ${vol || 0}`;
+  const volume = (index: number) => Math.max(0, Number(numberField(index)) || 0);
+  const maxV = Math.max(...volIdxs.map(volume), 1);
+  const bar = (label: string, priceIndex: number, volumeIndex: number, c: typeof UP) =>
+    ` ${LBL(label.padEnd(4))} ${c(numberField(priceIndex).padEnd(8))} ${c('█'.repeat(Math.round((volume(volumeIndex) / maxV) * 20)).padEnd(20, '░'))} ${numberField(volumeIndex)}`;
 
-  [28, 26, 24, 22, 20].forEach((i, idx) => lines.push(bar(`卖${5 - idx}`, parts[i - 1], parts[i], DOWN)));
+  [28, 26, 24, 22, 20].forEach((i, idx) => lines.push(bar(`卖${5 - idx}`, i - 1, i, DOWN)));
   lines.push(DIM(' ─────────────────────────────────────────'));
-  [9, 11, 13, 15, 17].forEach((i, idx) => lines.push(bar(`买${idx + 1}`, parts[i], parts[i + 1], UP)));
+  [9, 11, 13, 15, 17].forEach((i, idx) => lines.push(bar(`买${idx + 1}`, i, i + 1, UP)));
 
   return lines.join('\n');
 }

@@ -23,6 +23,7 @@ import { calcLevelFromExpForPet } from '../../core/experience.js';
 import { getSeriesLabel } from '../../utils/seriesLabel.js';
 import { getTeamSlotIndex } from '../../services/TeamService.js';
 import { t } from '../../i18n/index.js';
+import { getDisplayUnitName } from '../../i18n/displayUnits.js';
 
 export async function showChatMenu(saveData: SaveData): Promise<import('../menuUtils.js').MenuResult> {
   return withPromptSaveContext(() => saveData, async () => {
@@ -38,11 +39,11 @@ export async function showChatMenu(saveData: SaveData): Promise<import('../menuU
       const slotIdx = getTeamSlotIndex(saveData.team, p.id);
       const slotMark = isLeader ? chalk.green(` ${t('chat.leader')}`) : (slotIdx >= 0 ? chalk.cyan(` ${t('chat.inTeam')}`) : '');
       return {
-        name: `${chalk.bold(p.name)}  Lv.${level}  ${colorPetRarity(p)}  ${colorElement(p.element)}  ${chalk.gray(label)}${slotMark}`,
+        name: `${chalk.bold(getDisplayUnitName(p))}  Lv.${level}  ${colorPetRarity(p)}  ${colorElement(p.element)}  ${chalk.gray(label)}${slotMark}`,
         value: p.id,
       };
     });
-    choices.push({ name: '← 返回', value: 'back' });
+    choices.push({ name: t('common.back'), value: 'back' });
     choices.push(mainMenuChoice());
 
     const { targetId } = await inquirer.prompt([{
@@ -74,7 +75,7 @@ export async function showChatMenu(saveData: SaveData): Promise<import('../menuU
   };
 
   const action = await promptActionMenu(t('chat.methodPrompt'), [
-    { name: isCharacter ? t('chat.talkCharacter', { name: pet.name }) : t('chat.talkPet', { name: pet.name }), value: 'chat' },
+    { name: isCharacter ? t('chat.talkCharacter', { name: getDisplayUnitName(pet) }) : t('chat.talkPet', { name: getDisplayUnitName(pet) }), value: 'chat' },
   ]);
 
   if (isMainMenuSignal(action)) return MAIN_MENU_SIGNAL;

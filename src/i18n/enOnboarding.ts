@@ -28,7 +28,7 @@ export const enOnboarding = {
   'onboarding.guide.stage2.boss': 'Boss Challenge',
   'onboarding.guide.stage2.bossDesc': 'Daily / Weekly / Level Bosses with richer rewards',
   'onboarding.guide.stage2.line7': 'Battles are turn-based. Element matchups increase damage.',
-  'onboarding.guide.stage2.line8': 'Fire counters Wind, Wind counters Lightning, Lightning counters Water, Water counters Fire; Light and Dark counter each other.',
+  'onboarding.guide.stage2.line8': 'Seven elements: Physical, Fire, Ice, Lightning, Wind, Quantum, Imaginary. Fire → Wind → Lightning → Ice → Fire; Quantum and Imaginary counter each other; Physical is independent. Hit enemy weaknesses to reduce Toughness and trigger Break.',
 
   'onboarding.guide.stage3.title': '🏛️ Dungeons',
   'onboarding.guide.stage3.line1': 'Dungeons are the main source of gear and materials, with T1-T10 difficulty.',
@@ -53,7 +53,7 @@ export const enOnboarding = {
   'onboarding.guide.stage4.trace': 'Traces',
   'onboarding.guide.stage4.traceDesc': 'Upgrade skills and specialization nodes with Skill Books and Gold',
   'onboarding.guide.stage4.enhance': 'Enhance',
-  'onboarding.guide.stage4.enhanceDesc': 'Relics consume Relic Dust and Gold; Light Cones can be enhanced to +10',
+  'onboarding.guide.stage4.enhanceDesc': 'Relics use Relic Dust and Gold (5★ up to +15); Light Cones level from Lv.1 to 80, requiring ascension at level caps',
   'onboarding.guide.stage4.line7': 'All three entries are grouped in "Pet/Character Management" for direct raising.',
 
   'onboarding.guide.stage5.title': '🛒 Shops and Resources',
@@ -82,5 +82,5 @@ export const enOnboarding = {
   'onboarding.guide.stage6.offlineDesc': 'Accumulates EXP and Gold while away, capped at 8 hours',
   'onboarding.guide.stage6.mail': 'Mailbox',
   'onboarding.guide.stage6.mailDesc': 'Claim system compensation and event rewards',
-  'onboarding.guide.stage6.line7': 'Daily content resets at 04:00. Weekly bosses reset every Monday at 04:00.',
+  'onboarding.guide.stage6.line7': 'Check-in, first-action rewards and daily battle tasks reset at midnight. Daily bosses, Fortune and the Mysterious Merchant reset at 04:00; weekly bosses reset Monday at 04:00.',
 };

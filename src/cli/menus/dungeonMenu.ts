@@ -10,6 +10,7 @@ import type { MenuResult } from '../menuUtils.js';
 import inquirer from 'inquirer';
 import chalk from 'chalk';
 import { DungeonService, DUNGEON_CONFIGS, DUNGEON_TIERS } from '../../services/DungeonService.js';
+import { getRecommendedDungeonTier } from '../../services/dungeonConfig.js';
 import { getTeamPets } from '../../services/TeamService.js';
 import { getMaxDungeonTierForPlayerLevel } from '../../config/playerUnlocks.js';
 import { printDivider, printError, printLevelUp } from '../display.js';
@@ -124,11 +125,12 @@ async function showDungeonGroupMenu(saveData: SaveData, pet: Pet, petLevel: numb
 
     const playerLv = saveData.player.playerLevel || 1;
     const maxTierByPlayer = getMaxDungeonTierForPlayerLevel(playerLv);
+    const recommendedTier = getRecommendedDungeonTier(petLevel, playerLv);
     const tierChoices = Object.entries(DUNGEON_TIERS).map(([tierKey, cfg]) => {
       const totalStamina = dungeon.staminaCost + cfg.staminaExtra;
       const canAfford = stamina >= totalStamina;
       const tierNum = Number(tierKey);
-      const recommended = petLevel >= cfg.minLevel && (tierNum === 10 || petLevel < (DUNGEON_TIERS[tierNum + 1]?.minLevel ?? 999));
+      const recommended = tierNum === recommendedTier;
       const recMark = recommended ? chalk.green(t('dungeon.recommended')) : '';
       const staminaStr = canAfford
         ? chalk.gray(t('dungeon.staminaOk', { n: totalStamina }))
@@ -136,7 +138,7 @@ async function showDungeonGroupMenu(saveData: SaveData, pet: Pet, petLevel: numb
       const lockedByAccount = tierNum > maxTierByPlayer;
       const lockNote = lockedByAccount ? chalk.red(t('dungeon.tierLockTrail', { max: maxTierByPlayer })) : '';
       return {
-        name: `T${tierNum}  ${cfg.desc}  ${staminaStr}${recMark}${lockNote}`,
+        name: `T${tierNum}  ${t(`dungeon.tier.${tierNum}.desc`)}  ${staminaStr}${recMark}${lockNote}`,
         value: tierNum,
         disabled: !canAfford || lockedByAccount,
       };
@@ -156,7 +158,7 @@ async function showDungeonGroupMenu(saveData: SaveData, pet: Pet, petLevel: numb
 
     const tierCfg = DUNGEON_TIERS[tier];
     const totalStamina = dungeon.staminaCost + tierCfg.staminaExtra;
-    console.log(chalk.gray(`\n${t('dungeon.tierDesc', { desc: tierCfg.desc })}`));
+    console.log(chalk.gray(`\n${t('dungeon.tierDesc', { desc: t(`dungeon.tier.${tier}.desc`) })}`));
     console.log(chalk.gray(t('dungeon.staminaCost', { n: totalStamina })));
 
     const { confirm } = await inquirer.prompt([{ type: 'confirm', name: 'confirm', message: t('dungeon.confirm'), default: true }]);

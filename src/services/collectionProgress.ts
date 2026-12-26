@@ -48,19 +48,24 @@ export function calcCollectionProgress(pets: readonly Pet[], monsterDex: Monster
 }
 
 export function recordMonsterEncounter(monsterDex: MonsterDex = {}, enemy: { id: string; name: string; element: string; level?: number } | null | undefined, won = false, ts = Date.now()): MonsterDex {
-  if (!enemy?.id || !MONSTER_CODEX_MAP[enemy.id]) return monsterDex || {};
-  const current = monsterDex[enemy.id];
+  if (!enemy?.id) return monsterDex || {};
+  // Team and multi-wave encounters use unique instance IDs; the codex tracks
+  // the underlying species so repeated encounters and divine contracts accumulate.
+  const id = enemy.id.replace(/_(?:team|eg|su)_\d+_\d+$/u, '');
+  const template = MONSTER_CODEX_MAP[id];
+  if (!Object.hasOwn(MONSTER_CODEX_MAP, id)) return monsterDex || {};
+  const current = monsterDex[id];
   return {
     ...monsterDex,
-    [enemy.id]: {
-      id: enemy.id, name: enemy.name, element: enemy.element,
+    [id]: {
+      id, name: enemy.name, element: enemy.element,
       seenAt: current?.seenAt || ts, lastSeenAt: ts,
       seenCount: (current?.seenCount || 0) + 1,
       defeatedCount: (current?.defeatedCount || 0) + (won ? 1 : 0),
       lastDefeatedAt: won ? ts : (current?.lastDefeatedAt || 0),
       bestLevel: Math.max(current?.bestLevel || 0, enemy.level || 0),
-      source: MONSTER_CODEX_MAP[enemy.id].source,
-      tier: MONSTER_CODEX_MAP[enemy.id].tier,
+      source: template.source,
+      tier: template.tier,
     },
   };
 }

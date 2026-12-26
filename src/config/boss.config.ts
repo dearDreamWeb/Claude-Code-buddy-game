@@ -159,7 +159,7 @@ export const LEVEL_BOSSES: LevelBossTemplate[] = [
   {
     id: 'level_boss_100',
     name: '试炼守卫·渊',
-    requiredLevel: 100,
+    requiredLevel: 60,
     element: 'dark',
     baseStats: { hp: 1500, atk: 380, def: 280, spd: 160, crit: 24, critDmg: 200 },
     skills: ['basic_attack', 'void_collapse', 'chaos_nova', 'boss_rage', 'time_stop', 'soul_drain'],
@@ -167,12 +167,12 @@ export const LEVEL_BOSSES: LevelBossTemplate[] = [
     goldReward: [700, 1200],
     dropTable: { crystals: [6, 12], evolutionStones: [4, 8], mythicFragments: [3, 5], skillBooks: [1, 2], bossTokens: [8, 12], chests: [2, 3] },
     tokenCost: 2,
-    description: 'Lv.100 里程碑守卫，深渊试炼',
+    description: 'Lv.60 里程碑守卫，深渊试炼',
   },
   {
     id: 'level_boss_150',
     name: '试炼守卫·圣',
-    requiredLevel: 150,
+    requiredLevel: 70,
     element: 'light',
     baseStats: { hp: 2500, atk: 550, def: 400, spd: 200, crit: 28, critDmg: 220 },
     skills: ['basic_attack', 'divine_judgment', 'absolute_zero', 'boss_rage', 'time_stop', 'jade_rabbit_blessing'],
@@ -180,12 +180,12 @@ export const LEVEL_BOSSES: LevelBossTemplate[] = [
     goldReward: [1200, 2000],
     dropTable: { crystals: [10, 20], evolutionStones: [6, 12], mythicFragments: [5, 10], skillBooks: [2, 3], bossTokens: [12, 18], chests: [3, 5] },
     tokenCost: 3,
-    description: 'Lv.150 里程碑守卫，圣光试炼',
+    description: 'Lv.70 里程碑守卫，圣光试炼',
   },
   {
     id: 'level_boss_200',
     name: '试炼守卫·混沌',
-    requiredLevel: 200,
+    requiredLevel: 80,
     element: 'dark',
     baseStats: { hp: 4000, atk: 800, def: 580, spd: 250, crit: 35, critDmg: 250 },
     skills: ['basic_attack', 'chaos_nova', 'void_collapse', 'boss_rage', 'time_stop', 'hellfire_storm'],
@@ -193,7 +193,7 @@ export const LEVEL_BOSSES: LevelBossTemplate[] = [
     goldReward: [2000, 3500],
     dropTable: { crystals: [20, 40], evolutionStones: [10, 20], mythicFragments: [10, 20], skillBooks: [3, 5], bossTokens: [18, 28], chests: [5, 8] },
     tokenCost: 5,
-    description: 'Lv.200 终极里程碑守卫，混沌之力的极致试炼',
+    description: 'Lv.80 终极里程碑守卫，混沌之力的极致试炼',
   },
 ];
 

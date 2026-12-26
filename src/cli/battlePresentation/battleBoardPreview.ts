@@ -4,6 +4,7 @@
 
 import chalk from 'chalk';
 import boxen from 'boxen';
+import stringWidth from 'string-width';
 import { colorElement, colorPetRarity, printDivider } from '../display.js';
 import { calcLevelFromExpForPet } from '../../core/experience.js';
 import { getPathForSpecies, getPathLabel } from '../../config/paths.config.js';
@@ -31,20 +32,28 @@ function unitCardEnemy(enemy: BattlePreviewEnemy) {
   return `${chalk.bold.red(getDisplayUnitName(enemy))}  Lv.${enemy.level}  ${el}  ${path} ${tough}`.trim();
 }
 
-function fitCardText(text: string) {
-  // Cards use one space of padding and one border column on each side.
-  return wrapBattleOutput(text, getBattleOutputWidth() - 4);
+function battleCard(text: string, title: string, borderColor: 'cyan' | 'red' | 'yellow') {
+  const limit = getBattleOutputWidth();
+  if (limit < 8) return wrapBattleOutput(text, limit);
+  // Padding and borders consume four columns. An explicit width also prevents
+  // boxen from filling the last terminal column when its width estimate differs.
+  const wrapped = wrapBattleOutput(text, limit - 4);
+  const naturalWidth = Math.max(stringWidth(title), ...wrapped.split('\n').map(line => stringWidth(line))) + 4;
+  return boxen(wrapped, {
+    width: Math.min(limit, naturalWidth), padding: { top: 1, bottom: 1, left: 1, right: 1 }, borderColor, borderStyle: 'round',
+    title, titleAlignment: 'center',
+  });
 }
 
 export function printSingleBattleBoard(pet: Pet, level: number, enemy: BattlePreviewEnemy) {
   console.log(chalk.bold.cyan(`\n${t('battle.board.start')}`));
-  const ally = boxen(
-    fitCardText(`${chalk.bold.cyan(t('battle.board.side.ally'))}\n${unitCardPet(pet)}`),
-    { padding: 1, borderColor: 'cyan', borderStyle: 'round', title: t('battle.board.side.ally'), titleAlignment: 'center' },
+  const ally = battleCard(
+    `${chalk.bold.cyan(t('battle.board.side.ally'))}\n${unitCardPet(pet)}`,
+    t('battle.board.side.ally'), 'cyan',
   );
-  const foe = boxen(
-    fitCardText(`${chalk.bold.red(t('battle.board.side.enemy'))}\n${unitCardEnemy(enemy)}`),
-    { padding: 1, borderColor: 'red', borderStyle: 'round', title: t('battle.board.side.enemy'), titleAlignment: 'center' },
+  const foe = battleCard(
+    `${chalk.bold.red(t('battle.board.side.enemy'))}\n${unitCardEnemy(enemy)}`,
+    t('battle.board.side.enemy'), 'red',
   );
   console.log(ally);
   console.log(foe);
@@ -55,13 +64,13 @@ export function printTeamBattleBoard(teamPets: Pet[], enemies: BattlePreviewEnem
   console.log(chalk.bold.cyan(`\n${t('battle.board.start')}`));
   const allyLines = teamPets.map((p, i) => `  #${i + 1} ${unitCardPet(p)}`).join('\n');
   const foeLines = enemies.map((e, i) => `  #${i + 1} ${unitCardEnemy(e)}`).join('\n');
-  const ally = boxen(
-    fitCardText(`${chalk.bold.cyan(t('battle.board.allySquad'))}\n${allyLines}`),
-    { padding: 1, borderColor: 'cyan', borderStyle: 'round', title: t('battle.board.side.ally'), titleAlignment: 'center' },
+  const ally = battleCard(
+    `${chalk.bold.cyan(t('battle.board.allySquad'))}\n${allyLines}`,
+    t('battle.board.side.ally'), 'cyan',
   );
-  const foe = boxen(
-    fitCardText(`${chalk.bold.red(t('battle.board.enemyFormation'))}\n${foeLines}`),
-    { padding: 1, borderColor: 'red', borderStyle: 'round', title: t('battle.board.side.enemy'), titleAlignment: 'center' },
+  const foe = battleCard(
+    `${chalk.bold.red(t('battle.board.enemyFormation'))}\n${foeLines}`,
+    t('battle.board.side.enemy'), 'red',
   );
   console.log(ally);
   console.log(foe);
@@ -74,9 +83,9 @@ export function printSettlementBoard(settlement: PetBattleSettlement | TeamBattl
     console.log(chalk.gray(t('battle.board.noReward')));
     return;
   }
-  const expBox = boxen(
-    fitCardText(`${chalk.yellow(t('battle.ui.exp'))}  +${settlement.expGained}`),
-    { padding: 1, borderColor: 'yellow', borderStyle: 'round', title: t('battle.board.charTitle'), titleAlignment: 'center' },
+  const expBox = battleCard(
+    `${chalk.yellow(t('battle.ui.exp'))}  +${settlement.expGained}`,
+    t('battle.board.charTitle'), 'yellow',
   );
   console.log(expBox);
   printDropsSummary(settlement.drops);
@@ -94,9 +103,9 @@ export function printTeamSettlementBoard(settlement: TeamBattleSettlement, print
       return `  ${getDisplayUnitName(pr.updatedPet)}  ${t('battle.ui.exp')} +${pr.expGained}${tag}`;
     })
     .join('\n');
-  const expBox = boxen(
-    fitCardText(`${chalk.yellow(t('battle.board.squadExp'))} +${settlement.expGained}\n${petLines}`),
-    { padding: 1, borderColor: 'yellow', borderStyle: 'round', title: t('battle.board.charTitle'), titleAlignment: 'center' },
+  const expBox = battleCard(
+    `${chalk.yellow(t('battle.board.squadExp'))} +${settlement.expGained}\n${petLines}`,
+    t('battle.board.charTitle'), 'yellow',
   );
   console.log(expBox);
   printDropsSummary(settlement.drops);

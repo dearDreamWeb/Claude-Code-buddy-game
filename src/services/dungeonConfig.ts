@@ -3,22 +3,28 @@
  */
 
 import { ELITE_STAMINA_COST, BOSS_STAMINA_COST } from '../config/game.config.js';
+import { getMaxDungeonTierForPlayerLevel } from '../config/playerUnlocks.js';
 
 export interface DungeonTier { enemyMult: number; staminaExtra: number; minLevel: number; desc: string }
 export interface DungeonConfig { id: string; name: string; icon: string; description: string; enemyName: string; staminaCost: number; isBoss: boolean; enemySkills: string[]; hasTiers: boolean }
 
 export const DUNGEON_TIERS: Record<number, DungeonTier> = {
-  1:  { enemyMult: 0.6,  staminaExtra: 0,  minLevel: 1,   desc: '入门  适合 Lv.1-20，掉落以3星为主' },
-  2:  { enemyMult: 0.75, staminaExtra: 0,  minLevel: 20,  desc: '初级  适合 Lv.20-40，开始出现4星' },
-  3:  { enemyMult: 0.9,  staminaExtra: 2,  minLevel: 40,  desc: '普通  适合 Lv.40-60，4星概率提升' },
-  4:  { enemyMult: 1.05, staminaExtra: 2,  minLevel: 60,  desc: '进阶  适合 Lv.60-80，5星开始出现' },
-  5:  { enemyMult: 1.2,  staminaExtra: 4,  minLevel: 80,  desc: '中级  适合 Lv.80-100，5星概率明显' },
-  6:  { enemyMult: 1.4,  staminaExtra: 4,  minLevel: 100, desc: '困难  适合 Lv.100-120，高质量掉落' },
-  7:  { enemyMult: 1.6,  staminaExtra: 6,  minLevel: 120, desc: '精英  适合 Lv.120-140，双倍掉落概率' },
-  8:  { enemyMult: 1.85, staminaExtra: 6,  minLevel: 140, desc: '大师  适合 Lv.140-160，顶级掉落' },
-  9:  { enemyMult: 2.15, staminaExtra: 8,  minLevel: 160, desc: '宗师  适合 Lv.160-180，极品掉落' },
-  10: { enemyMult: 2.5,  staminaExtra: 10, minLevel: 180, desc: '传说  适合 Lv.180+，最高掉落上限' },
+  1:  { enemyMult: 0.6,  staminaExtra: 0,  minLevel: 1,  desc: '入门  适合 Lv.1-7，掉落以3星为主' },
+  2:  { enemyMult: 0.75, staminaExtra: 0,  minLevel: 8,  desc: '初级  适合 Lv.8-14，开始出现4星' },
+  3:  { enemyMult: 0.9,  staminaExtra: 2,  minLevel: 15, desc: '普通  适合 Lv.15-21，4星概率提升' },
+  4:  { enemyMult: 1.05, staminaExtra: 2,  minLevel: 22, desc: '进阶  适合 Lv.22-29，5星开始出现' },
+  5:  { enemyMult: 1.2,  staminaExtra: 4,  minLevel: 30, desc: '中级  适合 Lv.30-41，5星概率明显' },
+  6:  { enemyMult: 1.4,  staminaExtra: 4,  minLevel: 42, desc: '困难  适合 Lv.42-54，高质量掉落' },
+  7:  { enemyMult: 1.6,  staminaExtra: 6,  minLevel: 55, desc: '精英  适合 Lv.55-69，双倍掉落概率' },
+  8:  { enemyMult: 1.85, staminaExtra: 6,  minLevel: 70, desc: '大师  适合 Lv.70-74，顶级掉落' },
+  9:  { enemyMult: 2.15, staminaExtra: 8,  minLevel: 75, desc: '宗师  适合 Lv.75-79，极品掉落' },
+  10: { enemyMult: 2.5,  staminaExtra: 10, minLevel: 80, desc: '传说  适合 Lv.80，最高掉落上限' },
 };
+
+export function getRecommendedDungeonTier(petLevel: number, playerLevel: number): number {
+  const suitable = Object.entries(DUNGEON_TIERS).filter(([, tier]) => petLevel >= tier.minLevel);
+  return Math.min(Number(suitable.at(-1)?.[0] || 1), getMaxDungeonTierForPlayerLevel(playerLevel));
+}
 
 export const DUNGEON_CONFIGS: Record<string, DungeonConfig> = {
   relic_realm: {

@@ -154,13 +154,13 @@ export function printProgressGuide(petLevel: number) {
   console.log(chalk.bold.cyan(`\n${t('dungeon.guideTitle')}`));
   let stageKey;
   let tipKeys;
-  if (petLevel < 40) {
+  if (petLevel < 15) {
     stageKey = 'dungeon.stage.early';
     tipKeys = GUIDE_TIP_KEYS.early;
-  } else if (petLevel < 80) {
+  } else if (petLevel < 30) {
     stageKey = 'dungeon.stage.mid';
     tipKeys = GUIDE_TIP_KEYS.mid;
-  } else if (petLevel < 140) {
+  } else if (petLevel < 70) {
     stageKey = 'dungeon.stage.late';
     tipKeys = GUIDE_TIP_KEYS.late;
   } else {

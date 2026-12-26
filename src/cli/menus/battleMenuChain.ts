@@ -163,7 +163,7 @@ export async function handleChainBattle(saveData: SaveData, pet: Pet, level: num
       t('chain.winsW') + chalk.green(String(summary.wins)) + t('chain.roundUnit')
         + t('chain.winsL') + chalk.red(String(summary.losses)) + t('chain.roundUnit'),
     );
-    console.log(t('chain.totalExpPre') + chalk.yellow('+' + String(summary.totalExp)));
+    console.log(t(useTeam ? 'chain.totalTeamExpPre' : 'chain.totalExpPre') + chalk.yellow('+' + String(summary.totalExp)));
     printDropsSummary(summary.totalDrops);
 
     if (useTeam) {

@@ -154,8 +154,8 @@ export class ChatService {
     const elementLines = DIALOGUES.element[pet.element];
     if (elementLines) pool.push(...elementLines);
 
-    if (level >= 200) pool.push(...DIALOGUES.growth.peak);
-    else if (level >= 100) pool.push(...DIALOGUES.growth.veteran);
+    if (level >= 80) pool.push(...DIALOGUES.growth.peak);
+    else if (level >= 60) pool.push(...DIALOGUES.growth.veteran);
     else if (level >= 30) pool.push(...DIALOGUES.growth.rising);
     else pool.push(...DIALOGUES.growth.early);
 

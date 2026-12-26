@@ -6,6 +6,7 @@ import chalk from 'chalk';
 import boxen from 'boxen';
 import Table from 'cli-table3';
 import figlet from 'figlet';
+import stringWidth from 'string-width';
 import { RARITY, MAX_STAMINA } from '../config/game.config.js';
 import { getElementLabel } from '../config/elements.config.js';
 import { PET_TEMPLATES } from '../config/pets.config.js';
@@ -17,6 +18,7 @@ import { calcAllStats } from '../core/stats.js';
 import { getUnitSubLabel, isCharacterTemplate } from '../utils/seriesLabel.js';
 import { t } from '../i18n/index.js';
 import { getDisplayUnitName } from '../i18n/displayUnits.js';
+import { getBattleOutputWidth, wrapBattleOutput } from './battlePresentation/battleOutput.js';
 
 import type { Pet, ResourceAmounts } from '../types/game.js';
 
@@ -82,13 +84,21 @@ export function colorMood(mood: string) {
 
 // ===== 游戏 Banner =====
 export function printBanner() {
-  try {
-    const text = figlet.textSync('wangmiao Pet Game', { font: 'Standard' });
-    console.log(chalk.hex('#FF8C00')(text));
-  } catch {
-    console.log(chalk.hex('#FF8C00').bold('=== wangmiao Pet Game ==='));
+  const available = getBattleOutputWidth();
+  let banner = '';
+  for (const font of ['Standard', 'Small', 'Mini'] as const) {
+    try {
+      const text = figlet.textSync('wangmiao Pet Game', { font });
+      if (text.split('\n').every(line => stringWidth(line) <= available)) {
+        banner = text;
+        break;
+      }
+    } catch {
+      // Try a smaller font or the plain title if the font is unavailable.
+    }
   }
-  console.log(chalk.gray(`  ${t('banner.tagline')}\n`));
+  console.log(chalk.hex('#FF8C00')(banner || wrapBattleOutput('=== wangmiao Pet Game ===', available)));
+  console.log(chalk.gray(wrapBattleOutput(`  ${t('banner.tagline')}\n`, available)));
 }
 
 // ===== 宠物 ASCII 图 =====
@@ -171,7 +181,8 @@ export function makeProgressBar(progress: number, width = 20) {
 
 // ===== 分隔线 =====
 export function printDivider(char = '─', width = 50) {
-  console.log(chalk.gray(char.repeat(width)));
+  const available = Math.max(1, (process.stdout.columns || 80) - 1);
+  console.log(chalk.gray(char.repeat(Math.min(width, Math.floor(available / Math.max(1, stringWidth(char)))))));
 }
 
 // ===== 成功/失败消息 =====

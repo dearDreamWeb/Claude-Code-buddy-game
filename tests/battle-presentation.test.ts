@@ -6,11 +6,15 @@ import { createPlayer, createPet, createSaveDataFromPets, normalizeSaveData } fr
 import { PET_TEMPLATES } from '../src/config/pets.config.js';
 import { DEFAULT_BATTLE_PRESENTATION, normalizeBattlePresentation } from '../src/config/battlePresentation.config.js';
 import { createTurnRenderer } from '../src/cli/menus/battleMenuUtils.js';
+import { printSingleBattleBoard, printTeamBattleBoard, printTeamSettlementBoard } from '../src/cli/battlePresentation/battleBoardPreview.js';
+import type { BattlePreviewEnemy } from '../src/cli/battlePresentation/battleBoardPreview.js';
 import { showSettingsMenu } from '../src/cli/menus/settingsMenu.js';
+import { printBanner } from '../src/cli/display.js';
 import { isMainMenuSignal } from '../src/cli/menuUtils.js';
 import { BattleService } from '../src/services/BattleService.js';
 import { startTeamBattle, runTeamBattle } from '../src/services/TeamBattleService.js';
 import { runChainTeamBattle } from '../src/services/ChainTeamBattleService.js';
+import { settleTeamBattle } from '../src/services/TeamBattleSettlement.js';
 import { setLang } from '../src/i18n/index.js';
 import type { BattleLogMode, SaveData } from '../src/types/game.js';
 import type { BattleRenderFrame } from '../src/types/battle.js';
@@ -166,4 +170,60 @@ test('单人与编队连战逐场透传战况快照，最终结算仍正常执�
   assert.equal(team.summary.total, 1);
   assert.equal(frames[0].allies.length >= save.pets.length, true);
   assert.equal(frames.at(-1)?.phase, 'final');
+});
+
+test('开战卡片和分隔线适配中英文 40、60、80、120 列终端', () => {
+  const save = createSave();
+  const oldLog = console.log;
+  const columns = Object.getOwnPropertyDescriptor(process.stdout, 'columns');
+  const enemy: BattlePreviewEnemy = {
+    id: 'very_long_enemy_preview_name', name: '身披战甲的长名字测试敌人', level: 80, element: 'fire',
+    battlePath: 'destruction', maxToughness: 100, toughness: 75,
+    weaknesses: ['physical', 'fire', 'ice', 'thunder', 'wind', 'quantum', 'imaginary'],
+  };
+  try {
+    for (const lang of ['zh', 'en']) {
+      setLang(lang);
+      for (const width of [40, 60, 80, 120]) {
+        Object.defineProperty(process.stdout, 'columns', { configurable: true, writable: true, value: width });
+        const output: string[] = [];
+        console.log = (...args) => output.push(args.map(String).join(' '));
+        printBanner();
+        printSingleBattleBoard(save.pets[0], 1, enemy);
+        printTeamBattleBoard(save.pets, [enemy, { ...enemy, name: 'Another long enemy with a lengthy description' }]);
+        for (const line of output.join('\n').split('\n')) {
+          assert.ok(stringWidth(line) <= width - 1, `${lang}/${width}: ${line}`);
+        }
+        if (lang === 'en' && width === 80) {
+          assert.ok(output.join('\n').split('\n').some(line => line.includes('Jing Yuan') && line.includes('Limited')));
+        }
+      }
+    }
+  } finally {
+    console.log = oldLog;
+    if (columns) Object.defineProperty(process.stdout, 'columns', columns);
+    else Reflect.deleteProperty(process.stdout, 'columns');
+    setLang('zh');
+  }
+});
+
+test('编队结算区分分配前的经验池与个人加成后的实际经验', () => {
+  const save = createSave();
+  const settlement = settleTeamBattle(save.pets, save.player.resources, [{ expReward: [100, 100], goldReward: [0, 0] }], 'player', 'wild');
+  assert.equal(settlement.expGained, 100);
+  assert.ok(settlement.petResults.reduce((sum, pet) => sum + pet.expGained, 0) > settlement.expGained);
+  const oldLog = console.log;
+  const output: string[] = [];
+  try {
+    console.log = (...args) => output.push(args.map(String).join(' '));
+    for (const lang of ['zh', 'en']) {
+      setLang(lang);
+      printTeamSettlementBoard(settlement, () => {});
+    }
+    assert.match(output.join('\n'), /编队经验池.*\+100/);
+    assert.match(output.join('\n'), /Squad EXP pool.*\+100/);
+  } finally {
+    console.log = oldLog;
+    setLang('zh');
+  }
 });

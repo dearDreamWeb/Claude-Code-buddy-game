@@ -32,9 +32,9 @@ export const zhBoss = {
   'boss.desc.weekly_celestial_emperor': '统治天界的皇帝，治愈与裁决之力无可匹敌',
   'boss.desc.weekly_divine_beast_emperor': '统御神兽领域的帝君，每周轮转降临，掉落神兽契约核心资源',
   'boss.desc.level_boss_50': 'Lv.50 里程碑守卫，炎属性试炼',
-  'boss.desc.level_boss_100': 'Lv.100 里程碑守卫，深渊试炼',
-  'boss.desc.level_boss_150': 'Lv.150 里程碑守卫，圣光试炼',
-  'boss.desc.level_boss_200': 'Lv.200 终极里程碑守卫，混沌之力的极致试炼',
+  'boss.desc.level_boss_100': 'Lv.60 里程碑守卫，深渊试炼',
+  'boss.desc.level_boss_150': 'Lv.70 里程碑守卫，圣光试炼',
+  'boss.desc.level_boss_200': 'Lv.80 终极里程碑守卫，混沌之力的极致试炼',
 
   // Boss Phases
   'boss.phase.trial': '试探阶段',

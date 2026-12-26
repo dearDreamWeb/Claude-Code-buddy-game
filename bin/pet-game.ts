@@ -18,6 +18,7 @@ import { createWarpLaneDevSave } from '../src/utils/devProfileWarp.js';
 import { CatchupService } from '../src/services/CatchupService.js';
 import { isDevSeedRuntimeAllowed } from '../src/utils/devRuntime.js';
 import { setLang, t } from '../src/i18n/index.js';
+import { getDisplayUnitName } from '../src/i18n/displayUnits.js';
 import type { SaveData } from '../src/types/game.js';
 
 const pkg = loadPackageJson();
@@ -122,7 +123,7 @@ async function startGame(options: { debug?: boolean } = {}) {
     const pet = saveData.pets?.find(p => p.id === activePetId);
     if (pet) {
       console.log(chalk.cyan(t('player.welcomeBack', { name: saveData.player.name })));
-      console.log(chalk.white(t('player.waitingPet', { name: pet.name })));
+      console.log(chalk.white(t('player.waitingPet', { name: getDisplayUnitName(pet) })));
       console.log();
     }
 

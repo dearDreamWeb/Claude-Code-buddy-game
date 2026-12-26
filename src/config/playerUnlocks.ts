@@ -5,8 +5,8 @@
 /** 解锁副本 T 层所需的玩家等级（线性分段） */
 export function getMaxDungeonTierForPlayerLevel(playerLevel: number): number {
   const lv = Math.max(1, playerLevel || 1);
-  if (lv >= 120) return 10;
-  if (lv >= 90) return 9;
+  if (lv >= 80) return 10;
+  if (lv >= 75) return 9;
   if (lv >= 70) return 8;
   if (lv >= 55) return 7;
   if (lv >= 42) return 6;

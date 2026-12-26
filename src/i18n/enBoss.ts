@@ -32,9 +32,9 @@ export const enBoss = {
   'boss.desc.weekly_celestial_emperor': 'Emperor of the heavens, blending healing and judgment into one overwhelming force',
   'boss.desc.weekly_divine_beast_emperor': 'Supreme sovereign of the sacred beasts, rotating weekly with core beast-contract drops',
   'boss.desc.level_boss_50': 'Lv.50 milestone guardian attuned to fire trials',
-  'boss.desc.level_boss_100': 'Lv.100 milestone guardian of the abyss trial',
-  'boss.desc.level_boss_150': 'Lv.150 milestone guardian of holy trials',
-  'boss.desc.level_boss_200': 'Lv.200 ultimate milestone guardian forged by chaos itself',
+  'boss.desc.level_boss_100': 'Lv.60 milestone guardian of the abyss trial',
+  'boss.desc.level_boss_150': 'Lv.70 milestone guardian of holy trials',
+  'boss.desc.level_boss_200': 'Lv.80 ultimate milestone guardian forged by chaos itself',
 
   // Boss Phases
   'boss.phase.trial': 'Probing Phase',

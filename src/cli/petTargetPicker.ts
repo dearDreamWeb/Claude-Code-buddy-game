@@ -14,7 +14,9 @@ import { getTeamSlotIndex } from '../services/TeamService.js';
 /**
  * @returns {Promise<string|null|symbol>} petId | null 取消 | MAIN_MENU_SIGNAL
  */
-export async function promptTargetPetForBuild(saveData, message = chalk.bold('选择目标宠物/角色：')) {
+import type { SaveData } from '../types/game.js';
+
+export async function promptTargetPetForBuild(saveData: SaveData, message = chalk.bold('选择目标宠物/角色：')) {
   const pets = saveData.pets || [];
   if (pets.length === 0) return null;
 
@@ -34,7 +36,7 @@ export async function promptTargetPetForBuild(saveData, message = chalk.bold('�
   choices.push({ name: '← 取消', value: '_cancel' });
   choices.push(mainMenuChoice());
 
-  const { id } = await inquirer.prompt([{
+  const { id } = await inquirer.prompt<{ id: string }>([{
     type: 'list',
     name: 'id',
     message,

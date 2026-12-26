@@ -172,6 +172,7 @@ export async function handleLevelBoss(saveData, pet, level, bossRecord, createTu
       return stagedSaveData;
     }
 
+    /** @type {import('../menuUtils.js').MenuChoice<string>[]} */
     const choices = available.map(b => {
       const stars = getBossDifficulty(level, b, 'level').stars;
       const meta = chalk.gray(t('bossUi.levelLineMeta', {

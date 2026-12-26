@@ -45,6 +45,6 @@ export const BT = {
   headerBar: chalk.bold.cyan,
 };
 
-export function tagLine(tag, body, colorFn = chalk.gray) {
+export function tagLine(tag: string, body: string, colorFn = chalk.gray) {
   return colorFn(`${tag}${body}`);
 }

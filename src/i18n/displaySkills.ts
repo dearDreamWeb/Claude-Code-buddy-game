@@ -1,6 +1,6 @@
 import { isZh } from './index.js';
 
-const SKILL_NAME_MAP = {
+const SKILL_NAME_MAP: Record<string, string> = {
   basic_attack: 'Basic Attack',
   summon_basic_attack: 'Memosprite Basic',
   fire_strike: 'Flame Strike',
@@ -84,7 +84,7 @@ const SKILL_NAME_MAP = {
   warp_jingliu_ultimate: 'Blossom of Ruin',
 };
 
-const SKILL_DESC_MAP = {
+const SKILL_DESC_MAP: Record<string, string> = {
   basic_attack: 'Deal damage equal to 100% ATK.',
   summon_basic_attack: 'Basic attack for summoned units, inherits part of the owner’s stats.',
   battle_cry: 'Increase own ATK by 30% for 3 turns.',
@@ -107,7 +107,7 @@ function hasChinese(text = '') {
   return /[\u4e00-\u9fff]/.test(text);
 }
 
-function toTitleWord(word) {
+function toTitleWord(word: string) {
   if (!word) return '';
   return word.charAt(0).toUpperCase() + word.slice(1);
 }
@@ -122,14 +122,14 @@ function formatIdLabel(id = '') {
     .join(' ');
 }
 
-export function getDisplaySkillName(skillId, fallbackName = '') {
+export function getDisplaySkillName(skillId: string, fallbackName = '') {
   if (isZh()) return fallbackName;
   if (SKILL_NAME_MAP[skillId]) return SKILL_NAME_MAP[skillId];
   if (!hasChinese(fallbackName)) return fallbackName;
   return formatIdLabel(skillId) || fallbackName;
 }
 
-export function getDisplaySkillDescription(skillId, fallbackDesc = '') {
+export function getDisplaySkillDescription(skillId: string, fallbackDesc = '') {
   if (isZh()) return fallbackDesc;
   if (SKILL_DESC_MAP[skillId]) return SKILL_DESC_MAP[skillId];
   return fallbackDesc;

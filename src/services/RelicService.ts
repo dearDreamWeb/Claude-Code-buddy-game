@@ -22,14 +22,14 @@ export function calcDecomposeReturn(relic: Relic) {
 
 export function decomposeRelic(relicId: string, inventory: Inventory, resources: Resources, allPets: readonly Pet[]) {
   const relic = inventory.relics.find(r => r.id === relicId);
-  if (!relic) return { success: false, message: '遗器不存在' };
-  if (relic.locked) return { success: false, message: '已锁定的遗器无法分解，请先解锁' };
+  if (!relic) return { success: false as const, message: '遗器不存在' };
+  if (relic.locked) return { success: false as const, message: '已锁定的遗器无法分解，请先解锁' };
   const isEquipped = allPets.some(pet => Object.values(pet.equippedRelics || {}).includes(relicId));
-  if (isEquipped) return { success: false, message: '已穿戴的遗器无法分解，请先卸下' };
+  if (isEquipped) return { success: false as const, message: '已穿戴的遗器无法分解，请先卸下' };
 
   const returns = calcDecomposeReturn(relic);
   return {
-    success: true,
+    success: true as const,
     message: `分解成功！获得 遗器尘埃 ×${returns.relicDust}，金币 ×${returns.gold}`,
     returns,
     newResources: ResourceService.add(resources, returns),
@@ -55,11 +55,11 @@ export function decomposeRelics(relicIds: readonly string[], inventory: Inventor
     decomposed.push(id);
   }
 
-  if (decomposed.length === 0) return { success: false, message: `没有可分解的遗器（跳过 ${skipped} 件）` };
+  if (decomposed.length === 0) return { success: false as const, message: `没有可分解的遗器（跳过 ${skipped} 件）` };
   currentResources = ResourceService.add(currentResources, { relicDust: totalDust, gold: totalGold });
 
   return {
-    success: true,
+    success: true as const,
     message: `批量分解 ${decomposed.length} 件，获得 遗器尘埃 ×${totalDust}，金币 ×${totalGold}${skipped > 0 ? `（跳过 ${skipped} 件）` : ''}`,
     decomposedCount: decomposed.length, skipped,
     returns: { relicDust: totalDust, gold: totalGold },

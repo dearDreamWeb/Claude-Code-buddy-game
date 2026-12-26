@@ -6,7 +6,7 @@ import inquirer from 'inquirer';
 import chalk from 'chalk';
 import { RELIC_SLOTS, SLOT_NAMES, getRelicSetName } from '../logic/Equipment.js';
 import { enhanceRelic } from '../logic/Equipment.js';
-import { equipRelic } from '../logic/EquipManager.js';
+import { equipRelic, unequipRelic } from '../logic/EquipManager.js';
 import { decomposeRelic, calcEnhanceCost, checkEnhanceCost, recommendEquipment, detectPetRole } from '../services/RelicService.js';
 import { MAIN_MENU_SIGNAL, isMainMenuSignal, mainMenuChoice } from '../cli/menuUtils.js';
 import { colorStars, fmtRelic, sortRelicChoices, printRelicDetail, printRelicCompare } from './equipUtils.js';
@@ -17,8 +17,11 @@ import {
   previewDecomposeReward,
 } from './relicHandlersHelpers.js';
 
-export async function handleEquipRelic(saveData, pet) {
-  const { slot } = await inquirer.prompt([{
+import type { SaveData, Pet, RelicSlot } from '../types/game.js';
+import type { MenuResult } from '../cli/menuUtils.js';
+
+export async function handleEquipRelic(saveData: SaveData, pet: Pet): Promise<MenuResult> {
+  const { slot } = await inquirer.prompt<{ slot: RelicSlot | 'back' | typeof MAIN_MENU_SIGNAL }>([{
     type: 'list', name: 'slot', message: '选择部位：',
     choices: [
       ...RELIC_SLOTS.map(s => {
@@ -53,6 +56,7 @@ export async function handleEquipRelic(saveData, pet) {
   if (relicId === 'cancel') return saveData;
 
   const candidate = candidates.find(r => r.id === relicId);
+  if (!candidate) return saveData;
   printRelicCompare(current, candidate);
 
   const occupant = findRelicOccupant(saveData.pets, relicId, pet.id);
@@ -64,13 +68,9 @@ export async function handleEquipRelic(saveData, pet) {
       default: false,
     }]);
     if (!forceEquip) return saveData;
-    const updatedOther = {
-      ...occupant,
-      equippedRelics: { ...occupant.equippedRelics, [candidate.slot]: null },
-      equippedRelicRefs: { ...(occupant.equippedRelicRefs || {}), [candidate.slot]: null },
-    };
+    const updatedOther = unequipRelic(occupant, candidate.slot).updatedPet ?? occupant;
     const result = equipRelic(pet, relicId, saveData.inventory);
-    if (!result.success) { console.log(chalk.red(result.message)); return saveData; }
+    if (result.success === false) { console.log(chalk.red(result.message)); return saveData; }
     return {
       ...saveData,
       pets: saveData.pets.map(p => {
@@ -85,11 +85,11 @@ export async function handleEquipRelic(saveData, pet) {
   if (!confirm) return saveData;
 
   const result = equipRelic(pet, relicId, saveData.inventory);
-  if (!result.success) { console.log(chalk.red(result.message)); return saveData; }
+  if (result.success === false) { console.log(chalk.red(result.message)); return saveData; }
   return { ...saveData, pets: saveData.pets.map(p => p.id === pet.id ? result.updatedPet : p) };
 }
 
-export async function handleEnhanceRelic(saveData, pet) {
+export async function handleEnhanceRelic(saveData: SaveData, pet: Pet): Promise<MenuResult> {
   const equippedRelics = getEnhanceableEquippedRelics(pet, saveData.inventory);
   if (!equippedRelics.length) {
     console.log(chalk.yellow('当前宠物没有可强化的已装备遗器'));
@@ -108,6 +108,7 @@ export async function handleEnhanceRelic(saveData, pet) {
   if (relicId === 'cancel') return saveData;
 
   const relic = equippedRelics.find(r => r.id === relicId);
+  if (!relic) return saveData;
   const petRole = detectPetRole(pet);
   printRelicDetail(relic, petRole);
   const targets = [];
@@ -156,7 +157,7 @@ export async function handleEnhanceRelic(saveData, pet) {
   };
 }
 
-export async function handleLockRelic(saveData) {
+export async function handleLockRelic(saveData: SaveData): Promise<MenuResult> {
   const relics = saveData.inventory?.relics || [];
   if (!relics.length) { console.log(chalk.yellow('背包中没有遗器')); return saveData; }
 
@@ -180,7 +181,7 @@ export async function handleLockRelic(saveData) {
   };
 }
 
-export async function handleDecomposeRelic(saveData, pet) {
+export async function handleDecomposeRelic(saveData: SaveData, pet: Pet): Promise<MenuResult> {
   const relics = (saveData.inventory?.relics || []).filter(r => {
     if (r.locked) return false;
     return !saveData.pets.some(p => Object.values(p.equippedRelics || {}).includes(r.id));
@@ -206,6 +207,7 @@ export async function handleDecomposeRelic(saveData, pet) {
   if (relicId === 'cancel') return saveData;
 
   const relic = relics.find(r => r.id === relicId);
+  if (!relic) return saveData;
   printRelicDetail(relic);
 
   const { confirm } = await inquirer.prompt([{
@@ -216,7 +218,7 @@ export async function handleDecomposeRelic(saveData, pet) {
   if (!confirm) return saveData;
 
   const result = decomposeRelic(relicId, saveData.inventory, saveData.player.resources, saveData.pets);
-  if (!result.success) { console.log(chalk.red(result.message)); return saveData; }
+  if (result.success === false) { console.log(chalk.red(result.message)); return saveData; }
 
   console.log(chalk.green(result.message));
   return {
@@ -226,7 +228,7 @@ export async function handleDecomposeRelic(saveData, pet) {
   };
 }
 
-export async function handleRecommendEquip(saveData, pet) {
+export async function handleRecommendEquip(saveData: SaveData, pet: Pet): Promise<MenuResult> {
   const { recommendations, role } = recommendEquipment(pet, saveData.inventory);
   const roleLabel = { atk: '攻击型', tank: '坦克型', spd: '速度型', support: '辅助型' }[role] || '通用';
   const otherPetsEquipped = new Set(

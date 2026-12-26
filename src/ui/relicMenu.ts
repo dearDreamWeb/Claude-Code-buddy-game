@@ -15,7 +15,10 @@ import {
 import { printEquipStats } from './equipUtils.js';
 import { promptTargetPetForBuild } from '../cli/petTargetPicker.js';
 
-export async function showRelicMenu(saveData, options = {}) {
+import type { SaveData, Pet } from '../types/game.js';
+import type { MenuResult } from '../cli/menuUtils.js';
+
+export async function showRelicMenu(saveData: SaveData, options: { targetPetId?: string } = {}): Promise<MenuResult> {
   return withPromptSaveContext(() => saveData, async () => {
     let targetPetId = options.targetPetId;
     if (!targetPetId) {
@@ -51,13 +54,15 @@ export async function showRelicMenu(saveData, options = {}) {
 
       if (isMainMenuSignal(action)) return MAIN_MENU_SIGNAL;
       if (action === 'back') return saveData;
-      if (action === 'equip')     saveData = await handleEquipRelic(saveData, pet);
-      if (action === 'enhance')   saveData = await handleEnhanceRelic(saveData, pet);
-      if (action === 'lock')      saveData = await handleLockRelic(saveData);
-      if (action === 'decompose') saveData = await handleDecomposeRelic(saveData, pet);
-      if (action === 'recommend') saveData = await handleRecommendEquip(saveData, pet);
-      if (action === 'loadout')   saveData = await handleLoadoutMenu(saveData, pet);
-      if (isMainMenuSignal(saveData)) return MAIN_MENU_SIGNAL;
+      let next: MenuResult = saveData;
+      if (action === 'equip')     next = await handleEquipRelic(saveData, pet);
+      if (action === 'enhance')   next = await handleEnhanceRelic(saveData, pet);
+      if (action === 'lock')      next = await handleLockRelic(saveData);
+      if (action === 'decompose') next = await handleDecomposeRelic(saveData, pet);
+      if (action === 'recommend') next = await handleRecommendEquip(saveData, pet);
+      if (action === 'loadout')   next = await handleLoadoutMenu(saveData, pet);
+      if (isMainMenuSignal(next)) return MAIN_MENU_SIGNAL;
+      saveData = next;
       if (action === 'stats')     printEquipStats(pet, saveData.inventory);
 
       const updatedPet = saveData.pets.find(p => p.id === targetPetId);
@@ -68,7 +73,7 @@ export async function showRelicMenu(saveData, options = {}) {
   });
 }
 
-async function handleLoadoutMenu(saveData, pet) {
+async function handleLoadoutMenu(saveData: SaveData, pet: Pet): Promise<MenuResult> {
   return withPromptSaveContext(() => saveData, async () => {
     while (true) {
       const loadouts = saveData.equipmentLoadouts || [];
@@ -115,12 +120,12 @@ async function handleLoadoutMenu(saveData, pet) {
         if (loadoutId === 'cancel') continue;
 
         const result = applyLoadout(loadoutId, pet, saveData.inventory, saveData.pets, loadouts);
-        if (!result.success) { console.log(chalk.red(result.message)); continue; }
+        if (result.success === false) { console.log(chalk.red(result.message)); continue; }
 
         console.log(chalk.green(result.message));
         if (result.skipped.length > 0) {
           for (const s of result.skipped) {
-            console.log(chalk.yellow(`  跳过 ${SLOT_NAMES[s.slot] || s.slot}：${s.reason}`));
+            console.log(chalk.yellow(`  跳过 ${s.slot === 'lightCone' ? s.slot : SLOT_NAMES[s.slot]}：${s.reason}`));
           }
         }
         saveData = { ...saveData, pets: saveData.pets.map(p => p.id === pet.id ? result.updatedPet : p) };

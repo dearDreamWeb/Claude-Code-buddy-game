@@ -18,10 +18,12 @@ import { getUnitSubLabel, isCharacterTemplate } from '../utils/seriesLabel.js';
 import { t } from '../i18n/index.js';
 import { getDisplayUnitName } from '../i18n/displayUnits.js';
 
+import type { Pet, ResourceAmounts } from '../types/game.js';
+
 export { printBattleLog } from './battleLog.js';
 
 // ===== 稀有度颜色 =====
-export const RARITY_COLORS = {
+export const RARITY_COLORS: Record<string, typeof chalk.gray> = {
   common: chalk.gray,
   rare: chalk.green,
   sr: chalk.blue,
@@ -30,13 +32,13 @@ export const RARITY_COLORS = {
   mythic: chalk.hex('#FF0000'),
 };
 
-export function colorRarity(rarity, text) {
+export function colorRarity(rarity: string, text?: string) {
   const fn = RARITY_COLORS[rarity] || chalk.white;
   return fn(text || t(`rarity.${rarity}`));
 }
 
 /** 跃迁角色显示「限定」（金色），其余走原稀有度色 */
-export function colorPetRarity(pet) {
+export function colorPetRarity(pet: Pet) {
   const label = getPetRarityDisplayName(pet);
   if (isWarpLanePet(pet)) {
     return chalk.hex('#D4AF37')(label);
@@ -46,7 +48,7 @@ export function colorPetRarity(pet) {
 }
 
 // ===== 元素颜色 =====
-const ELEMENT_CHALK = {
+const ELEMENT_CHALK: Record<string, typeof chalk.gray> = {
   fire: chalk.hex('#FF4500'),
   water: chalk.hex('#1E90FF'),
   ice: chalk.hex('#87CEEB'),
@@ -59,13 +61,13 @@ const ELEMENT_CHALK = {
   imaginary: chalk.hex('#D4AF37'),
 };
 
-export function colorElement(element) {
+export function colorElement(element: string) {
   const fn = ELEMENT_CHALK[element] || chalk.white;
   return fn(getElementLabel(element));
 }
 
 // ===== 心情颜色 =====
-const MOOD_CHALK = {
+const MOOD_CHALK: Record<string, typeof chalk.gray> = {
   excited: chalk.hex('#FF69B4'),
   happy: chalk.yellow,
   calm: chalk.cyan,
@@ -73,7 +75,7 @@ const MOOD_CHALK = {
   sad: chalk.blue,
 };
 
-export function colorMood(mood) {
+export function colorMood(mood: string) {
   const fn = MOOD_CHALK[mood] || chalk.white;
   return fn(t(`mood.${mood}`));
 }
@@ -90,7 +92,7 @@ export function printBanner() {
 }
 
 // ===== 宠物 ASCII 图 =====
-export function printPetAscii(pet) {
+export function printPetAscii(pet: Pet) {
   const lines = getPetAscii(pet.speciesId);
   const elementFn = ELEMENT_CHALK[pet.element] || chalk.white;
   const maxLen = Math.max(...lines.map(l => l.length));
@@ -99,7 +101,7 @@ export function printPetAscii(pet) {
 }
 
 // ===== 宠物信息卡片 =====
-export function printPetCard(pet, options = {}) {
+export function printPetCard(pet: Pet, options: { showAscii?: boolean } = {}) {
   const { showAscii = true } = options;
   if (showAscii) {
     printPetAscii(pet);
@@ -141,7 +143,7 @@ export function printPetCard(pet, options = {}) {
 }
 
 // ===== 资源显示 =====
-export function printResources(resources) {
+export function printResources(resources: ResourceAmounts) {
   const r = resources;
   console.log(
     chalk.bold(`${t('display.inventory')}：`) +
@@ -154,7 +156,7 @@ export function printResources(resources) {
 }
 
 // ===== 进度条 =====
-export function makeProgressBar(progress, width = 20) {
+export function makeProgressBar(progress: number, width = 20) {
   const filled = Math.floor(progress * width);
   const empty = width - filled;
   const bar = chalk.green('█'.repeat(filled)) + chalk.gray('░'.repeat(empty));
@@ -167,24 +169,24 @@ export function printDivider(char = '─', width = 50) {
 }
 
 // ===== 成功/失败消息 =====
-export function printSuccess(msg) {
+export function printSuccess(msg: unknown) {
   console.log(chalk.green('✓ ' + msg));
 }
 
-export function printError(msg) {
+export function printError(msg: unknown) {
   console.log(chalk.red('✗ ' + msg));
 }
 
-export function printInfo(msg) {
+export function printInfo(msg: unknown) {
   console.log(chalk.cyan('ℹ ' + msg));
 }
 
-export function printWarning(msg) {
+export function printWarning(msg: unknown) {
   console.log(chalk.yellow('⚠ ' + msg));
 }
 
 // ===== 升级提示 =====
-export function printLevelUp(petName, oldLevel, newLevel) {
+export function printLevelUp(petName: string, oldLevel: number, newLevel: number) {
   console.log(boxen(
     chalk.yellow.bold(`${t('display.levelUpTitle', { name: petName })}\n`) +
     chalk.white(`${oldLevel} → ${newLevel} ${t('display.levelUnit')}`),
@@ -193,7 +195,7 @@ export function printLevelUp(petName, oldLevel, newLevel) {
 }
 
 // ===== 进化提示 =====
-export function printEvolution(petName, oldRarity, newRarity) {
+export function printEvolution(petName: string, oldRarity: string, newRarity: string) {
   const oldColor = RARITY_COLORS[oldRarity] || chalk.white;
   const newColor = RARITY_COLORS[newRarity] || chalk.white;
   console.log(boxen(
@@ -204,7 +206,7 @@ export function printEvolution(petName, oldRarity, newRarity) {
 }
 
 // ===== 宠物说话气泡 =====
-export function printPetSpeech(petName, message) {
+export function printPetSpeech(petName: string, message: string) {
   console.log(boxen(
     chalk.cyan(`${t('display.speechTitle', { name: petName })}\n`) + chalk.white(`"${message}"`),
     { padding: 1, borderColor: 'cyan', borderStyle: 'round' }

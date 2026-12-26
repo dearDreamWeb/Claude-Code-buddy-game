@@ -8,14 +8,16 @@ import { RELIC_SETS, SLOT_NAMES, STAT_NAMES, LC_TEMPLATES, getLCPassiveDesc, get
 import { calcEquipmentStats, getEquippedRelics, getEquippedLightCone, calcSetBonuses } from '../logic/EquipManager.js';
 import { scoreRelicDetailed, detectPetRole } from '../services/RelicService.js';
 
-export function colorStars(stars) {
+import type { Inventory, Pet, Relic } from '../types/game.js';
+
+export function colorStars(stars: number | string) {
   const n = Number(stars) || 0;
   if (n === 5) return chalk.yellow(`${n}星`);
   if (n === 4) return chalk.magenta(`${n}星`);
   return chalk.blue(`${n}星`);
 }
 
-export function fmtStat(key, value) {
+export function fmtStat(key: string, value: number) {
   const name = STAT_NAMES[key] || key;
   const isPct = key.endsWith('_pct') || ['crit_rate','crit_dmg','elem_dmg','effect_hit','effect_res','gold_bonus','exp_bonus'].includes(key);
   const valStr = isPct ? `${value.toFixed(1)}%` : `${Math.round(value)}`;
@@ -23,15 +25,15 @@ export function fmtStat(key, value) {
 }
 
 /** @param {boolean | { equipped?: boolean; occupantName?: string }} [options] */
-export function fmtRelic(relic, options = false) {
-  const opts = typeof options === 'boolean' ? { equipped: options } : (options || {});
+export function fmtRelic(relic: Relic, options: boolean | { equipped?: boolean; occupantName?: string } = false) {
+  const opts: { equipped?: boolean; occupantName?: string } = typeof options === 'boolean' ? { equipped: options } : (options || {});
   const tag = opts.equipped ? chalk.green(' [已装备]') : '';
   const occupant = !opts.equipped && opts.occupantName ? chalk.yellow(` [${opts.occupantName}已装备]`) : '';
   const lock = relic.locked ? chalk.red(' 🔒') : '';
   return `${colorStars(relic.stars)} ${chalk.bold(getRelicSetName(relic.setId))} · ${SLOT_NAMES[relic.slot]} Lv.${relic.level}${tag}${occupant}${lock}`;
 }
 
-export function sortRelicChoices(relics, currentId = null) {
+export function sortRelicChoices(relics: readonly Relic[], currentId: string | null = null) {
   return [...relics].sort((a, b) => {
     if (a.id === currentId) return -1;
     if (b.id === currentId) return 1;
@@ -41,11 +43,11 @@ export function sortRelicChoices(relics, currentId = null) {
     if (starDiff !== 0) return starDiff;
     const levelDiff = (b.level || 0) - (a.level || 0);
     if (levelDiff !== 0) return levelDiff;
-    return (a.name || '').localeCompare(b.name || '', 'zh-CN');
+    return String(a.name || '').localeCompare(String(b.name || ''), 'zh-CN');
   });
 }
 
-export function printRelicDetail(relic, petRole = null) {
+export function printRelicDetail(relic: Relic, petRole: string | null = null) {
   console.log(chalk.bold(`\n${colorStars(relic.stars)} ${getRelicSetName(relic.setId)} · ${SLOT_NAMES[relic.slot]}`));
   console.log(`  等级：${chalk.yellow(relic.level)}/15   ${relic.locked ? chalk.red('🔒 已锁定') : chalk.gray('未锁定')}`);
 
@@ -68,7 +70,7 @@ export function printRelicDetail(relic, petRole = null) {
   }
 }
 
-export function printRelicCompare(current, candidate) {
+export function printRelicCompare(current: Relic | null | undefined, candidate: Relic | null | undefined) {
   const table = new Table({
     head: [chalk.gray('属性'), chalk.cyan('当前'), chalk.yellow('候选'), chalk.white('变化')],
     colWidths: [14, 18, 18, 14],
@@ -80,9 +82,9 @@ export function printRelicCompare(current, candidate) {
     candidate?.mainStat?.key,
     ...(current?.subStats || []).map(s => s.key),
     ...((candidate?.subStats || []).map(s => s.key)),
-  ].filter(Boolean);
+  ].filter((key): key is string => Boolean(key));
 
-  const getVal = (relic, key) => {
+  const getVal = (relic: Relic | null | undefined, key: string) => {
     if (!relic) return 0;
     if (relic.mainStat.key === key) return relic.mainStat.value;
     return relic.subStats.find(s => s.key === key)?.value || 0;
@@ -98,7 +100,7 @@ export function printRelicCompare(current, candidate) {
     else if (diff < 0) { diffStr = chalk.red(`▼ ${diff.toFixed(1)}`); downgrades++; }
     else { diffStr = chalk.gray('—'); }
     const isPct = key.endsWith('_pct') || ['crit_rate','crit_dmg','elem_dmg','effect_hit','effect_res','gold_bonus','exp_bonus'].includes(key);
-    const fmt = v => v ? (isPct ? `${v.toFixed(1)}%` : `${Math.round(v)}`) : chalk.gray('—');
+    const fmt = (v: number) => v ? (isPct ? `${v.toFixed(1)}%` : `${Math.round(v)}`) : chalk.gray('—');
     table.push([STAT_NAMES[key] || key, fmt(cur), fmt(cand), diffStr]);
   }
   console.log(table.toString());
@@ -109,7 +111,7 @@ export function printRelicCompare(current, candidate) {
   }
 }
 
-export function printEquipStats(pet, inventory) {
+export function printEquipStats(pet: Pet, inventory: Inventory) {
   const { stats } = calcEquipmentStats(pet, inventory);
   const relics = getEquippedRelics(pet, inventory);
   const lightCone = getEquippedLightCone(pet, inventory);

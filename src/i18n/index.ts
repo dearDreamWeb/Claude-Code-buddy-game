@@ -6,12 +6,14 @@
 import { zh } from './zh.js';
 import { en } from './en.js';
 
-const DICTS = { zh, en };
-let currentLang = 'zh';
+import type { Language } from '../types/game.js';
+
+const DICTS: Record<Language, Record<string, string>> = { zh, en };
+let currentLang: Language = 'zh';
 
 /** 设置当前语言 */
-export function setLang(lang) {
-  if (DICTS[lang]) currentLang = lang;
+export function setLang(lang: string) {
+  if (lang === 'zh' || lang === 'en') currentLang = lang;
 }
 
 /** 获取当前语言 */
@@ -30,7 +32,7 @@ export function isZh() {
  * @param {Record<string, string|number>} [vars] - 插值变量
  * @returns {string}
  */
-export function t(key, vars) {
+export function t(key: string, vars?: Record<string, unknown>) {
   const dict = DICTS[currentLang] || DICTS.zh;
   let text = dict[key] ?? DICTS.zh[key] ?? key;
   if (vars) {

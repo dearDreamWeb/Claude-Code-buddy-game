@@ -38,15 +38,15 @@ const FAKE_LOGS = [
   ' ✔ Network local_default      Created',
 ];
 
-function footer(frame) {
+function footer(frame: number) {
   return `${chalk.gray(SPINNER[frame % SPINNER.length])} ${chalk.gray('watching src/** for changes  |  press any key to exit boss mode')}`;
 }
 
 async function waitForAnyKey() {
-  return new Promise(resolve => {
+  return new Promise<void>(resolve => {
     const stdin = process.stdin;
     const wasRaw = Boolean(stdin.isRaw);
-    const onData = chunk => {
+    const onData = (chunk: Buffer | string) => {
       const value = String(chunk);
       if (!value) return;
       cleanup();

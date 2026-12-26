@@ -6,6 +6,7 @@ import { createLightCone } from '../src/logic/Equipment.js';
 import { equipLightCone } from '../src/logic/EquipManager.js';
 import { createPet, createPlayer, createSaveDataFromPets, normalizeSaveData } from '../src/models/SaveData.js';
 import { showLightConeMenu } from '../src/ui/lightConeMenu.js';
+import { isMainMenuSignal } from '../src/cli/menuUtils.js';
 
 function makeSave() {
   const pets = ['rabbit', 'rat'].map(id => createPet(PET_TEMPLATES[id], id, 'common', 'calm'));
@@ -30,6 +31,7 @@ async function playMenu(save, targetPetId, inputs) {
     };
     const result = await showLightConeMenu(save, { targetPetId });
     assert.equal(index, inputs.length);
+    assert.ok(!isMainMenuSignal(result));
     return result;
   } finally {
     inquirer.prompt = prompt;

@@ -32,16 +32,16 @@ export function getExchangeCost(templateId: string): number | null {
 export function exchangeLightCone(templateId: string, resources: Resources) {
   const template = LC_TEMPLATES[templateId];
   if (!template) {
-    return { success: false, message: '未知光锥模板' };
+    return { success: false as const, message: '未知光锥模板' };
   }
 
   const cost = LIGHT_CONE_EXCHANGE_COSTS[template.stars] ?? 45;
   if (!ResourceService.hasEnough(resources, { lightConeCores: cost })) {
-    return { success: false, message: `光锥核心不足，需要 ${cost} 个` };
+    return { success: false as const, message: `光锥核心不足，需要 ${cost} 个` };
   }
 
   return {
-    success: true,
+    success: true as const,
     cost,
     lightCone: createLightCone(templateId),
     newResources: ResourceService.deduct(resources, { lightConeCores: cost }),
@@ -51,16 +51,16 @@ export function exchangeLightCone(templateId: string, resources: Resources) {
 
 export function forgeRandomLightCone(resources: Resources) {
   if (!ResourceService.hasEnough(resources, { lightConeCores: LIGHT_CONE_RANDOM_FORGE_COST })) {
-    return { success: false, message: `光锥核心不足，需要 ${LIGHT_CONE_RANDOM_FORGE_COST} 个` };
+    return { success: false as const, message: `光锥核心不足，需要 ${LIGHT_CONE_RANDOM_FORGE_COST} 个` };
   }
 
   const stars = weightedRandom([5, 4, 3], [10, 40, 50]);
   const candidates = Object.values(LC_TEMPLATES).filter(template => template.stars === stars);
   const selected = pickRandom(candidates);
-  if (!selected) return { success: false, message: '没有可铸造的光锥' };
+  if (!selected) return { success: false as const, message: '没有可铸造的光锥' };
 
   return {
-    success: true,
+    success: true as const,
     cost: LIGHT_CONE_RANDOM_FORGE_COST,
     lightCone: createLightCone(selected.id),
     newResources: ResourceService.deduct(resources, { lightConeCores: LIGHT_CONE_RANDOM_FORGE_COST }),

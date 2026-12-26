@@ -32,7 +32,7 @@ export function saveLoadout(pet: Pet, inventory: Inventory, loadouts: readonly E
   };
 
   return {
-    success: true,
+    success: true as const,
     message: t('svc.loadout.saved', { name: loadout.name }),
     loadout,
     newLoadouts: [...loadouts, loadout],
@@ -45,7 +45,7 @@ export function saveLoadout(pet: Pet, inventory: Inventory, loadouts: readonly E
  */
 export function applyLoadout(loadoutId: string, pet: Pet, inventory: Inventory, allPets: readonly Pet[], loadouts: readonly EquipmentLoadout[]) {
   const loadout = loadouts.find(l => l.id === loadoutId);
-  if (!loadout) return { success: false, message: t('svc.loadout.missing') };
+  if (!loadout) return { success: false as const, message: t('svc.loadout.missing') };
 
   const otherPetsEquipped = new Set(
     allPets
@@ -146,7 +146,7 @@ export function applyLoadout(loadoutId: string, pet: Pet, inventory: Inventory, 
   }
 
   return {
-    success: true,
+    success: true as const,
     message: t('svc.loadout.applied', { name: loadout.name, applied: applied.length, skipped: skipped.length }),
     updatedPet,
     applied,
@@ -159,9 +159,9 @@ export function applyLoadout(loadoutId: string, pet: Pet, inventory: Inventory, 
  */
 export function deleteLoadout(loadoutId: string, loadouts: readonly EquipmentLoadout[]) {
   const loadout = loadouts.find(l => l.id === loadoutId);
-  if (!loadout) return { success: false, message: t('svc.loadout.missing') };
+  if (!loadout) return { success: false as const, message: t('svc.loadout.missing') };
   return {
-    success: true,
+    success: true as const,
     message: t('svc.loadout.deleted', { name: loadout.name }),
     newLoadouts: loadouts.filter(l => l.id !== loadoutId),
   };

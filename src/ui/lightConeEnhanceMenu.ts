@@ -10,7 +10,10 @@ import {
 import { MAIN_MENU_SIGNAL, isMainMenuSignal, mainMenuChoice } from '../cli/menuUtils.js';
 import { colorStars } from './equipUtils.js';
 
-function maxAffordableLevel(lc, curLevel, dust, gold) {
+import type { LightCone, SaveData } from '../types/game.js';
+import type { MenuResult } from '../cli/menuUtils.js';
+
+function maxAffordableLevel(lc: LightCone, curLevel: number, dust: number, gold: number) {
   for (let lv = LC_MAX_ENHANCE_LEVEL; lv > curLevel; lv--) {
     const c = calcLCEnhanceCost(lc, lv);
     if (dust >= c.relicDust && gold >= c.gold) return lv;
@@ -18,7 +21,7 @@ function maxAffordableLevel(lc, curLevel, dust, gold) {
   return curLevel;
 }
 
-export async function handleEnhanceLightCone(saveData) {
+export async function handleEnhanceLightCone(saveData: SaveData): Promise<MenuResult> {
   const lcs = saveData.inventory?.lightCones || [];
   const enhanceable = lcs.filter(l => (l.level ?? l.enhanceLevel ?? 1) < LC_MAX_ENHANCE_LEVEL);
   if (!enhanceable.length) { console.log(chalk.yellow('所有光锥已达最高强化等级')); return saveData; }
@@ -39,6 +42,7 @@ export async function handleEnhanceLightCone(saveData) {
   if (lcId === 'cancel') return saveData;
 
   const lc = enhanceable.find(l => l.id === lcId);
+  if (!lc) return saveData;
   const curLevel = lc.level ?? lc.enhanceLevel ?? 1;
   let resources = saveData.player.resources;
   let dust = resources.relicDust || 0;

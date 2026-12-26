@@ -19,7 +19,10 @@ import { findLightConeOccupantName, formatEquipmentOccupantLabel } from '../util
 import { promptTargetPetForBuild } from '../cli/petTargetPicker.js';
 import { t } from '../i18n/index.js';
 
-export async function showLightConeMenu(saveData, options = {}) {
+import type { SaveData, Pet } from '../types/game.js';
+import type { MenuResult } from '../cli/menuUtils.js';
+
+export async function showLightConeMenu(saveData: SaveData, options: { targetPetId?: string } = {}): Promise<MenuResult> {
   return withPromptSaveContext(() => saveData, async () => {
     let targetPetId = options.targetPetId;
     if (!targetPetId) {
@@ -59,12 +62,14 @@ export async function showLightConeMenu(saveData, options = {}) {
 
       if (isMainMenuSignal(action)) return MAIN_MENU_SIGNAL;
       if (action === 'back') return saveData;
-      if (action === 'equip')        saveData = await handleEquipLC(saveData, pet);
-      if (action === 'enhance_lc')   saveData = await handleEnhanceLightCone(saveData);
-      if (action === 'superimpose')  saveData = await handleSuperimpose(saveData);
-      if (action === 'forge_random') saveData = await handleForgeRandomLC(saveData);
-      if (action === 'exchange')     saveData = await handleExchangeLC(saveData);
-      if (isMainMenuSignal(saveData)) return MAIN_MENU_SIGNAL;
+      let next: MenuResult = saveData;
+      if (action === 'equip')        next = await handleEquipLC(saveData, pet);
+      if (action === 'enhance_lc')   next = await handleEnhanceLightCone(saveData);
+      if (action === 'superimpose')  next = await handleSuperimpose(saveData);
+      if (action === 'forge_random') next = await handleForgeRandomLC(saveData);
+      if (action === 'exchange')     next = await handleExchangeLC(saveData);
+      if (isMainMenuSignal(next)) return MAIN_MENU_SIGNAL;
+      saveData = next;
 
       pet = saveData.pets.find(p => p.id === targetPetId);
       if (!pet) return saveData;
@@ -72,7 +77,7 @@ export async function showLightConeMenu(saveData, options = {}) {
   });
 }
 
-async function handleEquipLC(saveData, pet) {
+async function handleEquipLC(saveData: SaveData, pet: Pet): Promise<MenuResult> {
   const lcs = saveData.inventory?.lightCones || [];
   if (!lcs.length) { console.log(chalk.yellow(t('lc.noneInBag'))); return saveData; }
 
@@ -93,6 +98,7 @@ async function handleEquipLC(saveData, pet) {
   if (lcId === 'cancel') return saveData;
 
   const lc = lcs.find(l => l.id === lcId);
+  if (!lc) return saveData;
   console.log(chalk.bold(`\n${colorStars(lc.stars)} ${lc.name}`));
   console.log(`  HP +${lc.baseHp}  ATK +${lc.baseAtk}  DEF +${lc.baseDef}`);
   console.log(chalk.magenta(t('lc.passive', { desc: getLCPassiveDesc(lc) })));
@@ -105,19 +111,19 @@ async function handleEquipLC(saveData, pet) {
   if (!confirm) return saveData;
 
   const result = equipLightCone(pet, lcId, saveData.inventory);
-  if (!result.success) { console.log(chalk.red(result.message)); return saveData; }
+  if (result.success === false) { console.log(chalk.red(result.message)); return saveData; }
   console.log(chalk.green(t('lc.equipSuccess')));
   return {
     ...saveData,
     pets: saveData.pets.map(p => {
       if (p.id === pet.id) return result.updatedPet;
-      if (p.equippedLightCone === lcId) return unequipLightCone(p).updatedPet;
+      if (p.equippedLightCone === lcId) return unequipLightCone(p).updatedPet ?? p;
       return p;
     }),
   };
 }
 
-async function handleSuperimpose(saveData) {
+async function handleSuperimpose(saveData: SaveData): Promise<MenuResult> {
   const lcs = saveData.inventory?.lightCones || [];
   if (!lcs.length) { console.log(chalk.yellow('背包中没有光锥')); return saveData; }
 
@@ -136,6 +142,7 @@ async function handleSuperimpose(saveData) {
   if (baseId === 'cancel') return saveData;
 
   const base = lcs.find(l => l.id === baseId);
+  if (!base) return saveData;
   const equippedIds = new Set(saveData.pets.map(p => p.equippedLightCone).filter(Boolean));
   const sameTemplate = lcs.filter(l =>
     l.id !== baseId && l.templateId === base.templateId && !l.locked && !equippedIds.has(l.id));
@@ -164,7 +171,7 @@ async function handleSuperimpose(saveData) {
   };
 }
 
-async function handleForgeRandomLC(saveData) {
+async function handleForgeRandomLC(saveData: SaveData): Promise<MenuResult> {
   const { confirm } = await inquirer.prompt([{
     type: 'confirm', name: 'confirm',
     message: `消耗 ${LIGHT_CONE_RANDOM_FORGE_COST} 个光锥核心随机铸造一把光锥？`,
@@ -173,7 +180,7 @@ async function handleForgeRandomLC(saveData) {
   if (!confirm) return saveData;
 
   const result = forgeRandomLightCone(saveData.player.resources);
-  if (!result.success) { console.log(chalk.yellow(result.message)); return saveData; }
+  if (result.success === false) { console.log(chalk.yellow(result.message)); return saveData; }
 
   console.log(chalk.green(result.message));
   console.log(chalk.magenta(`  ${colorStars(result.lightCone.stars)} ${result.lightCone.name}`));
@@ -186,7 +193,7 @@ async function handleForgeRandomLC(saveData) {
   };
 }
 
-async function handleExchangeLC(saveData) {
+async function handleExchangeLC(saveData: SaveData): Promise<MenuResult> {
   const templates = listExchangeableLightCones();
   const { templateId } = await inquirer.prompt([{
     type: 'list', name: 'templateId', message: '选择要兑换的光锥：',
@@ -215,7 +222,7 @@ async function handleExchangeLC(saveData) {
   if (!confirm) return saveData;
 
   const result = exchangeLightCone(templateId, saveData.player.resources);
-  if (!result.success) { console.log(chalk.yellow(result.message)); return saveData; }
+  if (result.success === false) { console.log(chalk.yellow(result.message)); return saveData; }
 
   console.log(chalk.green(result.message));
   return {

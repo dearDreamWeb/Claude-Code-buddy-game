@@ -6,14 +6,14 @@ import chalk from 'chalk';
 import { BT } from './battleChalkTheme.js';
 
 // 标签匹配辅助函数
-function matchesTag(line, zhTag, enTag) {
+function matchesTag(line: string, zhTag: string | string[], enTag?: string) {
   if (Array.isArray(zhTag)) {
     return zhTag.some(t => line.startsWith(t)) || (enTag && line.startsWith(enTag));
   }
   return line.startsWith(zhTag) || (enTag && line.startsWith(enTag));
 }
 
-function matchesAnyTag(line, ...tags) {
+function matchesAnyTag(line: string, ...tags: (string | RegExp)[]) {
   return tags.some(tag => {
     if (typeof tag === 'string') return line.startsWith(tag);
     if (tag instanceof RegExp) return tag.test(line);
@@ -24,7 +24,7 @@ function matchesAnyTag(line, ...tags) {
 /**
  * @param {string|string[]} logs
  */
-export function printBattleLog(logs) {
+export function printBattleLog(logs: string | string[]) {
   const arr = Array.isArray(logs) ? logs : [logs];
   for (const line of arr) {
     if (line == null) continue;
@@ -34,21 +34,21 @@ export function printBattleLog(logs) {
   }
 }
 
-function printUltimateCallout(line) {
+function printUltimateCallout(line: string) {
   const body = line.replace(/^【终结技喊话】/, '').replace(/^\[Ultimate Voice\]/, '').trim();
   console.log('');
   console.log(BT.ultimateCallout(` ✦✦✦ ${body} ✦✦✦ `));
   console.log('');
 }
 
-function printVoiceCallout(line, labelPattern, colorFn) {
+function printVoiceCallout(line: string, labelPattern: RegExp, colorFn: typeof chalk.gray) {
   const body = line.replace(labelPattern, '').trim();
   console.log('');
   console.log(colorFn(` ✦✦✦ ${body} ✦✦✦ `));
   console.log('');
 }
 
-export function printBattleLine(line) {
+export function printBattleLine(line: string) {
   const trimmed = line.trimStart();
 
   // 回合标题

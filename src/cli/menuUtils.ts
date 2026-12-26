@@ -8,18 +8,44 @@ import { normalizeSaveData } from '../models/SaveData.js';
 import { now } from '../utils/time.js';
 import { t } from '../i18n/index.js';
 
+import type { Answers, QuestionCollection, DistinctQuestion, ListQuestionOptions } from 'inquirer';
+import type { Interface as ReadlineInterface } from 'node:readline';
+import type { SaveData } from '../types/game.js';
+
+declare module 'inquirer' {
+  interface ListQuestionOptions<T extends Answers = Answers> {
+    enableBossModeHotkey?: boolean;
+    enableMainMenuHotkey?: boolean;
+    mainMenuValue?: string;
+    extraHotkeys?: Record<string, unknown>;
+  }
+  interface QuestionMap<T extends Answers = Answers> {
+    mainList: ListQuestionOptions<T> & { type: 'main-list' };
+  }
+}
+
+interface MainListOptions extends ListQuestionOptions { enableBossModeHotkey?: boolean; enableMainMenuHotkey?: boolean; mainMenuValue?: string; extraHotkeys?: Record<string, unknown> }
+interface InterruptibleUI { rl: ReadlineInterface; onForceClose(): void; close(): void }
+interface PromptSaveStorage { save(data: SaveData): boolean | Promise<boolean> }
+export type MainMenuSignal = typeof MAIN_MENU_SIGNAL | { __mainMenu: true; payload: SaveData | null };
+export type MenuResult = SaveData | MainMenuSignal;
+export interface MenuChoice<T> { name: string; value: T; disabled?: boolean | string }
+type ActionChoices = readonly (MenuChoice<unknown> | InstanceType<typeof inquirer.Separator>)[];
+type ActionValue<C extends ActionChoices> = Extract<C[number], MenuChoice<unknown>>['value'] | 'back' | typeof MAIN_MENU_SIGNAL;
+interface ActionMenuOptions { includeBack?: boolean; backLabel?: string; includeMainMenu?: boolean; mainMenuLabel?: string; showBack?: boolean }
+
 export const MAIN_MENU_SIGNAL = '__main_menu__';
 export const BOSS_MODE_SIGNAL = '__boss_mode__';
 
 let mainListRegistered = false;
 let promptPatched = false;
 const originalPrompt = inquirer.prompt.bind(inquirer);
-let promptSaveStorage = null;
-const promptSaveContextStack = [];
-let lastPromptSavedData = null;
+let promptSaveStorage: PromptSaveStorage | null = null;
+const promptSaveContextStack: (() => unknown)[] = [];
+let lastPromptSavedData: SaveData | null = null;
 
-class MainMenuListPrompt extends ListPrompt {
-  _run(cb) {
+class MainMenuListPrompt extends ListPrompt<MainListOptions> {
+  _run(cb: (value: unknown) => void) {
     const prompt = super._run(cb);
     const events = observe(this.rl);
     const bossModeEnabled = this.opt.enableBossModeHotkey !== false;
@@ -80,25 +106,27 @@ function ensureMainListPrompt() {
   mainListRegistered = true;
 }
 
-function hasMainMenuChoice(choices) {
+function hasMainMenuChoice(choices: unknown) {
   return Array.isArray(choices) && choices.some(choice => choice && typeof choice === 'object' && choice.value === MAIN_MENU_SIGNAL);
 }
 
-function normalizeQuestion(question) {
+function normalizeQuestion<T extends Answers>(question: DistinctQuestion<T>): DistinctQuestion<T> {
   if (!question || typeof question !== 'object') return question;
   if (question.type !== 'list' && question.type !== 'main-list') return question;
+  const list = question;
   return {
     ...question,
     type: 'main-list',
-    enableBossModeHotkey: question.enableBossModeHotkey !== false,
-    enableMainMenuHotkey: question.enableMainMenuHotkey ?? hasMainMenuChoice(question.choices) ?? Boolean(question.mainMenuValue),
-    mainMenuValue: question.mainMenuValue || MAIN_MENU_SIGNAL,
+    enableBossModeHotkey: list.enableBossModeHotkey !== false,
+    enableMainMenuHotkey: list.enableMainMenuHotkey ?? hasMainMenuChoice(list.choices) ?? Boolean(list.mainMenuValue),
+    mainMenuValue: list.mainMenuValue || MAIN_MENU_SIGNAL,
   };
 }
 
-async function runInterruptiblePrompt(questions, answers) {
+async function runInterruptiblePrompt<T extends Answers>(questions: QuestionCollection<T>, answers?: Partial<T>): Promise<T> {
   const pending = originalPrompt(questions, answers);
-  const ui = pending.ui;
+  // The runtime UI exposes these fields; the upstream declaration marks them protected.
+  const ui = pending.ui as unknown as InterruptibleUI | undefined;
   if (!ui?.rl || !ui.onForceClose) return pending;
 
   // Inquirer 9 的默认处理会向自身发送 SIGINT，Windows 会直接终止进程。
@@ -120,10 +148,10 @@ async function runInterruptiblePrompt(questions, answers) {
   }
 }
 
-async function runPatchedPrompt(questions, answers) {
+async function runPatchedPrompt<T extends Answers>(questions: QuestionCollection<T>, answers?: Partial<T>): Promise<T> {
   const normalizedQuestions = Array.isArray(questions)
-    ? questions.map(normalizeQuestion)
-    : normalizeQuestion(questions);
+    ? questions.map(question => normalizeQuestion<T>(question))
+    : normalizeQuestion(questions as DistinctQuestion<T>);
 
   while (true) {
     const result = await runInterruptiblePrompt(normalizedQuestions, answers);
@@ -143,16 +171,16 @@ async function runPatchedPrompt(questions, answers) {
 export function ensureMenuPrompts() {
   ensureMainListPrompt();
   if (!promptPatched) {
-    inquirer.prompt = runPatchedPrompt;
+    inquirer.prompt = runPatchedPrompt as typeof inquirer.prompt;
     promptPatched = true;
   }
 }
 
-export function setPromptSaveStorage(storage) {
+export function setPromptSaveStorage(storage: PromptSaveStorage | null) {
   promptSaveStorage = storage;
 }
 
-export function pushPromptSaveContext(getSaveData) {
+export function pushPromptSaveContext(getSaveData: () => unknown) {
   promptSaveContextStack.push(getSaveData);
   return () => {
     const idx = promptSaveContextStack.lastIndexOf(getSaveData);
@@ -160,7 +188,7 @@ export function pushPromptSaveContext(getSaveData) {
   };
 }
 
-export async function withPromptSaveContext(getSaveData, fn) {
+export async function withPromptSaveContext<T>(getSaveData: () => unknown, fn: () => T | Promise<T>): Promise<T> {
   const dispose = pushPromptSaveContext(getSaveData);
   try {
     return await fn();
@@ -189,37 +217,37 @@ export function consumeLastPromptSavedData() {
   return data;
 }
 
-export function isMainMenuSignal(value) {
-  return value === MAIN_MENU_SIGNAL || Boolean(value && value.__mainMenu === true);
+export function isMainMenuSignal(value: unknown): value is MainMenuSignal {
+  return value === MAIN_MENU_SIGNAL || (typeof value === 'object' && value !== null && '__mainMenu' in value && value.__mainMenu === true);
 }
 
-export function mainMenuSignal(payload = null) {
+export function mainMenuSignal(payload: SaveData | null = null): MainMenuSignal {
   return { __mainMenu: true, payload };
 }
 
-export function getMainMenuPayload(value) {
-  return value && value.__mainMenu === true ? value.payload : null;
+export function getMainMenuPayload(value: unknown): SaveData | null {
+  return isMainMenuSignal(value) && value !== MAIN_MENU_SIGNAL ? value.payload : null;
 }
 
-export function bubbleMainMenu(value, _fallbackPayload = null) {
+export function bubbleMainMenu<T>(value: T, _fallbackPayload: SaveData | null = null): T | MainMenuSignal {
   if (!isMainMenuSignal(value)) return value;
   const payload = getMainMenuPayload(value);
   return payload == null ? MAIN_MENU_SIGNAL : mainMenuSignal(payload);
 }
 
-export function isBossModeSignal(value) {
+export function isBossModeSignal(value: unknown): value is typeof BOSS_MODE_SIGNAL {
   return value === BOSS_MODE_SIGNAL;
 }
 
-export function mainMenuChoice(name) {
+export function mainMenuChoice(name?: string): MenuChoice<typeof MAIN_MENU_SIGNAL> {
   return { name: name || `${t('common.backToMain')}`, value: MAIN_MENU_SIGNAL };
 }
 
-export function withMainMenuChoice(choices, name) {
+export function withMainMenuChoice<T>(choices: readonly MenuChoice<T>[], name?: string) {
   return [...choices, mainMenuChoice(name || `${t('common.backToMain')}`)];
 }
 
-export async function promptActionMenu(message, baseChoices, options = {}) {
+export async function promptActionMenu<const C extends ActionChoices>(message: string, baseChoices: C, options: ActionMenuOptions = {}): Promise<ActionValue<C>> {
   const {
     includeBack = true,
     backLabel,
@@ -228,7 +256,7 @@ export async function promptActionMenu(message, baseChoices, options = {}) {
   } = options;
 
   ensureMainListPrompt();
-  const choices = [...baseChoices];
+  const choices: (MenuChoice<unknown> | InstanceType<typeof inquirer.Separator>)[] = [...baseChoices];
 
   if (includeBack) {
     choices.push({ name: backLabel || t('common.back'), value: 'back' });
@@ -238,7 +266,7 @@ export async function promptActionMenu(message, baseChoices, options = {}) {
     choices.push({ name: `${label}${chalk.gray(t('common.hotkeySuffix', { key: 'm' }))}`, value: MAIN_MENU_SIGNAL });
   }
 
-  const { action } = await inquirer.prompt([{
+  const { action } = await inquirer.prompt<{ action: ActionValue<C> }>([{
     type: 'main-list',
     name: 'action',
     message: message,

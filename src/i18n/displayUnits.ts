@@ -1,6 +1,8 @@
 import { isZh } from './index.js';
 
-const UNIT_NAME_MAP = {
+interface DisplayUnit { name?: string; characterTemplateId?: string | null; summonTemplateId?: string | null; speciesId?: string; id?: string; entityId?: string | null }
+
+const UNIT_NAME_MAP: Record<string, string> = {
   // Warp Lane Characters (HSR Collab)
   warp_jingyuan: 'Jing Yuan',
   char_jing_yuan: 'Jing Yuan',
@@ -86,7 +88,7 @@ function hasChinese(text = '') {
   return /[\u4e00-\u9fff]/.test(text);
 }
 
-function toTitleWord(word) {
+function toTitleWord(word: string) {
   if (!word) return '';
   return word.charAt(0).toUpperCase() + word.slice(1);
 }
@@ -108,7 +110,7 @@ function formatIdLabel(id = '') {
     .join(' ');
 }
 
-function pickUnitKey(unit = {}) {
+function pickUnitKey(unit: DisplayUnit = {}) {
   return unit.characterTemplateId
     || unit.summonTemplateId
     || unit.speciesId
@@ -117,7 +119,7 @@ function pickUnitKey(unit = {}) {
     || '';
 }
 
-export function getDisplayUnitName(unit) {
+export function getDisplayUnitName(unit: DisplayUnit | null | undefined) {
   if (!unit) return '';
   const rawName = unit.name || '';
   if (isZh()) return rawName;
@@ -130,7 +132,7 @@ export function getDisplayUnitName(unit) {
   return derived || rawName;
 }
 
-export function buildSummonDisplayName(templateId, ownerName, fallbackName = '') {
+export function buildSummonDisplayName(templateId: string, ownerName: string, fallbackName = '') {
   if (isZh()) return fallbackName;
   if (templateId === 'memory_echo') return `${ownerName}'s Memosprite`;
   if (templateId === 'enemy_drone') return `${ownerName} · Support Drone`;

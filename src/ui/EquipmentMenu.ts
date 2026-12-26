@@ -14,7 +14,10 @@ import { t } from '../i18n/index.js';
 
 export { colorStars };
 
-export async function showEquipmentMenu(saveData) {
+import type { SaveData } from '../types/game.js';
+import type { MenuResult } from '../cli/menuUtils.js';
+
+export async function showEquipmentMenu(saveData: SaveData): Promise<MenuResult> {
   return withPromptSaveContext(() => saveData, async () => {
     const petId = await promptTargetPetForBuild(saveData);
     if (petId === MAIN_MENU_SIGNAL) return MAIN_MENU_SIGNAL;
@@ -34,11 +37,13 @@ export async function showEquipmentMenu(saveData) {
       ]);
       if (isMainMenuSignal(action)) return MAIN_MENU_SIGNAL;
       if (action === 'back') return saveData;
-      if (action === 'relic') saveData = await showRelicMenu(saveData, { targetPetId: petId });
-      if (action === 'lc') saveData = await showLightConeMenu(saveData, { targetPetId: petId });
-      if (action === 'trace') saveData = await showBuildMenu(saveData, { targetPetId: petId });
-      if (isMainMenuSignal(saveData)) return MAIN_MENU_SIGNAL;
-      if (action === 'stats' && pet) printEquipStats(saveData.pets.find(p => p.id === petId), saveData.inventory);
+      let next: MenuResult = saveData;
+      if (action === 'relic') next = await showRelicMenu(saveData, { targetPetId: petId });
+      if (action === 'lc') next = await showLightConeMenu(saveData, { targetPetId: petId });
+      if (action === 'trace') next = await showBuildMenu(saveData, { targetPetId: petId });
+      if (isMainMenuSignal(next)) return MAIN_MENU_SIGNAL;
+      saveData = next;
+      if (action === 'stats' && pet) printEquipStats(pet, saveData.inventory);
     }
   });
 }

@@ -11,21 +11,24 @@ import { formatEnemyToughnessBrief } from '../../core/battleToughness.js';
 import { t } from '../../i18n/index.js';
 import { getDisplayUnitName } from '../../i18n/displayUnits.js';
 
-function unitCardPet(pet) {
+import type { Pet, ResourceAmounts } from '../../types/game.js';
+import type { Combatant, PetBattleSettlement, TeamBattleSettlement } from '../../types/battle.js';
+
+function unitCardPet(pet: Pet) {
   const { level } = calcLevelFromExpForPet(pet);
   const path = getPathLabel(getPathForSpecies(pet.speciesId));
   const el = colorElement(pet.element);
   return `${chalk.bold(getDisplayUnitName(pet))}  Lv.${level}  ${el}  ${chalk.magenta(path)}  ${colorPetRarity(pet)}`;
 }
 
-function unitCardEnemy(enemy) {
+function unitCardEnemy(enemy: Combatant) {
   const el = colorElement(enemy.element);
   const path = enemy.battlePath ? chalk.magenta(getPathLabel(enemy.battlePath)) : '';
   const tough = !enemy.isPlayer ? chalk.yellow(formatEnemyToughnessBrief(enemy) || '') : '';
   return `${chalk.bold.red(getDisplayUnitName(enemy))}  Lv.${enemy.level}  ${el}  ${path} ${tough}`.trim();
 }
 
-export function printSingleBattleBoard(pet, level, enemy) {
+export function printSingleBattleBoard(pet: Pet, level: number, enemy: Combatant) {
   console.log(chalk.bold.cyan(`\n${t('battle.board.start')}`));
   const ally = boxen(
     `${chalk.bold.cyan(t('battle.board.side.ally'))}\n${unitCardPet(pet)}`,
@@ -40,7 +43,7 @@ export function printSingleBattleBoard(pet, level, enemy) {
   printDivider();
 }
 
-export function printTeamBattleBoard(teamPets, enemies) {
+export function printTeamBattleBoard(teamPets: Pet[], enemies: Combatant[]) {
   console.log(chalk.bold.cyan(`\n${t('battle.board.start')}`));
   const allyLines = teamPets.map((p, i) => `  #${i + 1} ${unitCardPet(p)}`).join('\n');
   const foeLines = enemies.map((e, i) => `  #${i + 1} ${unitCardEnemy(e)}`).join('\n');
@@ -57,7 +60,7 @@ export function printTeamBattleBoard(teamPets, enemies) {
   printDivider();
 }
 
-export function printSettlementBoard(settlement, printDropsSummary) {
+export function printSettlementBoard(settlement: PetBattleSettlement | TeamBattleSettlement, printDropsSummary: (drops: ResourceAmounts) => void) {
   console.log(chalk.bold.cyan(`\n${t('battle.board.settle')}`));
   if (settlement.expGained <= 0 && Object.keys(settlement.drops || {}).length === 0) {
     console.log(chalk.gray(t('battle.board.noReward')));
@@ -71,7 +74,7 @@ export function printSettlementBoard(settlement, printDropsSummary) {
   printDropsSummary(settlement.drops);
 }
 
-export function printTeamSettlementBoard(settlement, printDropsSummary) {
+export function printTeamSettlementBoard(settlement: TeamBattleSettlement, printDropsSummary: (drops: ResourceAmounts) => void) {
   console.log(chalk.bold.cyan(`\n${t('battle.board.settle')}`));
   if (settlement.expGained <= 0 && Object.keys(settlement.drops || {}).length === 0) {
     console.log(chalk.gray(t('battle.board.noReward')));

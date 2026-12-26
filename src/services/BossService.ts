@@ -104,7 +104,7 @@ export class BossService {
   /**
    * 执行每日Boss挑战
    */
-  static async challengeDailyBoss(pet: Pet, resources: Resources, bossRecord: BossRecord, onTurn: BattleRenderer | null = null, inventory: Inventory | null = null, allPets: Pet[] | null = null) {
+  static async challengeDailyBoss(pet: Pet, resources: Resources, bossRecord: BossRecord, onTurn: BattleRenderer | null = null, inventory: Inventory | null = null, allPets: Pet[] | null = null, expectedBossId?: string) {
     const currentTime = now();
     if (!BossService.canChallengeDailyBoss(bossRecord, currentTime)) {
       const remaining = BossService.dailyBossCooldownRemaining(bossRecord, currentTime);
@@ -112,6 +112,9 @@ export class BossService {
     }
 
     const boss = BossService.getDailyBoss(bossRecord, currentTime);
+    if (expectedBossId && boss.id !== expectedBossId) {
+      return { success: false as const, message: t('boss.msg.refreshed') };
+    }
     const { level } = calcLevelFromExpForPet(pet);
 
     const startResult = BattleService.startBossBattle(pet, resources, boss, level, { inventory, allPets });
@@ -139,7 +142,7 @@ export class BossService {
   /**
    * 执行周本Boss挑战
    */
-  static async challengeWeeklyBoss(pet: Pet, resources: Resources, bossRecord: BossRecord, onTurn: BattleRenderer | null = null, inventory: Inventory | null = null, allPets: Pet[] | null = null) {
+  static async challengeWeeklyBoss(pet: Pet, resources: Resources, bossRecord: BossRecord, onTurn: BattleRenderer | null = null, inventory: Inventory | null = null, allPets: Pet[] | null = null, expectedBossId?: string) {
     const currentTime = now();
     if (!BossService.canChallengeWeeklyBoss(bossRecord, currentTime)) {
       const remaining = BossService.weeklyBossCooldownRemaining(bossRecord, currentTime);
@@ -147,6 +150,9 @@ export class BossService {
     }
 
     const boss = BossService.getWeeklyBoss(bossRecord, currentTime);
+    if (expectedBossId && boss.id !== expectedBossId) {
+      return { success: false as const, message: t('boss.msg.refreshed') };
+    }
     const { level } = calcLevelFromExpForPet(pet);
 
     const startResult = BattleService.startBossBattle(pet, resources, boss, level, { inventory, allPets });

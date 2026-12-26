@@ -68,7 +68,7 @@ function mergePetsFromSettlement(saveData: SaveData, settlement: BattleSettlemen
 
 function printPetLevelUps(settlement: BattleSettlement) {
   for (const pr of settlement.petResults || []) {
-    if (pr.leveledUp) printLevelUp(getDisplayUnitName(pr.updatedPet), pr.newLevel - 1, pr.newLevel);
+    if (pr.leveledUp) printLevelUp(getDisplayUnitName(pr.updatedPet), pr.oldLevel, pr.newLevel);
   }
 }
 
@@ -95,8 +95,8 @@ export async function handleDailyBoss(saveData: SaveData, pet: Pet, level: numbe
     if (!confirm) return stagedSaveData;
 
     const result = teamPets.length > 1
-      ? await challengeDailyBossTeam(teamPets, saveData.player.resources, bossRecord, createTurnRenderer(), saveData.inventory, saveData.pets)
-      : await BossService.challengeDailyBoss(pet, saveData.player.resources, bossRecord, createTurnRenderer(), saveData.inventory, saveData.pets);
+      ? await challengeDailyBossTeam(teamPets, saveData.player.resources, bossRecord, createTurnRenderer(), saveData.inventory, saveData.pets, boss.id)
+      : await BossService.challengeDailyBoss(pet, saveData.player.resources, bossRecord, createTurnRenderer(), saveData.inventory, saveData.pets, boss.id);
     if (!result.success) { printError(result.message); await pressEnterToContinue(); return stagedSaveData; }
 
     printDivider();
@@ -104,7 +104,7 @@ export async function handleDailyBoss(saveData: SaveData, pet: Pet, level: numbe
     printWarpVictoryVoices(teamPets.length > 1 ? teamPets : [pet], result.battleResult.winner);
     printBossSettlement(result.settlement, bossName);
     if (result.settlement.petResults?.length) printPetLevelUps(result.settlement);
-    else if (result.settlement.leveledUp) printLevelUp(getDisplayUnitName(pet), result.settlement.newLevel - 1, result.settlement.newLevel);
+    else if (result.settlement.leveledUp) printLevelUp(getDisplayUnitName(pet), result.settlement.oldLevel, result.settlement.newLevel);
     const dailyPl = settlePlayerExp(saveData, result.settlement);
 
     stagedSaveData = {
@@ -142,8 +142,8 @@ export async function handleWeeklyBoss(saveData: SaveData, pet: Pet, level: numb
     if (!confirm) return stagedSaveData;
 
     const result = teamPets.length > 1
-      ? await challengeWeeklyBossTeam(teamPets, saveData.player.resources, bossRecord, createTurnRenderer(), saveData.inventory, saveData.pets)
-      : await BossService.challengeWeeklyBoss(pet, saveData.player.resources, bossRecord, createTurnRenderer(), saveData.inventory, saveData.pets);
+      ? await challengeWeeklyBossTeam(teamPets, saveData.player.resources, bossRecord, createTurnRenderer(), saveData.inventory, saveData.pets, boss.id)
+      : await BossService.challengeWeeklyBoss(pet, saveData.player.resources, bossRecord, createTurnRenderer(), saveData.inventory, saveData.pets, boss.id);
     if (!result.success) { printError(result.message); await pressEnterToContinue(); return stagedSaveData; }
 
     printDivider();
@@ -151,7 +151,7 @@ export async function handleWeeklyBoss(saveData: SaveData, pet: Pet, level: numb
     printWarpVictoryVoices(teamPets.length > 1 ? teamPets : [pet], result.battleResult.winner);
     printBossSettlement(result.settlement, bossName);
     if (result.settlement.petResults?.length) printPetLevelUps(result.settlement);
-    else if (result.settlement.leveledUp) printLevelUp(getDisplayUnitName(pet), result.settlement.newLevel - 1, result.settlement.newLevel);
+    else if (result.settlement.leveledUp) printLevelUp(getDisplayUnitName(pet), result.settlement.oldLevel, result.settlement.newLevel);
     const weeklyPl = settlePlayerExp(saveData, result.settlement);
 
     stagedSaveData = {
@@ -219,7 +219,7 @@ export async function handleLevelBoss(saveData: SaveData, pet: Pet, level: numbe
     printWarpVictoryVoices(teamPets.length > 1 ? teamPets : [pet], result.battleResult.winner);
     printBossSettlement(result.settlement, bossName);
     if (result.settlement.petResults?.length) printPetLevelUps(result.settlement);
-    else if (result.settlement.leveledUp) printLevelUp(getDisplayUnitName(pet), result.settlement.newLevel - 1, result.settlement.newLevel);
+    else if (result.settlement.leveledUp) printLevelUp(getDisplayUnitName(pet), result.settlement.oldLevel, result.settlement.newLevel);
     const levelPl = settlePlayerExp(saveData, result.settlement);
 
     stagedSaveData = {

@@ -122,5 +122,6 @@ export const enServiceMsg = {
   'svc.save.backupInvalid': 'Backup save structure is invalid',
   'svc.save.noSaveExport': 'No save file to export',
   'svc.save.exportParseFail': 'Failed to parse save file',
+  'svc.save.ioFailed': 'Save file operation failed: {error}',
   'svc.save.unknown': 'Unknown',
 };

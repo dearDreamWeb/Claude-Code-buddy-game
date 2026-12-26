@@ -18,6 +18,7 @@ export const enBattleUi = {
   'boss.cooldown.line': 'in {d}',
   'boss.msg.dailyBlock': 'Daily boss on cooldown, {line} to challenge again',
   'boss.msg.weeklyBlock': 'Weekly boss on cooldown, {line} to challenge again',
+  'boss.msg.refreshed': 'The boss has changed. Please confirm the new opponent.',
   'boss.notFound': 'Boss not found',
   'boss.needLevel': 'Need Lv.{n} to challenge',
   'boss.tokenShort': 'Not enough boss tokens! Need {n}',

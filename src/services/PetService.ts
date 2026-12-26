@@ -24,6 +24,7 @@ type PetActionResult = { success: false; message: string } | {
   intimacyGained: number;
   moodChange?: string | null;
   leveledUp: boolean;
+  oldLevel: number;
   newLevel: number;
   updatedPet: Pet;
   newResources: Resources;
@@ -59,7 +60,7 @@ export class PetService {
     const newMood = moodMap[pet.mood] || pet.mood;
     if (newMood !== pet.mood) moodChange = newMood;
 
-    const { newTotalExp, leveledUp, newLevel } = addExpForPet(pet, expGained);
+    const { newTotalExp, leveledUp, oldLevel, newLevel } = addExpForPet(pet, expGained);
 
     const updatedPet = {
       ...pet,
@@ -77,6 +78,7 @@ export class PetService {
       intimacyGained,
       moodChange,
       leveledUp,
+      oldLevel,
       newLevel,
       updatedPet,
       newResources,
@@ -119,7 +121,7 @@ export class PetService {
     };
     const newMood = moodAfterTrain[pet.mood] || pet.mood;
 
-    const { newTotalExp, leveledUp, newLevel } = addExpForPet(pet, expGained);
+    const { newTotalExp, leveledUp, oldLevel, newLevel } = addExpForPet(pet, expGained);
 
     const updatedPet = {
       ...pet,
@@ -137,6 +139,7 @@ export class PetService {
       expGained,
       intimacyGained,
       leveledUp,
+      oldLevel,
       newLevel,
       updatedPet,
       newResources,

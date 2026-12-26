@@ -165,6 +165,7 @@ interface SettlementBase {
 
 export interface PetBattleSettlement extends SettlementBase {
   leveledUp: boolean;
+  oldLevel: number;
   newLevel: number;
   updatedPet: Pet;
   petResults?: never;
@@ -173,10 +174,11 @@ export interface PetBattleSettlement extends SettlementBase {
 }
 
 export interface TeamBattleSettlement extends SettlementBase {
-  petResults: { petId: string; expGained: number; leveledUp: boolean; newLevel: number; updatedPet: Pet }[];
+  petResults: { petId: string; expGained: number; leveledUp: boolean; oldLevel: number; newLevel: number; updatedPet: Pet }[];
   updatedPets: Pet[];
   baseExpShare?: number;
   leveledUp?: never;
+  oldLevel?: never;
   newLevel?: never;
   updatedPet?: never;
 }

@@ -91,7 +91,7 @@ export function settleBattle(pet: Pet, resources: Resources, enemy: BattleReward
     expGained = Math.floor(expGained * expMultiplier);
   }
 
-  const { newTotalExp, leveledUp, newLevel } = addExpForPet(pet, expGained);
+  const { newTotalExp, leveledUp, oldLevel, newLevel } = addExpForPet(pet, expGained);
 
   // 连战胜场累计（用于觉醒条件）
   const chainWinDelta = (winner === 'player' && opts.isChain) ? 1 : 0;
@@ -111,6 +111,7 @@ export function settleBattle(pet: Pet, resources: Resources, enemy: BattleReward
     expGained,
     drops,
     leveledUp,
+    oldLevel,
     newLevel,
     updatedPet,
     newResources: ResourceService.add(newResources, drops),
@@ -159,7 +160,7 @@ export function settleBossBattle(pet: Pet, resources: Resources, boss: BattleRew
   const expTalent = pet.talents?.find(t => t.id === 'exp_bonus');
   if (expTalent) expGained = Math.floor(expGained * (1 + expTalent.value));
 
-  const { newTotalExp, leveledUp, newLevel } = addExpForPet(pet, expGained);
+  const { newTotalExp, leveledUp, oldLevel, newLevel } = addExpForPet(pet, expGained);
 
   const updatedPet = {
     ...pet,
@@ -173,7 +174,7 @@ export function settleBossBattle(pet: Pet, resources: Resources, boss: BattleRew
     mood: moodChange || pet.mood,
   };
 
-  return { expGained, drops, leveledUp, newLevel, updatedPet, newResources: ResourceService.add(newResources, drops) };
+  return { expGained, drops, leveledUp, oldLevel, newLevel, updatedPet, newResources: ResourceService.add(newResources, drops) };
 }
 
 /**

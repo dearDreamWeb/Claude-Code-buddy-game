@@ -138,7 +138,7 @@ async function handleSingleBattle(saveData: SaveData, pet: Pet, level: number, b
     });
 
     printSettlement(settlement, printDropsSummary);
-    if (settlement.leveledUp) printLevelUp(getDisplayUnitName(pet), settlement.newLevel - 1, settlement.newLevel);
+    if (settlement.leveledUp) printLevelUp(getDisplayUnitName(pet), settlement.oldLevel, settlement.newLevel);
 
     const { updatedDaily, taskCompleted } = DailyService.recordBattle(saveData.daily);
     if (taskCompleted) printSuccess(t('battle.dailyTask'));
@@ -222,7 +222,7 @@ async function handleTeamBattle(saveData: SaveData, teamPets: Pet[], battleType:
     for (const petResult of settlement.petResults) {
       const currentPet = saveData.pets.find(item => item.id === petResult.petId);
       if (petResult.leveledUp && currentPet) {
-        printLevelUp(getDisplayUnitName(currentPet), petResult.newLevel - 1, petResult.newLevel);
+        printLevelUp(getDisplayUnitName(currentPet), petResult.oldLevel, petResult.newLevel);
       }
     }
 

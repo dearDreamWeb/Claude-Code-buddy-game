@@ -127,8 +127,8 @@ export class WarpService {
   /** 星琼换票：可批量，160 星琼/张 */
   static exchangeTicketsBatch(saveData: SaveData, which: 'special' | 'pass', count: number) {
     const key = which === 'special' ? TICKET.special : TICKET.pass;
-    const n = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
-    if (n <= 0) return { ok: false as const, message: '兑换数量无效（须为 ≥1 的整数）' };
+    if (!Number.isSafeInteger(count) || count <= 0) return { ok: false as const, message: '兑换数量无效（须为 ≥1 的整数）' };
+    const n = count;
     const cost = n * CRYSTALS_PER_TICKET;
     const res = saveData.player.resources;
     if (!ResourceService.hasEnough(res, { crystals: cost })) {
@@ -155,6 +155,7 @@ export class WarpService {
   static pull(saveData: SaveData, poolType: WarpPoolType, opts: WarpPullOptions = {}) {
     const rng = opts.rng || Math.random;
     const { bannerCharId, bannerLcId, count = 1 } = opts;
+    if (!Number.isSafeInteger(count) || count <= 0) return { ok: false as const, message: '跃迁数量无效（须为 ≥1 的整数）' };
     const wState = mergeWarpState(saveData.warpState);
     const ticketKey = poolType === POOL_TYPES.limitedChar || poolType === POOL_TYPES.limitedLc
       ? TICKET.special

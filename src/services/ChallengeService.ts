@@ -18,11 +18,11 @@ import { createBattleResourceContext } from '../core/battleResourceContext.js';
 import { calcLevelFromExpForPet } from '../core/experience.js';
 import { ELITE_STAMINA_COST } from '../config/game.config.js';
 import { normalizeEventRewards, mergeInventoryRewards } from './challengeData.js';
-import { ensureChallengeRecords, getActiveEventInfo, recordTowerWin, recordEventWin } from './challengeUtils.js';
-import { buildTowerEnemy, buildEventEnemy, calcTowerExtraRewards } from './challengeEnemies.js';
+import { ensureChallengeRecords, getActiveEventInfo, settleTowerProgress, recordEventWin } from './challengeUtils.js';
+import { buildTowerEnemy, buildEventEnemy } from './challengeEnemies.js';
 import { t } from '../i18n/index.js';
 import type { ChallengeOptions } from '../types/battle.js';
-import type { ChallengeRecords, Pet, ResourceAmounts, Resources } from '../types/game.js';
+import type { ChallengeRecords, Pet, Resources } from '../types/game.js';
 
 export async function challengeEndlessTower(pet: Pet, resources: Resources, challengeRecords: ChallengeRecords, floor: number, options: ChallengeOptions = {}) {
   const { inventory = null, allPets = null, onTurn = null } = options;
@@ -55,40 +55,11 @@ export async function challengeEndlessTower(pet: Pet, resources: Resources, chal
     newResources = ResourceService.deduct(newResources, { stamina: staminaCost - ELITE_STAMINA_COST });
   }
 
-  const clearedSet = new Set(normalized.tower.clearedFloors || []);
-  const isFirstClear = battleResult.winner === 'player' && !clearedSet.has(floor);
-
-  // 补发跳层首通奖励：通关 floor 时，2~floor 中所有未首通的层一次性补发
-  let extraRewards: ResourceAmounts = {};
-  if (battleResult.winner === 'player') {
-    for (let f = 2; f <= floor; f++) {
-      if (!clearedSet.has(f)) {
-        const floorReward = calcTowerExtraRewards(f, true);
-        for (const [k, v] of Object.entries(floorReward)) {
-          extraRewards[k] = (extraRewards[k] || 0) + v;
-        }
-      }
-    }
-    // 如果所有层都已首通过，只给当前层重复奖励
-    if (Object.keys(extraRewards).length === 0) {
-      extraRewards = calcTowerExtraRewards(floor, false);
-    }
-  }
+  const { firstClear, extraRewards, updatedRecords } = settleTowerProgress(normalized, floor, battleResult.winner === 'player');
   newResources = ResourceService.add(newResources, extraRewards);
 
-  // 记录所有补发层为已首通
-  let updatedRecords = normalized;
-  if (battleResult.winner === 'player') {
-    updatedRecords = recordTowerWin(normalized, floor);
-    for (let f = 2; f <= floor; f++) {
-      if (!updatedRecords.tower.clearedFloors.includes(f)) {
-        updatedRecords.tower.clearedFloors.push(f);
-      }
-    }
-  }
-
   return {
-    success: true as const, floor, enemy, firstClear: isFirstClear, battleResult,
+    success: true as const, floor, enemy, firstClear, battleResult,
     settlement: { ...settlement, extraRewards, newResources },
     updatedChallengeRecords: updatedRecords,
   };

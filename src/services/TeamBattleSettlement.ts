@@ -64,7 +64,7 @@ function buildPetResult(pet: Pet, baseExpForPet: number, winner: BattleWinner, o
   const expGained = winner === 'player'
     ? Math.floor(baseExpForPet * (1 + equipExpBonus + bondExpBonus + expTalent))
     : 0;
-  const { newTotalExp, leveledUp, newLevel } = addExpForPet(pet, expGained);
+  const { newTotalExp, leveledUp, oldLevel, newLevel } = addExpForPet(pet, expGained);
 
   const chainWinDelta = (winner === 'player' && opts.isChain) ? 1 : 0;
 
@@ -79,7 +79,7 @@ function buildPetResult(pet: Pet, baseExpForPet: number, winner: BattleWinner, o
     mood: winner === 'player' ? resolveMoodAfterWin(pet.mood) : resolveMoodAfterLose(pet.mood),
   };
 
-  return { petId: pet.id, expGained, leveledUp, newLevel, updatedPet };
+  return { petId: pet.id, expGained, leveledUp, oldLevel, newLevel, updatedPet };
 }
 
 export function settleTeamBattle(teamPets: Pet[], resources: Resources, enemies: readonly Partial<BattleRewardSource>[], winner: BattleWinner, battleType: string, opts: BattleSettlementOptions = {}): TeamBattleSettlement {
@@ -160,7 +160,7 @@ function buildBossPetResult(pet: Pet, baseExpForPet: number, winner: BattleWinne
   const expGained = winner === 'player'
     ? Math.floor(baseExpForPet * (1 + equipExpBonus + bondExpBonus + expTalent))
     : 0;
-  const { newTotalExp, leveledUp, newLevel } = addExpForPet(pet, expGained);
+  const { newTotalExp, leveledUp, oldLevel, newLevel } = addExpForPet(pet, expGained);
 
   let intimacyChange = 0;
   let loyaltyChange = 0;
@@ -186,7 +186,7 @@ function buildBossPetResult(pet: Pet, baseExpForPet: number, winner: BattleWinne
     mood: moodChange || pet.mood,
   };
 
-  return { petId: pet.id, expGained, leveledUp, newLevel, updatedPet };
+  return { petId: pet.id, expGained, leveledUp, oldLevel, newLevel, updatedPet };
 }
 
 /**

@@ -8,6 +8,11 @@ import { applyPetGrowthMode } from '../src/services/BulkGrowthService.js';
 import { calcSkillUpgradeCost, getEffectiveSkill, upgradeSkill } from '../src/services/SkillGrowthService.js';
 import { EvolutionService } from '../src/services/EvolutionService.js';
 import { calcBonds } from '../src/services/BondService.js';
+import { PetService } from '../src/services/PetService.js';
+import { settleBattle, settleBossBattle } from '../src/services/BattleSettlement.js';
+import { settleTeamBattle, settleTeamBossBattle } from '../src/services/TeamBattleSettlement.js';
+import { createRelic, enhanceRelic } from '../src/logic/Equipment.js';
+import { recommendEquipment } from '../src/services/RelicService.js';
 
 test('批量养成在等级上限进行晋阶并准确扣除材料', () => {
   const pet = createPet(PET_TEMPLATES.rabbit, 'Rabbit', 'common', 'calm');
@@ -58,4 +63,40 @@ test('进化与元素羁绊继续使用原有成长条件和数值', () => {
   const bonds = calcBonds([pet, other]);
   assert.ok(bonds.activeBonds.some(bond => bond.id === 'fire_resonance'));
   assert.equal(bonds.totalBonus.atk_pct, 0.08);
+});
+
+test('一次提升多级时，训练及单人和编队战斗结算保留实际起始等级', () => {
+  const pet = createPet(PET_TEMPLATES.rabbit, 'Rabbit', 'common', 'calm');
+  pet.mood = 'excited';
+  const other = createPet(PET_TEMPLATES.tiger, 'Tiger', 'common', 'calm');
+  const resources = createPlayer('Player').resources;
+  const rewards = { expReward: [500, 500], goldReward: [0, 0] };
+  const training = PetService.train(pet, resources);
+  assert.equal(training.success, true);
+  assert.equal(training.oldLevel, 1);
+  assert.ok(training.newLevel > 2);
+
+  const settlements = [
+    settleBattle(pet, resources, rewards, 'player', 'wild'),
+    settleBossBattle(pet, resources, rewards, 'player'),
+    ...settleTeamBattle([pet, other], resources, [rewards], 'player', 'wild').petResults,
+    ...settleTeamBossBattle([pet, other], resources, rewards, 'player').petResults,
+  ];
+  for (const result of settlements) {
+    assert.equal(result.oldLevel, 1);
+    assert.ok(result.newLevel > 2);
+  }
+});
+
+test('推荐遗器跳过未穿戴的锁定高分遗器，并继续寻找可用备选', () => {
+  const pet = createPet(PET_TEMPLATES.rabbit, 'Rabbit', 'common', 'calm');
+  const available = createRelic('head', 'grand_duke', 3);
+  const locked = { ...enhanceRelic(createRelic('head', 'grand_duke', 5), 15), locked: true };
+  const inventory = { relics: [available, locked], lightCones: [] };
+  const result = recommendEquipment(pet, inventory);
+  assert.equal(result.recommendations.find(item => item.slot === 'head')?.relic.id, available.id);
+
+  pet.equippedRelics.head = locked.id;
+  const alreadyEquipped = recommendEquipment(pet, inventory);
+  assert.equal(alreadyEquipped.recommendations.find(item => item.slot === 'head')?.relic.id, locked.id);
 });

@@ -9,6 +9,7 @@ import chalk from 'chalk';
 import { FortuneService } from '../../services/FortuneService.js';
 import { getActivePet } from '../../models/SaveData.js';
 import { t } from '../../i18n/index.js';
+import { withPromptSaveContext } from '../menuUtils.js';
 
 const LEVEL_STYLE: Record<string, typeof chalk.white> = {
   great: chalk.bold.red,
@@ -65,11 +66,11 @@ export async function showFortuneMenu(saveData: SaveData) {
   console.clear();
   renderFortune(result, petName, isNew);
 
-  await inquirer.prompt([{
+  await withPromptSaveContext(() => updatedSaveData, () => inquirer.prompt([{
     type: 'input',
     name: '_',
     message: chalk.gray(t('common.pressEnterBack')),
-  }]);
+  }]));
 
   return updatedSaveData;
 }

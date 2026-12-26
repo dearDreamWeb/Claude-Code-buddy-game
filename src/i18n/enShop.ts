@@ -24,6 +24,7 @@ export const enShop = {
   'shop.shortagePart': '{label} need {need}, have {have}',
   'shop.purchaseOk': 'Purchase complete!',
   'shop.itemMissing': 'Item not found',
+  'shop.mysteryRefreshed': 'The mystery dealer has refreshed. Please select an item again.',
   'shop.mysteryAlready': 'Already bought today',
   'shop.needLevel': 'Need Lv.{lv}',
   'shop.pickBuy': 'Buy:',

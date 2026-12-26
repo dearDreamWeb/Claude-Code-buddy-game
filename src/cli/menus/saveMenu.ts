@@ -27,7 +27,16 @@ async function handleBackup(storage: LocalStorage) {
 }
 
 async function handleRestore(saveData: SaveData, storage: LocalStorage) {
-  const backups = SaveManagementService.listBackups();
+  let backups: ReturnType<typeof SaveManagementService.listBackups>;
+  try {
+    backups = SaveManagementService.listBackups();
+  } catch (error) {
+    console.log(chalk.red(`\n${t('svc.save.ioFailed', {
+      error: error instanceof Error ? error.message : String(error),
+    })}`));
+    await pressEnter();
+    return saveData;
+  }
   if (backups.length === 0) {
     printInfo(t('save.noBackups'));
     await pressEnter();
@@ -53,7 +62,7 @@ async function handleRestore(saveData: SaveData, storage: LocalStorage) {
   const result = SaveManagementService.restoreBackup(selected, storage.getPath());
   if (result.success) {
     console.log(chalk.green(`\n${t('save.restoreSuccess')}`));
-    await pressEnter();
+    await withPromptSaveContext(() => result.saveData, pressEnter);
     return result.saveData;
   }
   console.log(chalk.red(`\n${t('save.restoreFail', { msg: result.message })}`));

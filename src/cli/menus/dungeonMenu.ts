@@ -180,10 +180,10 @@ async function showDungeonGroupMenu(saveData: SaveData, pet: Pet, petLevel: numb
 
     if (result.settlement.petResults?.length) {
       for (const pr of result.settlement.petResults) {
-        if (pr.leveledUp) printLevelUp(pr.updatedPet.name, pr.newLevel - 1, pr.newLevel);
+        if (pr.leveledUp) printLevelUp(pr.updatedPet.name, pr.oldLevel, pr.newLevel);
       }
     } else if (result.settlement.leveledUp) {
-      printLevelUp(pet.name, result.settlement.newLevel - 1, result.settlement.newLevel);
+      printLevelUp(pet.name, result.settlement.oldLevel, result.settlement.newLevel);
     }
 
     // 开拓者经验结算

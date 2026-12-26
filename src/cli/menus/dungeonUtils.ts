@@ -174,6 +174,6 @@ export function printProgressGuide(petLevel: number) {
 
 export function handleSettlementLevelUp(pet: Pet, settlement: BattleSettlement, printLevelUpFn: (name: string, oldLevel: number, newLevel: number) => void) {
   if (settlement.leveledUp) {
-    printLevelUpFn(pet.name, settlement.newLevel - 1, settlement.newLevel);
+    printLevelUpFn(pet.name, settlement.oldLevel, settlement.newLevel);
   }
 }

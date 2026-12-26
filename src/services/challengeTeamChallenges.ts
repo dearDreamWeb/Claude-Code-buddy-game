@@ -9,8 +9,8 @@ import { createCombatant } from '../core/battle.js';
 import { calcLevelFromExpForPet } from '../core/experience.js';
 import { ELITE_STAMINA_COST } from '../config/game.config.js';
 import { normalizeEventRewards, mergeInventoryRewards } from './challengeData.js';
-import { ensureChallengeRecords, getActiveEventInfo, recordTowerWin, recordEventWin } from './challengeUtils.js';
-import { buildTowerEnemy, buildEventEnemy, calcTowerExtraRewards } from './challengeEnemies.js';
+import { ensureChallengeRecords, getActiveEventInfo, settleTowerProgress, recordEventWin } from './challengeUtils.js';
+import { buildTowerEnemy, buildEventEnemy } from './challengeEnemies.js';
 import { runTeamBattle } from './TeamBattleService.js';
 import { createBattleResourceContext } from '../core/battleResourceContext.js';
 import { settleTeamBattle } from './TeamBattleSettlement.js';
@@ -61,14 +61,13 @@ export async function challengeEndlessTowerTeam(teamPets: Pet[], resources: Reso
     newResources = ResourceService.deduct(newResources, { stamina: staminaCost - ELITE_STAMINA_COST });
   }
 
-  const firstClear = battleResult.winner === 'player' && floor > (normalized.tower.highestFloor || 0);
-  const extraRewards = battleResult.winner === 'player' ? calcTowerExtraRewards(floor, firstClear) : {};
+  const { firstClear, extraRewards, updatedRecords } = settleTowerProgress(normalized, floor, battleResult.winner === 'player');
   newResources = ResourceService.add(newResources, extraRewards);
 
   return {
     success: true as const, floor, enemy, firstClear, battleResult,
     settlement: { ...settlement, extraRewards, newResources },
-    updatedChallengeRecords: battleResult.winner === 'player' ? recordTowerWin(normalized, floor) : normalized,
+    updatedChallengeRecords: updatedRecords,
   };
 }
 

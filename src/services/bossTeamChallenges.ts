@@ -51,9 +51,12 @@ function getWeeklyBoss(bossRecord: BossRecord, ts = now()): BossTemplate {
   return pickStableBoss(WEEKLY_BOSS_POOL, `weekly:${currentPeriodStart}`);
 }
 
-export async function challengeDailyBossTeam(teamPets: Pet[], resources: Resources, bossRecord: BossRecord, onTurn: BattleRenderer | null = null, inventory: Inventory | null = null, allPets: Pet[] | null = null) {
+export async function challengeDailyBossTeam(teamPets: Pet[], resources: Resources, bossRecord: BossRecord, onTurn: BattleRenderer | null = null, inventory: Inventory | null = null, allPets: Pet[] | null = null, expectedBossId?: string) {
   const currentTime = now();
   const boss = getDailyBoss(bossRecord, currentTime);
+  if (expectedBossId && boss.id !== expectedBossId) {
+    return { success: false as const, message: t('boss.msg.refreshed') };
+  }
   const refLevel = Math.max(...teamPets.map(p => calcLevelFromExpForPet(p).level), 1);
 
   const startResult = startTeamBossBattle(teamPets, resources, boss, refLevel, {
@@ -88,9 +91,12 @@ export async function challengeDailyBossTeam(teamPets: Pet[], resources: Resourc
   return { success: true as const, boss, enemy: startResult.enemy, battleResult, settlement, updatedBossRecord };
 }
 
-export async function challengeWeeklyBossTeam(teamPets: Pet[], resources: Resources, bossRecord: BossRecord, onTurn: BattleRenderer | null = null, inventory: Inventory | null = null, allPets: Pet[] | null = null) {
+export async function challengeWeeklyBossTeam(teamPets: Pet[], resources: Resources, bossRecord: BossRecord, onTurn: BattleRenderer | null = null, inventory: Inventory | null = null, allPets: Pet[] | null = null, expectedBossId?: string) {
   const currentTime = now();
   const boss = getWeeklyBoss(bossRecord, currentTime);
+  if (expectedBossId && boss.id !== expectedBossId) {
+    return { success: false as const, message: t('boss.msg.refreshed') };
+  }
   const refLevel = Math.max(...teamPets.map(p => calcLevelFromExpForPet(p).level), 1);
 
   const startResult = startTeamBossBattle(teamPets, resources, boss, refLevel, {

@@ -68,7 +68,10 @@ export async function runLoop(run: SuRun, teamPets: Pet[], saveData: SaveData) {
         if (action === 'abort') return { run, aborted: true };
 
         // 进入节点
-        const result = await processNode(run, node, teamPets, saveData, renderTurn);
+        const result = await processNode(run, node, teamPets, saveData, renderTurn, async nextRun => {
+          run = nextRun;
+          await persistPromptSaveContext();
+        });
         if (result.signal === MAIN_MENU_SIGNAL) return { run: result.run, signal: MAIN_MENU_SIGNAL };
         run = result.run;
         if (result.signal === 'failed') return { run, completed: false, failed: true };
@@ -76,12 +79,13 @@ export async function runLoop(run: SuRun, teamPets: Pet[], saveData: SaveData) {
         // 标记完成
         run = completeNode(run, node.worldIndex, node.index);
         await persistPromptSaveContext();
+        if (node.type !== NODE_TYPES.TRADE) await pressEnterToContinue();
       }
     },
   );
 }
 
-async function processNode(run: SuRun, node: SuNode, teamPets: Pet[], saveData: SaveData, renderTurn: BattleRenderer) {
+async function processNode(run: SuRun, node: SuNode, teamPets: Pet[], saveData: SaveData, renderTurn: BattleRenderer, checkpoint: (run: SuRun) => Promise<void>) {
   const { blessingEffects, curioEffects } = aggregateRunBuffs(run);
   const overrides = buildSuBattleOverrides(blessingEffects, curioEffects);
 
@@ -93,7 +97,7 @@ async function processNode(run: SuRun, node: SuNode, teamPets: Pet[], saveData: 
   }
   if (node.type === NODE_TYPES.EVENT) return handleEventNode(run);
   if (node.type === NODE_TYPES.REST) return handleRestNode(run);
-  if (node.type === NODE_TYPES.TRADE) return handleTradeNode(run);
+  if (node.type === NODE_TYPES.TRADE) return handleTradeNode(run, checkpoint);
   return { run };
 }
 
@@ -103,7 +107,7 @@ async function handleBattleNode(run: SuRun, node: SuNode, teamPets: Pet[], saveD
   console.log(chalk.bold(t('su.battleHeader', { type: formatNodeType(nodeType) })));
 
   const result = await runSuBattle(teamPets, saveData, nodeType, overrides, renderTurn, run.carryState, run);
-  if (!result.ok) { console.log(chalk.red(result.message)); await pressEnterToContinue(); return { run, signal: 'failed' }; }
+  if (!result.ok) { console.log(chalk.red(result.message)); return { run, signal: 'failed' }; }
 
   if (result.winner === 'player') {
     console.log(chalk.green.bold(t('su.win')));
@@ -129,17 +133,15 @@ async function handleBattleNode(run: SuRun, node: SuNode, teamPets: Pet[], saveD
     }
   } else {
     console.log(chalk.red.bold(t('su.battleFail')));
-    await pressEnterToContinue();
     return { run, signal: 'failed' };
   }
-  await pressEnterToContinue();
   return { run };
 }
 
 async function handleBossNode(run: SuRun, teamPets: Pet[], saveData: SaveData, overrides: Partial<BattleContext>, renderTurn: BattleRenderer) {
   console.log(chalk.bold.red(t('su.worldBoss')));
   const result = await runSuBossBattle(teamPets, saveData, overrides, renderTurn, run.carryState, run);
-  if (!result.ok) { console.log(chalk.red(result.message)); await pressEnterToContinue(); return { run, signal: 'failed' }; }
+  if (!result.ok) { console.log(chalk.red(result.message)); return { run, signal: 'failed' }; }
 
   if (result.winner === 'player') {
     console.log(chalk.green.bold(t('su.bossBeat', { name: result.bossName })));
@@ -147,10 +149,8 @@ async function handleBossNode(run: SuRun, teamPets: Pet[], saveData: SaveData, o
     run = grantNodeReward(run, NODE_TYPES.BOSS, 2);
   } else {
     console.log(chalk.red.bold(t('su.bossFail')));
-    await pressEnterToContinue();
     return { run, signal: 'failed' };
   }
-  await pressEnterToContinue();
   return { run };
 }
 

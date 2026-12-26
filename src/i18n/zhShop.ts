@@ -24,6 +24,7 @@ export const zhShop = {
   'shop.shortagePart': '{label} 需要 {need}，当前 {have}',
   'shop.purchaseOk': '购买成功！',
   'shop.itemMissing': '商品不存在',
+  'shop.mysteryRefreshed': '神秘商人已刷新，请重新选择商品。',
   'shop.mysteryAlready': '该商品今日已购买',
   'shop.needLevel': '需开拓者 Lv.{lv}',
   'shop.pickBuy': '选择购买：',

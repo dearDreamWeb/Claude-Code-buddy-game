@@ -44,6 +44,18 @@ import { t, isZh, setLang } from '../../i18n/index.js';
 import type { SaveData } from '../../types/game.js';
 import type { LocalStorage } from '../../storage/LocalStorage.js';
 
+function refreshDailyProgress(saveData: SaveData): SaveData {
+  const { isNewDay, updatedDaily, updatedPlayer } = DailyService.checkNewDay(saveData);
+  if (!isNewDay) return saveData;
+  const pet = saveData.pets.find(p => p.id === saveData.activePetId);
+  if (pet) {
+    const updatedPet = PetService.updateCompanionDays(pet, saveData.player.lastLoginDate);
+    saveData = { ...saveData, pets: saveData.pets.map(p => p.id === pet.id ? updatedPet : p) };
+  }
+  console.log(chalk.blue(t('common.newDay')));
+  return { ...saveData, daily: updatedDaily, player: updatedPlayer };
+}
+
 export async function runMainMenu(saveData: SaveData, storage: LocalStorage): Promise<void> {
   ensureMenuPrompts();
   setLang(saveData.settings?.language || 'zh');
@@ -51,20 +63,9 @@ export async function runMainMenu(saveData: SaveData, storage: LocalStorage): Pr
   const disposePromptSaveContext = pushPromptSaveContext(() => saveData);
 
   try {
-    const { isNewDay, updatedDaily, updatedPlayer } = DailyService.checkNewDay(saveData);
-    if (isNewDay) {
-      const pet = saveData.pets.find(p => p.id === saveData.activePetId);
-      if (pet) {
-        const updatedPet = PetService.updateCompanionDays(pet, saveData.player.lastLoginDate);
-        saveData = { ...saveData, pets: saveData.pets.map(p => p.id === pet.id ? updatedPet : p) };
-      }
-      saveData = { ...saveData, daily: updatedDaily, player: updatedPlayer };
-      console.log(chalk.blue(t('common.newDay')));
-    }
-
     while (true) {
       // 在线 + 离线体力恢复：每次循环迭代基于 lastStaminaRegenTime 结算
-      saveData = ResourceService.settleStaminaRegen(saveData);
+      saveData = ResourceService.settleStaminaRegen(refreshDailyProgress(saveData));
       console.clear();
       printBanner();
 
@@ -136,7 +137,8 @@ export async function runMainMenu(saveData: SaveData, storage: LocalStorage): Pr
         choices: mainChoices,
       }]);
 
-      saveData = ResourceService.settleStaminaRegen(saveData);
+      // 玩家可能在主菜单停留到下一天，进入玩法前重新检查每日进度。
+      saveData = ResourceService.settleStaminaRegen(refreshDailyProgress(saveData));
       if (action === 'exit') {
         if (await handleExit(saveData, storage)) process.exit(0);
         continue;

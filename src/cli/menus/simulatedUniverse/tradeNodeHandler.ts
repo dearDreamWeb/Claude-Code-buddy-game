@@ -17,7 +17,7 @@ function getDiscount(run: SuRun) {
 }
 
 function ensureTradeOffer(run: SuRun): SuRun & { tradeOffer: import('../../../types/simUniverse.js').SuTradeOffer } {
-  if (run.tradeOffer?.slots?.length) return { ...run, tradeOffer: run.tradeOffer };
+  if (run.tradeOffer) return { ...run, tradeOffer: run.tradeOffer };
   const ownedCurioIds = run.curios.map(c => c.id);
   const shopCurios = generateShopCurios(2, ownedCurioIds);
   const ownedBlessingIds = run.blessings.map(b => b.id);
@@ -49,10 +49,11 @@ function stripTradeOffer(run: SuRun) {
 /**
  * @returns {Promise<{ run: object, signal?: string }>}
  */
-export async function handleTradeNodeLoop(run: SuRun) {
+export async function handleTradeNodeLoop(run: SuRun, checkpoint: (run: SuRun) => Promise<void>) {
   const offeredRun = ensureTradeOffer(run);
   run = offeredRun;
   const offer = offeredRun.tradeOffer;
+  await checkpoint(run);
 
   while (true) {
     console.log(chalk.bold.hex('#FFA500')('\n── 交易站 ──'));
@@ -88,7 +89,7 @@ export async function handleTradeNodeLoop(run: SuRun) {
     choices.push({ name: chalk.cyan('离开交易站'), value: { type: 'leave' } });
 
     const pick = await promptActionMenu('选择购买', choices);
-    if (isMainMenuSignal(pick)) return { run: stripTradeOffer(run), signal: MAIN_MENU_SIGNAL };
+    if (isMainMenuSignal(pick)) return { run, signal: MAIN_MENU_SIGNAL };
     if (pick === 'back' || pick?.type === 'leave') {
       return { run: stripTradeOffer(run) };
     }
@@ -110,6 +111,7 @@ export async function handleTradeNodeLoop(run: SuRun) {
       run = addCurio(run, slot.item);
       slot.sold = true;
       console.log(chalk.green(`购买奇物：${slot.item.name}`));
+      await checkpoint(run);
       await pressEnterToContinue();
       continue;
     }
@@ -120,16 +122,14 @@ export async function handleTradeNodeLoop(run: SuRun) {
         await pressEnterToContinue();
         continue;
       }
-      run = adjustRunGold(run, -offer.blessingPrice);
       const { blessing, signal } = await promptBlessingPick(offer.blessingChoices);
-      if (signal) {
-        run = adjustRunGold(run, offer.blessingPrice);
-        return { run: stripTradeOffer(run), signal };
-      }
+      if (signal) return { run, signal };
       if (blessing) {
+        run = adjustRunGold(run, -offer.blessingPrice);
         run = addBlessing(run, blessing);
         offer.blessingSold = true;
         console.log(chalk.green(`购买祝福：${blessing.name}`));
+        await checkpoint(run);
       }
       await pressEnterToContinue();
       continue;
@@ -145,6 +145,7 @@ export async function handleTradeNodeLoop(run: SuRun) {
       run = { ...run, carryState: null };
       offer.healSold = true;
       console.log(chalk.green('全队 HP 已恢复 30%！'));
+      await checkpoint(run);
       await pressEnterToContinue();
       continue;
     }

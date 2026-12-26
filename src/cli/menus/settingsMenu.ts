@@ -24,9 +24,10 @@ import { t, setLang, getLang } from '../../i18n/index.js';
 async function fetchLatestVersion(packageName: string) {
   return new Promise((resolve) => {
     try {
-      const result = execSync(`npm view ${packageName} version --json 2>/dev/null`, {
+      const result = execSync(`npm view ${packageName} version --json`, {
         timeout: 8000,
         encoding: 'utf-8',
+        stdio: ['ignore', 'pipe', 'ignore'],
       });
       resolve(JSON.parse(result.trim()));
     } catch {
@@ -40,7 +41,10 @@ async function fetchLatestVersion(packageName: string) {
  */
 function detectInstallMode(packageName: string) {
   try {
-    execSync(`npm list -g ${packageName} --depth=0 2>/dev/null`, { encoding: 'utf-8' });
+    execSync(`npm list -g ${packageName} --depth=0`, {
+      encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
     return 'global';
   } catch {
     return 'local';
@@ -107,8 +111,7 @@ async function handleLanguageSwitch(saveData: SaveData, storage: StorageAdapter 
   } else {
     printError(t('settings.langSaveFailed'));
   }
-  await pressEnterToContinue();
-
+  await withPromptSaveContext(() => nextSaveData, pressEnterToContinue);
   return nextSaveData;
 }
 
@@ -208,11 +211,8 @@ async function handleUpdate(saveData: SaveData, pkg: PackageMetadata) {
   const updateSpinner = ora(t('settings.updateRunning', { ver: latest })).start();
 
   await new Promise<void>((resolve) => {
-    const args = installMode === 'global'
-      ? ['install', '-g', `${pkg.name}@latest`]
-      : ['install', `${pkg.name}@latest`];
-
-    const proc = spawn('npm', args, { stdio: 'pipe' });
+    // Windows 通过命令解释器运行 npm.cmd，避免直接 spawn('npm') 找不到可执行文件。
+    const proc = spawn(updateCmd, { shell: true, stdio: 'ignore' });
 
     proc.on('close', (code) => {
       updateSpinner.stop();

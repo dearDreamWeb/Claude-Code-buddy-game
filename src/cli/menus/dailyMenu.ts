@@ -29,7 +29,7 @@ export async function showDailyMenu(saveData: SaveData) {
   console.log(`  ${summary.firstChat ? chalk.green('✓') : chalk.gray('○')} ${t('daily.firstChat')}`);
   console.log(`  ${summary.firstFeed ? chalk.green('✓') : chalk.gray('○')} ${t('daily.firstFeed')}`);
   console.log(`  ${summary.firstTrain ? chalk.green('✓') : chalk.gray('○')} ${t('daily.firstTrain')}`);
-  console.log(`  ${summary.battleRewardClaimed ? chalk.green('✓') : chalk.gray('○')} ${t('daily.battleTask')} (${summary.battleProgress})`);
+  console.log(`  ${summary.battleRewardClaimed ? chalk.green('✓') : chalk.gray('○')} ${t('daily.battleTask', { progress: summary.battleProgress })}`);
   console.log();
 
   const choices = [];
@@ -37,7 +37,7 @@ export async function showDailyMenu(saveData: SaveData) {
   if (!summary.checkedIn) {
     choices.push({ name: t('daily.checkInBtn'), value: 'checkin' });
   }
-  if (summary.battleProgress === `${DAILY_BATTLE_TARGET}/${DAILY_BATTLE_TARGET}` && !summary.battleRewardClaimed) {
+  if (daily.battleCount >= DAILY_BATTLE_TARGET && !summary.battleRewardClaimed) {
     choices.push({ name: t('daily.claimBattleBtn'), value: 'battle_reward' });
   }
   choices.push({ name: '← 返回', value: 'back' });

@@ -25,9 +25,8 @@ export async function promptBlessingPick(choices: SuBlessing[]) {
     value: i,
   }));
 
-  const pick = await promptActionMenu('选择祝福', menuChoices, { showBack: false });
-  if (isMainMenuSignal(pick)) return { signal: MAIN_MENU_SIGNAL };
-  if (pick === 'back' || pick == null) return { blessing: choices[0] }; // 默认选第一个
+  const pick = await promptActionMenu('选择祝福', menuChoices, { includeBack: false });
+  if (isMainMenuSignal(pick) || pick === 'back') return { signal: MAIN_MENU_SIGNAL };
   return { blessing: choices[pick] || choices[0] };
 }
 
@@ -44,7 +43,7 @@ export async function promptPathSelection() {
     value: id,
   }));
 
-  const pick = await promptActionMenu('选择命途', choices, { showBack: true });
+  const pick = await promptActionMenu('选择命途', choices);
   if (isMainMenuSignal(pick)) return { signal: MAIN_MENU_SIGNAL };
   if (pick === 'back') return { signal: 'back' };
   return { pathId: pick };
@@ -63,7 +62,7 @@ export async function promptDifficultySelection() {
     value: d.id,
   }));
 
-  const pick = await promptActionMenu('选择难度', choices, { showBack: true });
+  const pick = await promptActionMenu('选择难度', choices);
   if (isMainMenuSignal(pick)) return { signal: MAIN_MENU_SIGNAL };
   if (pick === 'back') return { signal: 'back' };
   return { difficultyId: pick };

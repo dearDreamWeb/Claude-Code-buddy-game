@@ -122,5 +122,6 @@ export const zhServiceMsg = {
   'svc.save.backupInvalid': '备份存档结构无效',
   'svc.save.noSaveExport': '当前没有存档可导出',
   'svc.save.exportParseFail': '存档解析失败',
+  'svc.save.ioFailed': '存档文件操作失败：{error}',
   'svc.save.unknown': '未知',
 };

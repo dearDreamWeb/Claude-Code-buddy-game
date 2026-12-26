@@ -49,13 +49,8 @@ export function enrichWarpPullRow(ctx: PullEnrichmentContext, sim: WarpSimulatio
   } else if (poolType === POOL_TYPES.limitedLc && tier === 5 && (kind === 'lc' || kind === 'lc_dup' || kind === 'lc_full')) {
     const b = findLcBanner(bannerLcId);
     if (b && record.templateId) {
-      if (kind === 'lc_full') {
-        isUp = record.templateId === b.templateId;
-        isOffBanner = false;
-      } else {
-        isUp = record.templateId === b.templateId;
-        isOffBanner = !isUp;
-      }
+      isUp = record.templateId === b.templateId;
+      isOffBanner = !isUp;
     }
   }
 

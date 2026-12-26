@@ -18,6 +18,7 @@ export const zhBattleUi = {
   'boss.cooldown.line': '{d}后',
   'boss.msg.dailyBlock': '每日Boss冷却中，{line}可再次挑战',
   'boss.msg.weeklyBlock': '周本Boss冷却中，{line}可再次挑战',
+  'boss.msg.refreshed': 'Boss 已刷新，请重新确认挑战对象。',
   'boss.notFound': '未找到该Boss',
   'boss.needLevel': '需要达到 Lv.{n} 才能挑战',
   'boss.tokenShort': 'Boss徽记不足！需要 {n} 枚',

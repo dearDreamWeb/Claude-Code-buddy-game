@@ -141,8 +141,6 @@ async function showFixedShop(saveData: SaveData, items: ShopItem[], title: strin
 async function showMysteryMerchant(saveData: SaveData) {
   return withPromptSaveContext(() => saveData, async () => {
     const playerLv = saveData.player.playerLevel || 1;
-    const { items, shopStatus } = getMysteryMerchant(saveData.shopStatus, playerLv);
-    saveData = { ...saveData, shopStatus };
 
     while (true) {
       const r = saveData.player.resources;
@@ -150,7 +148,8 @@ async function showMysteryMerchant(saveData: SaveData) {
       console.log(chalk.gray(t('shop.mysteryBlurb')));
       printDivider();
 
-    const { items: currentItems } = getMysteryMerchant(saveData.shopStatus, playerLv);
+    const { items: currentItems, shopStatus } = getMysteryMerchant(saveData.shopStatus, playerLv);
+    saveData = { ...saveData, shopStatus };
     printMysteryTable(currentItems, r, playerLv);
 
     const available = currentItems.filter(i => !i.purchased);
@@ -182,6 +181,7 @@ async function showMysteryMerchant(saveData: SaveData) {
     const result = purchaseMysteryItem(saveData.player.resources, saveData.shopStatus, itemId, playerLv);
 
     if (!result.success) {
+      if (result.shopStatus) saveData = { ...saveData, shopStatus: result.shopStatus };
       printError(result.message);
       continue;
     }

@@ -7,7 +7,6 @@ import type { EventReward } from '../../../config/simulatedUniverse/events.js';
 
 import chalk from 'chalk';
 import { promptActionMenu, isMainMenuSignal, MAIN_MENU_SIGNAL } from '../../menuUtils.js';
-import { pressEnterToContinue } from '../battleMenuUtils.js';
 import { pickRandomEvent } from '../../../config/simulatedUniverse/events.js';
 import { generateBlessingChoices, getRandomBlessing } from '../../../services/simulatedUniverse/BlessingService.js';
 import { rollCurio } from '../../../services/simulatedUniverse/CurioService.js';
@@ -22,7 +21,6 @@ import { chance } from '../../../utils/random.js';
  */
 export async function handleEventNode(run: SuRun) {
   const evt = pickRandomEvent(run.eventsSeen);
-  run = { ...run, eventsSeen: [...run.eventsSeen, evt.id] };
 
   console.log(chalk.bold.hex('#FFD700')(`\n── 事件：${evt.name} ──`));
   console.log(chalk.white(evt.desc));
@@ -32,10 +30,12 @@ export async function handleEventNode(run: SuRun) {
     return { name: `${c.label}${costStr}`, value: i };
   });
 
-  const pick = await promptActionMenu('做出选择', choices, { showBack: false });
-  if (isMainMenuSignal(pick)) return { run, signal: MAIN_MENU_SIGNAL };
+  const pick = await promptActionMenu('做出选择', choices, { includeBack: false });
+  if (isMainMenuSignal(pick) || pick === 'back') return { run, signal: MAIN_MENU_SIGNAL };
 
-  const choice = (typeof pick === 'number' ? evt.choices[pick] : undefined) || evt.choices[0];
+  const choice = evt.choices[pick];
+  if (!choice) return { run, signal: MAIN_MENU_SIGNAL };
+  run = { ...run, eventsSeen: [...run.eventsSeen, evt.id] };
   console.log(chalk.cyan(`\n${choice.text}`));
 
   // 扣除代价
@@ -46,7 +46,6 @@ export async function handleEventNode(run: SuRun) {
 
   // 发放奖励
   run = applyEventReward(run, choice.reward);
-  await pressEnterToContinue();
   return { run };
 }
 
@@ -64,8 +63,8 @@ export async function handleRestNode(run: SuRun) {
     { name: '查看当前奇物', value: 'view_curios' },
   ];
 
-  const pick = await promptActionMenu('选择操作', choices, { showBack: false });
-  if (isMainMenuSignal(pick)) return { run, signal: MAIN_MENU_SIGNAL };
+  const pick = await promptActionMenu('选择操作', choices, { includeBack: false });
+  if (isMainMenuSignal(pick) || pick === 'back') return { run, signal: MAIN_MENU_SIGNAL };
 
   if (pick === 'heal') {
     console.log(chalk.green('全队 HP 已恢复 50%！'));
@@ -86,15 +85,14 @@ export async function handleRestNode(run: SuRun) {
     const { printCurioList } = await import('./displayHelpers.js');
     printCurioList(run.curios);
   }
-  await pressEnterToContinue();
   return { run };
 }
 
 /**
  * 处理交易节点（连续购买直至离开）
  */
-export async function handleTradeNode(run: SuRun) {
-  return handleTradeNodeLoop(run);
+export async function handleTradeNode(run: SuRun, checkpoint: (run: SuRun) => Promise<void>) {
+  return handleTradeNodeLoop(run, checkpoint);
 }
 
 function formatCost(cost: { gold?: number; hpPct?: number }) {

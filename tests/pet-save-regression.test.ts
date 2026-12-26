@@ -6,18 +6,22 @@ import { spawn, spawnSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { stripVTControlCharacters } from 'node:util';
 import { test } from 'node:test';
+import inquirer from 'inquirer';
 import type { TestContext } from 'node:test';
 import type { SaveData } from '../src/types/game.js';
-import { assertPresent } from './testHelpers.js';
+import { assertPresent, mockPrompt } from './testHelpers.js';
 import { printPetCard } from '../src/cli/display.js';
 import { handleExit } from '../src/cli/menus/mainMenuUtils.js';
+import { showSaveMenu } from '../src/cli/menus/saveMenu.js';
 import { persistPromptSaveContext, pushPromptSaveContext, setPromptSaveStorage, consumeLastPromptSavedData } from '../src/cli/menuUtils.js';
 import { PET_TEMPLATES } from '../src/config/pets.config.js';
 import { setLang, t } from '../src/i18n/index.js';
 import { createPet, createPlayer, createSaveDataFromPets } from '../src/models/SaveData.js';
 import { MailService } from '../src/services/MailService.js';
 import { LocalStorage } from '../src/storage/LocalStorage.js';
+import { SaveManagementService } from '../src/services/SaveManagementService.js';
 import { decryptSave, encryptSave } from '../src/utils/saveCrypto.js';
+import { writeSaveFile } from '../src/utils/saveFile.js';
 import { validateSave, VERDICT } from '../src/utils/saveValidation.js';
 
 const templates = Object.values(PET_TEMPLATES);
@@ -32,6 +36,88 @@ function temporaryDirectory(context: TestContext) {
   context.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
+
+test('atomic save retries transient rename failures without overwriting the original prematurely', context => {
+  const dir = temporaryDirectory(context);
+  const savePath = path.join(dir, 'save.json');
+  fs.writeFileSync(savePath, 'original');
+  const rename = fs.renameSync;
+  let attempts = 0;
+  fs.renameSync = (source, target) => {
+    attempts++;
+    assert.equal(fs.readFileSync(savePath, 'utf8'), 'original');
+    if (attempts <= 2) throw Object.assign(new Error('Temporary access denied'), { code: 'EPERM' });
+    rename(source, target);
+  };
+  try {
+    writeSaveFile(savePath, 'updated');
+    assert.equal(attempts, 3);
+    assert.equal(fs.readFileSync(savePath, 'utf8'), 'updated');
+    assert.deepEqual(fs.readdirSync(dir), ['save.json']);
+
+    fs.renameSync = () => { throw Object.assign(new Error('File remains locked'), { code: 'EPERM' }); };
+    assert.throws(() => writeSaveFile(savePath, 'unwritten'), /File remains locked/);
+    assert.equal(fs.readFileSync(savePath, 'utf8'), 'updated');
+    assert.deepEqual(fs.readdirSync(dir), ['save.json']);
+  } finally {
+    fs.renameSync = rename;
+  }
+});
+
+test('save management reports filesystem errors and keeps rapid backups distinct', async context => {
+  const home = temporaryDirectory(context);
+  const previousHome = process.env.HOME;
+  const previousUserProfile = process.env.USERPROFILE;
+  process.env.HOME = home;
+  process.env.USERPROFILE = home;
+  try {
+    const storage = new LocalStorage();
+    assert.equal(await storage.save(makeSave()), true);
+    const original = fs.readFileSync(storage.getPath(), 'utf8');
+    const dataDir = path.dirname(storage.getPath());
+    const first = SaveManagementService.createBackup(storage.getPath());
+    const second = SaveManagementService.createBackup(storage.getPath());
+    assert.equal(first.success, true);
+    assert.equal(second.success, true);
+    if (!first.success || !second.success) throw new Error('Backup creation failed');
+    assert.notEqual(first.backupPath, second.backupPath);
+
+    const invalidBackup = path.join(dataDir, 'save.backup-directory.json');
+    fs.mkdirSync(invalidBackup);
+    fs.mkdirSync(path.join(dataDir, 'save-export.json'));
+    assert.equal(SaveManagementService.listBackups().length, 2);
+    assert.equal(SaveManagementService.restoreBackup(invalidBackup, storage.getPath()).success, false);
+    assert.equal(SaveManagementService.exportSave(storage.getPath()).success, false);
+    assert.equal(fs.readFileSync(storage.getPath(), 'utf8'), original);
+
+    const current = assertPresent(await storage.load({ readOnly: true }));
+    current.player.name = 'Changed Player';
+    assert.equal(await storage.save(current), true);
+    const oldPrompt = inquirer.prompt;
+    const answers = ['restore', first.backupPath, true, '', 'back'];
+    setPromptSaveStorage(storage);
+    inquirer.prompt = mockPrompt(async ([question]) => {
+      if (question.name === '_') {
+        assert.equal(await persistPromptSaveContext(), true);
+        assert.equal(assertPresent(await storage.load({ readOnly: true })).player.name, 'Test Player');
+      }
+      return { [question.name]: answers.shift() };
+    });
+    try {
+      await showSaveMenu(current, storage);
+      assert.equal(answers.length, 0);
+    } finally {
+      inquirer.prompt = oldPrompt;
+      setPromptSaveStorage(null);
+      consumeLastPromptSavedData();
+    }
+  } finally {
+    if (previousHome === undefined) delete process.env.HOME;
+    else process.env.HOME = previousHome;
+    if (previousUserProfile === undefined) delete process.env.USERPROFILE;
+    else process.env.USERPROFILE = previousUserProfile;
+  }
+});
 
 test('pet cards render all pet and character templates in both languages', () => {
   const log = console.log;

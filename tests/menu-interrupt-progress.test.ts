@@ -7,6 +7,10 @@ import { createPlayer, createPet, createSaveDataFromPets } from '../src/models/S
 import { runWarpPoolFlow } from '../src/cli/menus/warpMenuPool.js';
 import { runWarpExchangeFlow } from '../src/cli/menus/warpMenuExchange.js';
 import { showUtilityMenu } from '../src/cli/menus/utilityMenu.js';
+import { showFortuneMenu } from '../src/cli/menus/fortuneMenu.js';
+import { handleOfflineReward } from '../src/cli/menus/mainMenuUtils.js';
+import { showSettingsMenu } from '../src/cli/menus/settingsMenu.js';
+import { setLang } from '../src/i18n/index.js';
 import { MAIN_MENU_SIGNAL, consumeLastPromptSavedData, persistPromptSaveContext, setPromptSaveStorage } from '../src/cli/menuUtils.js';
 import type { SaveData } from '../src/types/game.js';
 import { mockPrompt, assertPresent } from './testHelpers.js';
@@ -64,4 +68,26 @@ test('在工具菜单添加食物选项后直接返回主菜单会保留修改',
   );
   assert.equal(result, MAIN_MENU_SIGNAL);
   assert.ok(saved.settings.todayEatChoices?.includes('QA Meal'));
+});
+
+test('祈福、挂机结算与语言切换在结果确认界面退出时保存本次操作', async () => {
+  const save = makeSave();
+  save.offlineRewardPending = true;
+  save.offlineRewardMillis = 3600000;
+
+  const fortune = await simulateMenu(() => showFortuneMenu(save), ['']);
+  assert.equal(fortune.saved.fortuneStatus?.drawn, true);
+  assert.deepEqual(fortune.saved.fortuneStatus, fortune.result.fortuneStatus);
+
+  const offline = await simulateMenu(() => handleOfflineReward(save), ['']);
+  assert.equal(offline.saved.offlineRewardPending, false);
+  assert.equal(offline.saved.offlineRewardMillis, 0);
+  assert.deepEqual(offline.saved.player.resources, offline.result.player.resources);
+
+  try {
+    const settings = await simulateMenu(() => showSettingsMenu(save), ['language', 'en', '', 'back']);
+    assert.equal(settings.saved.settings.language, 'en');
+  } finally {
+    setLang('zh');
+  }
 });

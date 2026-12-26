@@ -118,9 +118,12 @@ export function purchaseItem(resources: Resources, item: ShopItem, playerLevel =
  */
 export function purchaseMysteryItem(resources: Resources, shopStatus: ShopStatus, itemId: string, playerLevel = 1): MysteryPurchaseResult {
   const { items, shopStatus: freshStatus } = getMysteryMerchant(shopStatus, playerLevel);
+  if (shopStatus.mysteryPeriod && shopStatus.mysteryPeriod !== freshStatus.mysteryPeriod) {
+    return { success: false, message: t('shop.mysteryRefreshed'), shopStatus: freshStatus };
+  }
   const item = items.find(i => i.id === itemId);
 
-  if (!item) return { success: false, message: t('shop.itemMissing') };
+  if (!item) return { success: false, message: t('shop.itemMissing'), shopStatus: freshStatus };
   if (item.purchased) return { success: false, message: t('shop.mysteryAlready') };
 
   const result = purchaseItem(resources, item, playerLevel);

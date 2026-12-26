@@ -140,19 +140,18 @@ export function recommendEquipment(pet: Pet, inventory: Inventory) {
     if (!candidates.length) continue;
     const scored = candidates.map(r => ({ relic: r, score: scoreRelic(r, role), isCurrentlyEquipped: equippedIds.has(r.id) }))
       .sort((a, b) => b.score - a.score);
-    const best = scored[0];
+    const best = scored.find(candidate => !candidate.relic.locked || candidate.isCurrentlyEquipped);
+    if (!best) continue;
     const currentId = pet.equippedRelics?.[slot];
     const current = currentId ? candidates.find(r => r.id === currentId) : null;
     const currentScore = current ? scoreRelic(current, role) : 0;
 
-    if (!best.relic.locked || best.isCurrentlyEquipped) {
-      const improvement = best.score - currentScore;
-      recommendations.push({
-        slot, relic: best.relic, score: best.score, currentScore, improvement,
-        reason: buildRecommendReason(best.relic, role, improvement),
-        isUpgrade: improvement > 0, isLocked: best.relic.locked,
-      });
-    }
+    const improvement = best.score - currentScore;
+    recommendations.push({
+      slot, relic: best.relic, score: best.score, currentScore, improvement,
+      reason: buildRecommendReason(best.relic, role, improvement),
+      isUpgrade: improvement > 0, isLocked: best.relic.locked,
+    });
   }
   return { recommendations, role };
 }

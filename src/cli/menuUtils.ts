@@ -32,7 +32,7 @@ export type MenuResult = SaveData | MainMenuSignal;
 export interface MenuChoice<T> { name: string; value: T; disabled?: boolean | string }
 type ActionChoices = readonly (MenuChoice<unknown> | InstanceType<typeof inquirer.Separator>)[];
 type ActionValue<C extends ActionChoices> = Extract<C[number], MenuChoice<unknown>>['value'] | 'back' | typeof MAIN_MENU_SIGNAL;
-interface ActionMenuOptions { includeBack?: boolean; backLabel?: string; includeMainMenu?: boolean; mainMenuLabel?: string; showBack?: boolean }
+interface ActionMenuOptions { includeBack?: boolean; backLabel?: string; includeMainMenu?: boolean; mainMenuLabel?: string }
 
 export const MAIN_MENU_SIGNAL = '__main_menu__';
 export const BOSS_MODE_SIGNAL = '__boss_mode__';

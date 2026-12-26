@@ -18,7 +18,7 @@ import {
   mergePlayerProgressionSnapshots,
 } from '../../services/PlayerProgressionService.js';
 import { now } from '../../utils/time.js';
-import { isMainMenuSignal, getMainMenuPayload, consumeLastPromptSavedData } from '../menuUtils.js';
+import { isMainMenuSignal, getMainMenuPayload, consumeLastPromptSavedData, withPromptSaveContext } from '../menuUtils.js';
 import { t } from '../../i18n/index.js';
 import { getDisplayUnitName } from '../../i18n/displayUnits.js';
 
@@ -69,8 +69,9 @@ export async function handleOfflineReward(saveData: SaveData): Promise<SaveData>
   );
   if (!rewards) {
     printInfo(t('common.offlineShort'));
-    await pressEnterToContinue();
-    return { ...saveData, offlineRewardPending: false, offlineRewardMillis: 0 };
+    const next = { ...saveData, offlineRewardPending: false, offlineRewardMillis: 0 };
+    await withPromptSaveContext(() => next, pressEnterToContinue);
+    return next;
   }
 
   const playerExpResult = addPlayerExp(saveData.player.playerTotalExp || 0, rewards.playerExp || 0);
@@ -92,8 +93,7 @@ export async function handleOfflineReward(saveData: SaveData): Promise<SaveData>
     gold: rewards.gold, food: rewards.food, crystals: rewards.crystals,
   });
 
-  await pressEnterToContinue();
-  return {
+  const next = {
     ...saveData,
     pets: saveData.pets.map(p => p.id === pet.id ? updatedPet : p),
     player: {
@@ -105,6 +105,8 @@ export async function handleOfflineReward(saveData: SaveData): Promise<SaveData>
     offlineRewardPending: false,
     offlineRewardMillis: 0,
   };
+  await withPromptSaveContext(() => next, pressEnterToContinue);
+  return next;
 }
 
 export async function handleExit(saveData: SaveData, storage: Pick<StorageAdapter, 'save'>) {

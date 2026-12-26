@@ -1,10 +1,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import inquirer from 'inquirer';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { PET_TEMPLATES } from '../src/config/pets.config.js';
+import { DAILY_BATTLE_TARGET } from '../src/config/game.config.js';
 import { createPlayer, createPet, createSaveDataFromPets, normalizeSaveData } from '../src/models/SaveData.js';
 import { DailyService } from '../src/services/DailyService.js';
 import { ResourceService } from '../src/services/ResourceService.js';
-import { assertPresent } from './testHelpers.js';
+import { showDailyMenu } from '../src/cli/menus/dailyMenu.js';
+import { isMainMenuSignal, ensureMenuPrompts, setPromptSaveStorage } from '../src/cli/menuUtils.js';
+import { runMainMenu } from '../src/cli/menus/mainMenu.js';
+import { LocalStorage } from '../src/storage/LocalStorage.js';
+import { assertPresent, mockPrompt } from './testHelpers.js';
 
 test('每日首次互动奖励只将数字资源写入存档', () => {
   const pet = createPet(PET_TEMPLATES.rabbit, 'Rabbit', 'common', 'calm');
@@ -27,4 +36,92 @@ test('每日首次互动奖励只将数字资源写入存档', () => {
   save.player.resources = legacy;
   assert.deepEqual(assertPresent(normalizeSaveData(save)).player.resources, expected);
   assert.equal(legacy.message, '0First feed reward');
+});
+
+test('超过每日战斗目标后仍可领取奖励，领取后不会再次出现', async () => {
+  const pet = createPet(PET_TEMPLATES.rabbit, 'Rabbit', 'common', 'calm');
+  const save = createSaveDataFromPets(createPlayer('Test'), [pet]);
+  save.daily.checkedIn = true;
+  save.daily.battleCount = DAILY_BATTLE_TARGET + 1;
+  const oldPrompt = inquirer.prompt;
+  const oldLog = console.log;
+  const output: string[] = [];
+  try {
+    console.log = (...args) => { output.push(args.map(String).join(' ')); };
+    inquirer.prompt = mockPrompt(([question]) => {
+      assert.ok(question.choices.some(choice => choice.value === 'battle_reward'));
+      return { action: 'battle_reward' };
+    });
+    const next = await showDailyMenu(save);
+    assert.ok(!isMainMenuSignal(next));
+    assert.equal(next.daily.battleRewardClaimed, true);
+    assert.equal(next.player.resources.gold, save.player.resources.gold + 100);
+    assert.equal(next.player.resources.trainingTickets, save.player.resources.trainingTickets + 2);
+    assert.ok(output.some(line => line.includes(`${DAILY_BATTLE_TARGET + 1}/${DAILY_BATTLE_TARGET}`)));
+    assert.ok(output.every(line => !line.includes('{progress}')));
+
+    inquirer.prompt = mockPrompt(([question]) => {
+      assert.ok(!question.choices.some(choice => choice.value === 'battle_reward'));
+      return { action: 'back' };
+    });
+    const again = await showDailyMenu(next);
+    assert.ok(!isMainMenuSignal(again));
+    assert.deepEqual(again.player.resources, next.player.resources);
+  } finally {
+    inquirer.prompt = oldPrompt;
+    console.log = oldLog;
+  }
+});
+
+test('主菜单停留至下一天后进入每日任务，可以重新签到并保存新一天进度', async context => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pet-daily-test-'));
+  context.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const storage = new LocalStorage(path.join(dir, 'save.json'));
+  const OriginalDate = Date;
+  const oldPrompt = inquirer.prompt;
+  const oldLog = console.log;
+  const oldClear = console.clear;
+  let clock = new OriginalDate(2026, 11, 26, 23, 59).getTime();
+  globalThis.Date = new Proxy(OriginalDate, {
+    construct(target, args, newTarget) {
+      return Reflect.construct(target, args.length ? args : [clock], newTarget);
+    },
+    get(target, key, receiver) {
+      return key === 'now' ? () => clock : Reflect.get(target, key, receiver);
+    },
+  });
+  const stop = new Error('QA stop');
+  try {
+    console.log = () => {};
+    console.clear = () => {};
+    const pet = createPet(PET_TEMPLATES.rabbit, 'Rabbit', 'common', 'calm');
+    const save = createSaveDataFromPets(createPlayer('Test'), [pet]);
+    save.daily.checkedIn = true;
+    assert.equal(await storage.save(save), true);
+    ensureMenuPrompts();
+    let rootVisits = 0;
+    inquirer.prompt = mockPrompt(([question]) => {
+      const options = question.choices.map(choice => choice.value);
+      if (options.includes('pet') && options.includes('exit')) {
+        if (rootVisits++) throw stop;
+        clock = new OriginalDate(2026, 11, 27, 5, 0).getTime();
+        return { action: 'daily' };
+      }
+      assert.ok(options.includes('checkin'));
+      return { action: 'checkin' };
+    });
+    await assert.rejects(runMainMenu(save, storage), error => error === stop);
+    const stored = assertPresent(await storage.load({ readOnly: true }));
+    assert.equal(stored.daily.date, '2026-12-27');
+    assert.equal(stored.daily.checkedIn, true);
+    assert.equal(stored.player.consecutiveLoginDays, 2);
+    assert.equal(stored.player.totalLoginDays, 2);
+    assert.equal(stored.pets[0].companionDays, pet.companionDays + 1);
+  } finally {
+    globalThis.Date = OriginalDate;
+    inquirer.prompt = oldPrompt;
+    console.log = oldLog;
+    console.clear = oldClear;
+    setPromptSaveStorage(null);
+  }
 });

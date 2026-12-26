@@ -6,7 +6,8 @@ import { formatDurationLocalized, getNextWeeklyReset, getWeeklyResetStart, now }
 import { t } from '../i18n/index.js';
 import { createChallengeRecords } from '../models/SaveData.js';
 import { EVENT_DUNGEON_POOL } from './challengeData.js';
-import type { ChallengeRecords } from '../types/game.js';
+import { calcTowerExtraRewards } from './challengeEnemies.js';
+import type { ChallengeRecords, ResourceAmounts } from '../types/game.js';
 
 type ChallengeRecordsInput = { [K in keyof ChallengeRecords]?: ChallengeRecords[K] extends object ? Partial<ChallengeRecords[K]> : ChallengeRecords[K] };
 
@@ -90,11 +91,33 @@ export function recordTowerWin(records: ChallengeRecordsInput | null | undefined
   normalized.allTime.towerHighestFloor = Math.max(normalized.allTime.towerHighestFloor || 0, floor);
   normalized.tower.highestFloor = Math.max(normalized.tower.highestFloor || 0, floor);
   normalized.tower.lastAttemptFloor = floor + 1;
-  if (!normalized.tower.clearedFloors) normalized.tower.clearedFloors = [];
-  if (!normalized.tower.clearedFloors.includes(floor)) {
-    normalized.tower.clearedFloors.push(floor);
-  }
+  normalized.tower.clearedFloors = [...new Set([...(normalized.tower.clearedFloors || []), floor])];
   return normalized;
+}
+
+/** 跳层首通时补发所有尚未领取的层数奖励，单人和编队共用。 */
+export function settleTowerProgress(records: ChallengeRecords, floor: number, won: boolean) {
+  const extraRewards: ResourceAmounts = {};
+  if (!won) return { firstClear: false, extraRewards, updatedRecords: records };
+
+  const cleared = new Set(records.tower.clearedFloors || []);
+  let firstClear = false;
+  for (let f = 1; f <= floor; f++) {
+    if (cleared.has(f)) continue;
+    firstClear = true;
+    cleared.add(f);
+    for (const [key, amount] of Object.entries(calcTowerExtraRewards(f, true))) {
+      extraRewards[key] = (extraRewards[key] || 0) + amount;
+    }
+  }
+
+  const updatedRecords = recordTowerWin(records, floor);
+  updatedRecords.tower.clearedFloors = [...cleared].sort((a, b) => a - b);
+  return {
+    firstClear,
+    extraRewards: firstClear ? extraRewards : calcTowerExtraRewards(floor, false),
+    updatedRecords,
+  };
 }
 
 export function recordEventWin(records: ChallengeRecordsInput | null | undefined, tier: number, ts = now()): ChallengeRecords {

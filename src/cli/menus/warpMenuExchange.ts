@@ -39,7 +39,7 @@ export async function runWarpExchangeFlow(saveData: SaveData) {
       return { saveData, signal: null };
     }
   } else if (mode === 'custom') {
-    const { n } = await inquirer.prompt([{
+    const { n } = await inquirer.prompt<{ n: string }>([{
       type: 'input',
       name: 'n',
       message: chalk.gray(t('warp.ex.askN')),
@@ -48,13 +48,10 @@ export async function runWarpExchangeFlow(saveData: SaveData) {
         if (!Number.isFinite(x) || x < 1 || x > 999 || String(x) !== String(v).trim()) return t('warp.ex.badN');
         return true;
       },
-      filter: v => {
-        const x = parseInt(String(v).trim(), 10);
-        return Number.isFinite(x) ? x : 0;
-      },
+      filter: v => String(v).trim(),
     }]);
-    count = n;
-    if (!Number.isFinite(count) || count < 1 || count > 999) {
+    count = Number(n);
+    if (!Number.isInteger(count) || count < 1 || count > 999) {
       console.log(chalk.red(t('warp.ex.badInput')));
       printDivider();
       return { saveData, signal: null };

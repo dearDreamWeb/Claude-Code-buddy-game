@@ -5,6 +5,6 @@ import { getLang } from './index.js';
 import { HELP_TOPICS } from '../cli/menus/helpTopics.js';
 import { HELP_TOPICS_EN } from './helpContent.en.js';
 
-export function getHelpTopics() {
+export function getHelpTopics(): Record<string, { title: string; sections: { subtitle: string; lines: string[] }[] }> {
   return getLang() === 'en' ? HELP_TOPICS_EN : HELP_TOPICS;
 }

@@ -3,7 +3,7 @@
  * 每个事件有 2-3 个选项，每个选项有奖励/代价
  */
 
-interface EventReward {
+export interface EventReward {
   gold?: number;
   blessing?: string;
   curio?: 'random';

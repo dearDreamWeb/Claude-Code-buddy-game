@@ -82,12 +82,12 @@ export const MailService = {
 
   claimMail(saveData: SaveData, mailId: string) {
     const mail = SYSTEM_MAILS.find(item => item.id === mailId);
-    if (!mail) return { success: false, message: t('mail.notExist') };
-    if (isClaimed(saveData, mailId)) return { success: false, message: t('mail.alreadyClaimed') };
+    if (!mail) return { success: false as const, message: t('mail.notExist') };
+    if (isClaimed(saveData, mailId)) return { success: false as const, message: t('mail.alreadyClaimed') };
 
     const updatedSaveData = applyMailReward(saveData, mail);
     return {
-      success: true,
+      success: true as const,
       message: t('mail.claimSuccess', { title: mail.title }),
       rewards: updatedSaveData._mailClaimRewards,
       updatedSaveData: { ...updatedSaveData, _mailClaimRewards: undefined },
@@ -96,7 +96,7 @@ export const MailService = {
 
   claimAll(saveData: SaveData) {
     const unclaimed = this.listMails(saveData).filter(mail => !mail.claimed);
-    if (unclaimed.length === 0) return { success: false, message: t('mail.noneAvailable') };
+    if (unclaimed.length === 0) return { success: false as const, message: t('mail.noneAvailable') };
 
     let updatedSaveData = saveData;
     const items: Inventory & { pets: Pet[] } = { relics: [], lightCones: [], pets: [] };
@@ -116,7 +116,7 @@ export const MailService = {
     }
 
     return {
-      success: true,
+      success: true as const,
       message: t('mail.claimAllSuccess', { n: unclaimed.length }),
       mails: unclaimed,
       rewards: { ...items, ...resourceRewards } as MailClaimRewards,

@@ -10,6 +10,7 @@ import { runLoop } from '../src/cli/menus/simulatedUniverse/runLoop.js';
 import { showSimUniverseMenu } from '../src/cli/menus/simulatedUniverse/mainEntry.js';
 import { generatePlanarOrnament } from '../src/services/simulatedUniverse/RewardService.js';
 import { countBlessingsByPath, getRandomBlessing } from '../src/services/simulatedUniverse/BlessingService.js';
+import { isMainMenuSignal } from '../src/cli/menuUtils.js';
 
 test('模拟宇宙命途专属祝福保留命途并计入回响进度', () => {
   const blessing = getRandomBlessing('path_normal', 'hunt');
@@ -77,6 +78,7 @@ test('模拟宇宙节点金币、经验、积分和饰品记录并在通关时�
     console.log = () => {};
     inquirer.prompt = async ([q]) => ({ [q.name]: q.name === 'action' ? 'continue' : '' });
     const result = await showSimUniverseMenu(save);
+    assert.ok(!isMainMenuSignal(result));
     assert.equal(result.simUniverseState.activeRun, null);
     assert.equal(result.simUniverseState.weeklyScore, 550);
     assert.equal(result.simUniverseState.bestBossCleared, true);

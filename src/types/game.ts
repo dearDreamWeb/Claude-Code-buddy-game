@@ -407,6 +407,6 @@ export interface SaveData extends Record<string, unknown> {
   warpState: WarpState;
   warpHistory: WarpHistoryEntry[];
   redeemedCodes?: Record<string, unknown>;
-  stocks?: unknown[];
+  stocks?: { code: string; name: string }[];
   _lastBattleResult?: 'win' | 'lose' | null;
 }

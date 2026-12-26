@@ -149,17 +149,17 @@ export function checkAwakeningCondition(pet: Pet, inventory: Inventory | null | 
  */
 export function awaken(pet: Pet, resources: Resources, inventory: Inventory | null | undefined, stats: AwakeningStats = {}) {
   const check = checkAwakeningCondition(pet, inventory, stats);
-  if (!check.eligible) return { success: false, message: check.reason };
+  if (!check.eligible) return { success: false as const, message: check.reason };
 
   const cost = { awakeningCores: 1 };
   if (!ResourceService.hasEnough(resources, cost)) {
-    return { success: false, message: '觉醒核心不足（需要1个）' };
+    return { success: false as const, message: '觉醒核心不足（需要1个）' };
   }
 
   const candidates = check.availablePassives;
   const passive = candidates[Math.floor(Math.random() * candidates.length)];
   return {
-    success: true,
+    success: true as const,
     updatedPet: { ...pet, awakeningPassive: passive.id },
     newResources: ResourceService.deduct(resources, cost),
     passive,

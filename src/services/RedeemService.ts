@@ -63,7 +63,7 @@ function currentWeekKey() {
 export function redeemCode(code: string, redeemedCodes: Record<string, unknown> = {}) {
   const config = REDEEM_CODES[code];
   if (!config) {
-    return { success: false, message: '兑换码无效' };
+    return { success: false as const, message: '兑换码无效' };
   }
 
   const record = redeemedCodes[code];
@@ -71,11 +71,11 @@ export function redeemCode(code: string, redeemedCodes: Record<string, unknown> 
 
   if (config.type === 'once') {
     if (record) {
-      return { success: false, message: '该兑换码已使用过，无法重复兑换' };
+      return { success: false as const, message: '该兑换码已使用过，无法重复兑换' };
     }
   } else if (config.type === 'weekly') {
     if (record && typeof record === 'object' && 'lastWeek' in record && record.lastWeek === weekKey) {
-      return { success: false, message: '该兑换码本周已使用，下周可再次兑换' };
+      return { success: false as const, message: '该兑换码本周已使用，下周可再次兑换' };
     }
   }
 
@@ -90,7 +90,7 @@ export function redeemCode(code: string, redeemedCodes: Record<string, unknown> 
     : normalizeRewards(config.rewards);
 
   return {
-    success: true,
+    success: true as const,
     message: `兑换成功！获得：${config.desc}`,
     rewards,
     updatedRecord,

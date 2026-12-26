@@ -51,6 +51,15 @@ export interface SuNode {
 export interface SuWorld { name: string; worldIndex: number; nodes: SuNode[] }
 export interface SuNodeMap { worlds: SuWorld[] }
 
+export interface SuTradeOffer {
+  slots: { kind: 'curio'; item: SuCurio; price: number; sold: boolean }[];
+  blessingPrice: number;
+  blessingChoices: SuBlessing[];
+  blessingSold: boolean;
+  healPrice: number;
+  healSold: boolean;
+}
+
 export interface SuRun extends Record<string, unknown> {
   chosenPath: string;
   difficultyId?: string;
@@ -66,6 +75,7 @@ export interface SuRun extends Record<string, unknown> {
   tempBuffs: Record<string, number>;
   resonanceUsedThisBattle: boolean;
   startedAt: number;
+  tradeOffer?: SuTradeOffer;
 }
 
 export interface SuNodeReward { gold: number; exp: number; suPoints: number; items: Relic[] }

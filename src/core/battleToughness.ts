@@ -171,7 +171,7 @@ export function recoverEnemyToughnessAfterBreak(combatant: Combatant, logs: stri
   logs.push(t('battle.tgh.recover', { name: combatant.name }));
 }
 
-export function formatEnemyToughnessBrief(c: Combatant): string {
+export function formatEnemyToughnessBrief(c: Pick<Combatant, 'element'> & Partial<Pick<Combatant, 'isPlayer' | 'maxToughness' | 'weaknesses' | 'toughness' | 'isBroken'>>): string {
   if (c.isPlayer || !c.maxToughness) return '';
   const weaknesses = Array.isArray(c.weaknesses) && c.weaknesses.length
     ? c.weaknesses

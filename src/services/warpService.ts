@@ -128,21 +128,21 @@ export class WarpService {
   static exchangeTicketsBatch(saveData: SaveData, which: 'special' | 'pass', count: number) {
     const key = which === 'special' ? TICKET.special : TICKET.pass;
     const n = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
-    if (n <= 0) return { ok: false, message: '兑换数量无效（须为 ≥1 的整数）' };
+    if (n <= 0) return { ok: false as const, message: '兑换数量无效（须为 ≥1 的整数）' };
     const cost = n * CRYSTALS_PER_TICKET;
     const res = saveData.player.resources;
     if (!ResourceService.hasEnough(res, { crystals: cost })) {
       const have = Math.floor(res.crystals || 0);
       const short = Math.max(0, cost - have);
       return {
-        ok: false,
+        ok: false as const,
         message: `星琼不足：兑换 ${n} 张需要 ${cost}，当前 ${have}，还差 ${short}`,
       };
     }
     const next = ResourceService.add(ResourceService.deduct(res, { crystals: cost }), { [key]: n });
     const label = ticketResourceLabel(key);
     return {
-      ok: true,
+      ok: true as const,
       saveData: { ...saveData, player: { ...saveData.player, resources: next } },
       message: `已用 ${cost} 星琼兑换 ${n} 张${label}`,
     };
@@ -161,9 +161,9 @@ export class WarpService {
       : TICKET.pass;
 
     if (poolType === POOL_TYPES.beginner) {
-      if (wState.beginner?.completed) return { ok: false, message: '新手跃迁已结束' };
+      if (wState.beginner?.completed) return { ok: false as const, message: '新手跃迁已结束' };
       const rem = 50 - (wState.beginner?.pullsUsed || 0);
-      if (count > rem) return { ok: false, message: `新手池仅剩 ${rem} 抽` };
+      if (count > rem) return { ok: false as const, message: `新手池仅剩 ${rem} 抽` };
     }
 
     const totalCost = poolType === POOL_TYPES.beginner && count === 10
@@ -173,7 +173,7 @@ export class WarpService {
     const payPlan = planPullTicketPayment(saveData.player.resources, ticketKey, totalCost);
     if (!payPlan.canPay) {
       return {
-        ok: false,
+        ok: false as const,
         message: formatPullInsufficientMessage(payPlan, ticketResourceLabel(ticketKey)),
         code: 'INSUFFICIENT_WARP_COST',
       };
@@ -220,7 +220,7 @@ export class WarpService {
       }
 
       const applied = applyReward(next, sim.tier, sim.reward);
-      if ('error' in applied) return { ok: false, message: applied.error };
+      if ('error' in applied) return { ok: false as const, message: applied.error };
       next = applied.saveData;
       lines.push(...applied.lines);
       const baseRecord = {
@@ -254,6 +254,6 @@ export class WarpService {
     if (hist.length > 200) hist.splice(0, hist.length - 200);
 
     next = { ...next, warpState: outWarp, warpHistory: hist };
-    return { ok: true, saveData: next, lines, results, ticketPayment: payPlan };
+    return { ok: true as const, saveData: next, lines, results, ticketPayment: payPlan };
   }
 }

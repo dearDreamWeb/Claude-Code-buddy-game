@@ -31,9 +31,9 @@ export class EvolutionService {
   static evolve(pet: Pet, resources: Resources) {
     const { canEvolve, missing, nextRarity } = checkEvolutionRequirements(pet);
 
-    if (!canEvolve) {
+    if (!canEvolve || !nextRarity) {
       return {
-        success: false,
+        success: false as const,
         message: t('svc.evolution.notMet') + '\n' + missing.join('\n'),
       };
     }
@@ -42,7 +42,7 @@ export class EvolutionService {
     const crystalCost = EVOLUTION_CRYSTAL_COST[pet.rarity] || 0;
     if (crystalCost > 0 && !ResourceService.hasEnough(resources, { crystals: crystalCost })) {
       return {
-        success: false,
+        success: false as const,
         message: t('svc.evolution.crystalInsufficient', { cost: crystalCost }),
       };
     }
@@ -55,14 +55,14 @@ export class EvolutionService {
     const updatedPet = evolvePet(pet, template);
 
     if (!updatedPet) {
-      return { success: false, message: t('svc.evolution.failed') };
+      return { success: false as const, message: t('svc.evolution.failed') };
     }
 
     const oldRarityName = getPetRarityDisplayName(pet);
     const newRarityName = t(`rarity.${nextRarity}`);
 
     return {
-      success: true,
+      success: true as const,
       message: t('svc.evolution.success', { name: pet.name, oldRarity: oldRarityName, newRarity: newRarityName }),
       updatedPet,
       newResources,

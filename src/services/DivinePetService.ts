@@ -111,16 +111,16 @@ export function getDivineContractStatus(saveData: SaveData) {
 export function recruitDivinePet(saveData: SaveData, speciesId: string, petName = '') {
   const contract = getDivineContractStatus(saveData).find(item => item.speciesId === speciesId);
   if (!contract || !contract.template) {
-    return { success: false, message: t('svc.divine.notFound') };
+    return { success: false as const, message: t('svc.divine.notFound') };
   }
   if (contract.owned) {
-    return { success: false, message: t('svc.divine.alreadyOwned') };
+    return { success: false as const, message: t('svc.divine.alreadyOwned') };
   }
   if (!contract.unlocked) {
-    return { success: false, message: t('svc.divine.conditionNotMet', { monsterId: contract.monsterId }) };
+    return { success: false as const, message: t('svc.divine.conditionNotMet', { monsterId: contract.monsterId }) };
   }
   if (!contract.affordable) {
-    return { success: false, message: t('svc.divine.resourceInsufficient') };
+    return { success: false as const, message: t('svc.divine.resourceInsufficient') };
   }
 
   const finalName = (petName || '').trim() || contract.template.name;
@@ -132,7 +132,7 @@ export function recruitDivinePet(saveData: SaveData, speciesId: string, petName 
   );
 
   return {
-    success: true,
+    success: true as const,
     message: t('svc.divine.success', { name: finalName }),
     updatedSaveData: {
       ...saveData,

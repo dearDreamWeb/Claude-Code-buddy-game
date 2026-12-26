@@ -71,7 +71,7 @@ export const ChestService = {
     const actualCount = Math.max(0, Math.min(count, chests));
     if (actualCount <= 0) {
       return {
-        success: false,
+        success: false as const,
         message: '没有可开启的宝箱',
       };
     }
@@ -88,7 +88,7 @@ export const ChestService = {
     const newResources = ResourceService.add(afterOpen, totalRewards);
 
     return {
-      success: true,
+      success: true as const,
       message: `开启了 ${actualCount} 个宝箱`,
       opened: actualCount,
       rewards: totalRewards,

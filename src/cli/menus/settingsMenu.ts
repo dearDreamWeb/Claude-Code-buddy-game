@@ -17,6 +17,7 @@ import { ResourceService } from '../../services/ResourceService.js';
 import { RELIC_SETS, SLOT_NAMES, getLCPassiveDesc } from '../../logic/Equipment.js';
 import { MAIN_MENU_SIGNAL, isMainMenuSignal, promptActionMenu, withPromptSaveContext } from '../menuUtils.js';
 import { t, setLang, getLang } from '../../i18n/index.js';
+import { normalizeBattlePresentation } from '../../config/battlePresentation.config.js';
 
 /**
  * 检查 npm registry 上的最新版本
@@ -58,10 +59,13 @@ export async function showSettingsMenu(saveData: SaveData, storage: StorageAdapt
     while (true) {
       console.clear();
       console.log(chalk.bold.cyan(`\n${t('title.settings')}\n`));
+      const presentation = normalizeBattlePresentation(saveData.settings);
 
     const action = await promptActionMenu(t('common.selectAction'), [
       { name: t('settings.redeem'), value: 'redeem' },
       { name: t('settings.language'), value: 'language' },
+      { name: t('settings.battleLog', { value: t(`settings.battleLog.${presentation.battleLogMode}`) }), value: 'battle_log' },
+      { name: t('settings.battleSpeed', { value: presentation.battlePlaybackSpeed === 0 ? t('settings.battleSpeed.instant') : `${presentation.battlePlaybackSpeed}×` }), value: 'battle_speed' },
       { name: t('settings.update'), value: 'update' },
     ], {
       backLabel: t('common.back'),
@@ -75,11 +79,43 @@ export async function showSettingsMenu(saveData: SaveData, storage: StorageAdapt
         saveData = await handleRedeem(saveData);
       } else if (action === 'language') {
         saveData = await handleLanguageSwitch(saveData, storage);
+      } else if (action === 'battle_log' || action === 'battle_speed') {
+        const next = await handleBattlePresentation(saveData, action, storage);
+        if (isMainMenuSignal(next)) return MAIN_MENU_SIGNAL;
+        saveData = next;
       } else if (action === 'update') {
         saveData = await handleUpdate(saveData, pkg);
       }
     }
   });
+}
+
+async function handleBattlePresentation(saveData: SaveData, action: 'battle_log' | 'battle_speed', storage: StorageAdapter | null) {
+  const presentation = normalizeBattlePresentation(saveData.settings);
+  if (action === 'battle_log') {
+    const mode = await promptActionMenu(t('settings.battleLogPrompt'), (['detailed', 'compact', 'minimal'] as const).map(value => ({
+      name: `${t(`settings.battleLog.${value}`)}${value === presentation.battleLogMode ? ' ✓' : ''}  ${chalk.gray(t(`settings.battleLog.${value}Desc`))}`,
+      value,
+    })));
+    if (isMainMenuSignal(mode)) return MAIN_MENU_SIGNAL;
+    if (mode === 'back') return saveData;
+    presentation.battleLogMode = mode;
+  } else {
+    const speed = await promptActionMenu(t('settings.battleSpeedPrompt'), ([1, 2, 4, 0] as const).map(value => ({
+      name: `${value === 0 ? t('settings.battleSpeed.instant') : `${value}×`}${value === presentation.battlePlaybackSpeed ? ' ✓' : ''}`,
+      value,
+    })));
+    if (isMainMenuSignal(speed)) return MAIN_MENU_SIGNAL;
+    if (speed === 'back') return saveData;
+    presentation.battlePlaybackSpeed = speed;
+  }
+
+  const next = { ...saveData, settings: { ...saveData.settings, ...presentation } };
+  const saved = storage ? await storage.save(next) : true;
+  if (saved) printSuccess(t('settings.battleSaved'));
+  else printError(t('settings.battleSaveFailed'));
+  await withPromptSaveContext(() => next, pressEnterToContinue);
+  return next;
 }
 
 async function handleLanguageSwitch(saveData: SaveData, storage: StorageAdapter | null) {

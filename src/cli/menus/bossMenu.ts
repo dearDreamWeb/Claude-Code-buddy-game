@@ -101,7 +101,7 @@ export async function handleDailyBoss(saveData: SaveData, pet: Pet, level: numbe
 
     printDivider();
     printBattleOutcome(result.battleResult.winner);
-    printWarpVictoryVoices(teamPets.length > 1 ? teamPets : [pet], result.battleResult.winner);
+    printWarpVictoryVoices(teamPets.length > 1 ? teamPets : [pet], result.battleResult.winner, saveData.settings);
     printBossSettlement(result.settlement, bossName);
     if (result.settlement.petResults?.length) printPetLevelUps(result.settlement);
     else if (result.settlement.leveledUp) printLevelUp(getDisplayUnitName(pet), result.settlement.oldLevel, result.settlement.newLevel);
@@ -148,7 +148,7 @@ export async function handleWeeklyBoss(saveData: SaveData, pet: Pet, level: numb
 
     printDivider();
     printBattleOutcome(result.battleResult.winner);
-    printWarpVictoryVoices(teamPets.length > 1 ? teamPets : [pet], result.battleResult.winner);
+    printWarpVictoryVoices(teamPets.length > 1 ? teamPets : [pet], result.battleResult.winner, saveData.settings);
     printBossSettlement(result.settlement, bossName);
     if (result.settlement.petResults?.length) printPetLevelUps(result.settlement);
     else if (result.settlement.leveledUp) printLevelUp(getDisplayUnitName(pet), result.settlement.oldLevel, result.settlement.newLevel);
@@ -216,7 +216,7 @@ export async function handleLevelBoss(saveData: SaveData, pet: Pet, level: numbe
 
     printDivider();
     printBattleOutcome(result.battleResult.winner);
-    printWarpVictoryVoices(teamPets.length > 1 ? teamPets : [pet], result.battleResult.winner);
+    printWarpVictoryVoices(teamPets.length > 1 ? teamPets : [pet], result.battleResult.winner, saveData.settings);
     printBossSettlement(result.settlement, bossName);
     if (result.settlement.petResults?.length) printPetLevelUps(result.settlement);
     else if (result.settlement.leveledUp) printLevelUp(getDisplayUnitName(pet), result.settlement.oldLevel, result.settlement.newLevel);

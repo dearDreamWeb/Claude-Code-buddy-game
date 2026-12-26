@@ -8,7 +8,7 @@ import {
 } from '../core/battle.js';
 import {
   buildBattleStateLine, buildStatusLine,
-  buildCooldownLine, buildSkillDeclaration, formatWinner,
+  buildCooldownLine, buildSkillDeclaration, formatWinner, buildBattleRenderFrame,
 } from './BattleLogger.js';
 import { advanceTimelineAndPickActor, formatTimelineSnapshot } from '../core/battleActionTimeline.js';
 import { formatUpcomingActors } from '../core/battleTimelinePreview.js';
@@ -16,7 +16,7 @@ import { runFollowUpChain } from '../core/battleFollowUp.js';
 import { createBattleResourceContext } from '../core/battleResourceContext.js';
 import { flushUltimateInterrupts } from '../core/battleUltimateInterrupt.js';
 import { t } from '../i18n/index.js';
-import type { BattleContext, BattleRenderer, BattleResult, BattleWinner, Combatant } from '../types/battle.js';
+import type { BattleContext, BattleRenderer, BattleResult, BattleWinner, Combatant, BattleRenderFrame } from '../types/battle.js';
 
 const MAX_ACTIONS = 200;
 
@@ -32,12 +32,13 @@ export async function runBattle(
   playerCombatant.actionGauge = playerCombatant.actionGauge ?? 0;
   enemyCombatant.actionGauge = enemyCombatant.actionGauge ?? 0;
 
-  const emitLogs = async (...items: (string | string[] | null | undefined)[]) => {
+  const emitFrame = async (phase: BattleRenderFrame['phase'] | undefined, ...items: (string | string[] | null | undefined)[]) => {
     const lines = items.flat().filter((line): line is string => Boolean(line && line.trim()));
     if (lines.length === 0) return;
     allLogs.push(...lines);
-    if (onTurn) await onTurn(lines);
+    if (onTurn) await onTurn(lines, phase ? buildBattleRenderFrame(phase, actionIdx, [playerCombatant], [enemyCombatant], ctxSp) : undefined);
   };
+  const emitLogs = (...items: (string | string[] | null | undefined)[]) => emitFrame(undefined, ...items);
 
   while (playerCombatant.currentHp > 0 && enemyCombatant.currentHp > 0 && actionIdx < MAX_ACTIONS) {
     await emitLogs(...flushUltimateInterrupts({
@@ -50,7 +51,7 @@ export async function runBattle(
     if (!actor) break;
     actionIdx += 1;
 
-    await emitLogs(
+    await emitFrame('start',
       `\n${t('battle.action.header', { n: actionIdx })}`,
       ...tl,
       formatTimelineSnapshot([playerCombatant, enemyCombatant]),
@@ -101,7 +102,7 @@ export async function runBattle(
     actor.turnsTaken++;
     if (target.currentHp <= 0) await emitLogs(t('battle.fainted', { name: target.name }));
     await emitLogs(...processActorTurnEnd(actor));
-    await emitLogs(buildBattleStateLine(playerCombatant, enemyCombatant, ctxSp), buildStatusLine(playerCombatant, enemyCombatant));
+    await emitFrame('end', buildBattleStateLine(playerCombatant, enemyCombatant, ctxSp), buildStatusLine(playerCombatant, enemyCombatant));
   }
 
   let winner: BattleWinner;
@@ -122,7 +123,7 @@ export async function runBattle(
     buildBattleStateLine(playerCombatant, enemyCombatant, ctxSp),
   ];
   allLogs.push(...finalLogs);
-  if (onTurn) await onTurn(finalLogs);
+  if (onTurn) await onTurn(finalLogs, buildBattleRenderFrame('final', actionIdx, [playerCombatant], [enemyCombatant], ctxSp));
 
   return { winner, logs: allLogs, turns: actionIdx, battleCtx: ctxSp };
 }

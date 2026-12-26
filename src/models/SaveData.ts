@@ -4,6 +4,7 @@
 
 import { v4 as uuidv4 } from 'uuid';
 import { INITIAL_RESOURCES, MOOD } from '../config/game.config.js';
+import { DEFAULT_BATTLE_PRESENTATION } from '../config/battlePresentation.config.js';
 import { todayStr, now, getWeeklyResetStart } from '../utils/time.js';
 import { TEAM_SIZE, DEFAULT_TEAM_NAME } from '../services/TeamService.js';
 import type {
@@ -267,6 +268,7 @@ export function createSaveDataFromPets(player: Player, pets: Pet[]): SaveData {
     settings: {
       debug: false,
       language: 'zh',
+      ...DEFAULT_BATTLE_PRESENTATION,
     },
     lastExitTime: now(),
     offlineRewardPending: false,

@@ -112,6 +112,10 @@ export const HELP_TOPICS_EN = {
       { subtitle: 'Elements', lines: [
         'Seven elements: Physical, Fire, Ice, Lightning, Wind, Quantum, Imaginary. Fire → Wind → Lightning → Ice → Fire; Quantum ↔ Imaginary; Physical is independent. Advantage ×1.5, disadvantage ×0.67.',
       ]},
+      { subtitle: 'Battle logs & playback speed', lines: [
+        'Settings offers Detailed, Compact or Minimal battle logs and 1×, 2×, 4× or Instant playback independently; defaults are Compact and 2×.',
+        'Minimal logs show periodic progress and the final settlement. Playback speed does not affect battle results or rewards.',
+      ]},
       { subtitle: 'Toughness & break', lines: [
         'Weakness types reduce toughness; break deals extra damage and delay; effects depend on element.',
       ]},

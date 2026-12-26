@@ -175,7 +175,7 @@ async function showDungeonGroupMenu(saveData: SaveData, pet: Pet, petLevel: numb
 
     printDivider();
     printBattleOutcome(result.battleResult.winner);
-    printWarpVictoryVoices(teamPets.length > 1 ? teamPets : [pet], result.battleResult.winner);
+    printWarpVictoryVoices(teamPets.length > 1 ? teamPets : [pet], result.battleResult.winner, saveData.settings);
     printDungeonSettlement(result.dungeon, result.tier, result.settlement, printDropsSummary);
 
     if (result.settlement.petResults?.length) {

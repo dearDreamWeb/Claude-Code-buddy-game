@@ -32,6 +32,7 @@ import { migrateElement } from '../core/elementRegistry.js';
 import { PET_TEMPLATES } from '../config/pets.config.js';
 import { getPathForSpecies, PATH_META } from '../config/paths.config.js';
 import type { DailyData, EndgameState, GameSettings, LightConeRef, Pet, Player, RelicRef, RelicSlot, Resources, SaveData, SimUniverseState, Talent } from '../types/game.js';
+import { normalizeBattlePresentation } from '../config/battlePresentation.config.js';
 import type { SuRun } from '../types/simUniverse.js';
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -254,6 +255,7 @@ function normalizeSettings(value: unknown): GameSettings {
   const settings = isPlainObject(value) ? value : {};
   return {
     debug: Boolean(settings?.debug),
+    ...normalizeBattlePresentation(settings),
     language: settings.language === 'zh' || settings.language === 'en'
       ? settings.language
       : 'zh',

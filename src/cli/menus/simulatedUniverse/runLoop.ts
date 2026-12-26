@@ -34,7 +34,7 @@ export async function runLoop(run: SuRun, teamPets: Pet[], saveData: SaveData) {
   return withPromptSaveContext(
     () => ({ ...saveData, simUniverseState: { ...saveData.simUniverseState, activeRun: run } }),
     async () => {
-      const renderTurn = createTurnRenderer();
+      const renderTurn = createTurnRenderer(saveData.settings);
 
       while (true) {
         const summary = getRunSummary(run);
@@ -111,7 +111,7 @@ async function handleBattleNode(run: SuRun, node: SuNode, teamPets: Pet[], saveD
 
   if (result.winner === 'player') {
     console.log(chalk.green.bold(t('su.win')));
-    printWarpVictoryVoices(teamPets, result.winner);
+    printWarpVictoryVoices(teamPets, result.winner, saveData.settings);
     run = updateCarry(run, result.carry);
 
     // 战斗后获得祝福
@@ -145,7 +145,7 @@ async function handleBossNode(run: SuRun, teamPets: Pet[], saveData: SaveData, o
 
   if (result.winner === 'player') {
     console.log(chalk.green.bold(t('su.bossBeat', { name: result.bossName })));
-    printWarpVictoryVoices(teamPets, result.winner);
+    printWarpVictoryVoices(teamPets, result.winner, saveData.settings);
     run = grantNodeReward(run, NODE_TYPES.BOSS, 2);
   } else {
     console.log(chalk.red.bold(t('su.bossFail')));

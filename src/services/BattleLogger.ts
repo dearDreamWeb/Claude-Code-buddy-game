@@ -8,7 +8,18 @@ import { getSpCost, ensureCombatantEnergy } from '../core/battleSpEnergy.js';
 import { getPathLabel } from '../config/paths.config.js';
 import { getWarpSkillVoiceLines } from '../config/warp/ultimateCallouts.js';
 import { t } from '../i18n/index.js';
-import type { BattleContext, BattleModifier, BattleWinner, Combatant } from '../types/battle.js';
+import type { BattleContext, BattleModifier, BattleWinner, Combatant, BattleRenderFrame, BattleRenderUnit } from '../types/battle.js';
+
+export function buildBattleRenderFrame(phase: BattleRenderFrame['phase'], action: number, allies: Combatant[], enemies: Combatant[], ctx: BattleContext, reserveCount = 0): BattleRenderFrame {
+  const copyUnit = (unit: Combatant): BattleRenderUnit => ({
+    name: unit.name, currentHp: unit.currentHp, maxHp: unit.maxHp,
+    shield: unit.shield, toughness: unit.toughness, maxToughness: unit.maxToughness, isBroken: unit.isBroken,
+  });
+  return {
+    phase, action, allies: allies.map(copyUnit), enemies: enemies.map(copyUnit), reserveCount,
+    playerSp: ctx.playerSp, maxPlayerSp: ctx.maxPlayerSp, enemySp: ctx.enemySp, maxEnemySp: ctx.maxEnemySp,
+  };
+}
 
 export function buildInitiativeLine(player: Combatant, enemy: Combatant, playerFirst: boolean, playerSpeed: number, enemySpeed: number): string {
   const first = playerFirst ? player.name : enemy.name;

@@ -122,9 +122,20 @@ function pickUnitKey(unit: DisplayUnit = {}) {
 export function getDisplayUnitName(unit: DisplayUnit | null | undefined) {
   if (!unit) return '';
   const rawName = unit.name || '';
+  const key = pickUnitKey(unit);
+  // Generated encounter IDs include an internal timestamp; only the encounter
+  // slot is useful to players, especially with several identical enemies.
+  const encounter = key.match(/^(.+)_(?:team|eg|su)_(\d+)_\d+$/u);
+  if (encounter) {
+    const [, templateId, index] = encounter;
+    const label = isZh() || !hasChinese(rawName)
+      ? rawName
+      : UNIT_NAME_MAP[templateId] || formatIdLabel(templateId);
+    const suffix = ` #${Number(index) + 1}`;
+    return label.endsWith(suffix) ? label : label + suffix;
+  }
   if (isZh()) return rawName;
 
-  const key = pickUnitKey(unit);
   if (UNIT_NAME_MAP[key]) return UNIT_NAME_MAP[key];
   if (!hasChinese(rawName)) return rawName;
 

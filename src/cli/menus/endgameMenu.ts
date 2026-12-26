@@ -71,7 +71,7 @@ export async function showEndgameMenu(saveData: SaveData) {
       return data;
     }
 
-    const renderTurn = createTurnRenderer();
+    const renderTurn = createTurnRenderer(data.settings);
     const result = await runEndgameMode(sub, data, teamPets, renderTurn);
     if (!result.ok) {
       console.log(chalk.red(result.message || t('endgame.fail')));

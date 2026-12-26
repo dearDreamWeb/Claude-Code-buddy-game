@@ -25,6 +25,7 @@ import { getTeamPets } from '../../services/TeamService.js';
 import { runChainTeamBattle } from '../../services/ChainTeamBattleService.js';
 import { printWarpVictoryVoices } from './battleVoiceUtils.js';
 import { t } from '../../i18n/index.js';
+import { writeBattleOutput } from '../battlePresentation/battleOutput.js';
 
 export async function handleChainBattle(saveData: SaveData, pet: Pet, level: number) {
   let stagedSaveData = saveData;
@@ -67,7 +68,7 @@ export async function handleChainBattle(saveData: SaveData, pet: Pet, level: num
     }
 
     const count = typeof chainMode === 'number' ? Math.min(chainMode, maxPossible) : chainMode;
-    const renderTurn = createTurnRenderer();
+    const renderTurn = createTurnRenderer(saveData.settings);
     console.log(chalk.gray(t('chain.startMax', { n: maxPossible })));
 
     const chainOpts = { inventory: saveData.inventory, allPets: saveData.pets, teamBondPets: teamPets };
@@ -108,9 +109,9 @@ export async function handleChainBattle(saveData: SaveData, pet: Pet, level: num
           if (isRareEncounter) console.log(chalk.bold.yellow(t('battle.rare')));
           const names = enemies.map(e => `${e.name}(Lv.${e.level})`).join(' / ');
           const teamLine = teamPets.map(p => p.name).join(' / ');
-          console.log(chalk.bold(t('chain.round', { n: roundNum, left: teamLine, right: names })));
+          writeBattleOutput(chalk.bold(t('chain.round', { n: roundNum, left: teamLine, right: names })));
         },
-        onTurn: async (_roundNum, _enemy, lines) => { await renderTurn(lines); },
+        onTurn: async (_roundNum, _enemy, lines, _rare, frame) => { await renderTurn(lines, frame); },
         onRoundEnd: async (_roundNum, _enemy, _logs, winner, _isRareEncounter, settlement, streak) => {
           await checkpoint(_enemy, winner, settlement);
           const w = t('chain.win');
@@ -119,7 +120,7 @@ export async function handleChainBattle(saveData: SaveData, pet: Pet, level: num
           const resultStr = winner === 'player' ? chalk.green(w) : winner === 'enemy' ? chalk.red(l) : chalk.yellow(d);
           console.log(t('chain.outPrefix') + resultStr);
           if (winner === 'player') {
-            printWarpVictoryVoices(teamPets, winner);
+            printWarpVictoryVoices(teamPets, winner, saveData.settings);
             console.log(t('chain.xpTeamPrefix') + chalk.yellow('+' + settlement.expGained));
             printDropsSummary(settlement.drops);
             if (streak > 0) console.log(t('chain.streakPrefix') + chalk.green(streak) + t('chain.streakSuffix'));
@@ -133,9 +134,9 @@ export async function handleChainBattle(saveData: SaveData, pet: Pet, level: num
         {
           onRoundStart: async (roundNum, enemy, isRareEncounter) => {
             if (isRareEncounter) console.log(chalk.bold.yellow(t('battle.rare')));
-            console.log(chalk.bold(t('chain.soloRound', { n: roundNum, a: pet.name, b: enemy.name, lv: enemy.level })));
+            writeBattleOutput(chalk.bold(t('chain.soloRound', { n: roundNum, a: pet.name, b: enemy.name, lv: enemy.level })));
           },
-          onTurn: async (_roundNum, _enemy, lines) => { await renderTurn(lines); },
+          onTurn: async (_roundNum, _enemy, lines, _rare, frame) => { await renderTurn(lines, frame); },
           onRoundEnd: async (_roundNum, _enemy, _logs, winner, _isRareEncounter, settlement, streak) => {
             await checkpoint([_enemy], winner, settlement);
             const w = t('chain.win');
@@ -144,7 +145,7 @@ export async function handleChainBattle(saveData: SaveData, pet: Pet, level: num
             const resultStr = winner === 'player' ? chalk.green(w) : winner === 'enemy' ? chalk.red(l) : chalk.yellow(d);
             console.log(t('chain.outPrefix') + resultStr);
             if (winner === 'player') {
-              printWarpVictoryVoices([pet], winner);
+              printWarpVictoryVoices([pet], winner, saveData.settings);
               console.log(t('chain.xpSoloPrefix') + chalk.yellow('+' + settlement.expGained));
               printDropsSummary(settlement.drops);
               if (streak > 0) console.log(t('chain.streakPrefix') + chalk.green(streak) + t('chain.streakSuffix'));

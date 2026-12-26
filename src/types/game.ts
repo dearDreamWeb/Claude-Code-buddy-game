@@ -359,10 +359,15 @@ export interface EquipmentLoadout {
   savedAt: number;
 }
 
+export type BattleLogMode = 'detailed' | 'compact' | 'minimal';
+export type BattlePlaybackSpeed = 1 | 2 | 4 | 0;
+
 export interface GameSettings {
   debug: boolean;
   language: Language;
   todayEatChoices?: string[];
+  battleLogMode?: BattleLogMode;
+  battlePlaybackSpeed?: BattlePlaybackSpeed;
 }
 
 export interface SimUniverseState {

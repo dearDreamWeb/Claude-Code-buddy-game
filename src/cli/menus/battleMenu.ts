@@ -79,13 +79,14 @@ export async function showBattleMenu(saveData: SaveData): Promise<MenuResult> {
     if (isMainMenuSignal(battleType)) return MAIN_MENU_SIGNAL;
     if (battleType === 'back') return saveData;
 
+    const rendererFactory = () => createTurnRenderer(saveData.settings);
     const dispatch: Partial<Record<typeof battleType, () => Promise<MenuResult>>> = {
       status:      async () => { const n = await showChallengeStatus(saveData, pet, level, bossRecord); return isMainMenuSignal(n) ? bubbleMainMenu(n, saveData) : n; },
       chain:       async () => { const n = await handleChainBattle(saveData, pet, level); return isMainMenuSignal(n) ? bubbleMainMenu(n, saveData) : n; },
-      dungeon:     async () => { const n = await showDungeonMenu(saveData, pet, createTurnRenderer); return isMainMenuSignal(n) ? bubbleMainMenu(n, saveData) : n; },
-      daily_boss:  async () => { const n = await handleDailyBoss(saveData, pet, level, bossRecord, createTurnRenderer); return isMainMenuSignal(n) ? bubbleMainMenu(n, saveData) : n; },
-      weekly_boss: async () => { const n = await handleWeeklyBoss(saveData, pet, level, bossRecord, createTurnRenderer); return isMainMenuSignal(n) ? bubbleMainMenu(n, saveData) : n; },
-      level_boss:  async () => { const n = await handleLevelBoss(saveData, pet, level, bossRecord, createTurnRenderer); return isMainMenuSignal(n) ? bubbleMainMenu(n, saveData) : n; },
+      dungeon:     async () => { const n = await showDungeonMenu(saveData, pet, rendererFactory); return isMainMenuSignal(n) ? bubbleMainMenu(n, saveData) : n; },
+      daily_boss:  async () => { const n = await handleDailyBoss(saveData, pet, level, bossRecord, rendererFactory); return isMainMenuSignal(n) ? bubbleMainMenu(n, saveData) : n; },
+      weekly_boss: async () => { const n = await handleWeeklyBoss(saveData, pet, level, bossRecord, rendererFactory); return isMainMenuSignal(n) ? bubbleMainMenu(n, saveData) : n; },
+      level_boss:  async () => { const n = await handleLevelBoss(saveData, pet, level, bossRecord, rendererFactory); return isMainMenuSignal(n) ? bubbleMainMenu(n, saveData) : n; },
     };
 
     const handler = dispatch[battleType];
@@ -126,12 +127,12 @@ async function handleSingleBattle(saveData: SaveData, pet: Pet, level: number, b
     printBattleHeader(pet, level, enemy);
     console.log(chalk.gray(t('battle.start')));
 
-    const renderTurn = createTurnRenderer();
+    const renderTurn = createTurnRenderer(saveData.settings);
     if (startLogs.length > 0) await renderTurn(startLogs);
     const battleResult = await BattleService.runBattle(playerCombatant, enemyCombatant, renderTurn, startResult.battleCtx);
 
     printBattleOutcome(battleResult.winner);
-    printWarpVictoryVoices([pet], battleResult.winner);
+    printWarpVictoryVoices([pet], battleResult.winner, saveData.settings);
 
     const settlement = BattleService.settleBattle(pet, saveData.player.resources, enemy, battleResult.winner, battleType, {
       isRareEncounter, inventory: saveData.inventory, allPets: saveData.pets,
@@ -197,7 +198,7 @@ async function handleTeamBattle(saveData: SaveData, teamPets: Pet[], battleType:
     printTeamBattleBoard(teamPets, startResult.enemies);
     console.log(chalk.gray(t('battle.start')));
 
-    const renderTurn = createTurnRenderer();
+    const renderTurn = createTurnRenderer(saveData.settings);
     if (startResult.startLogs.length > 0) await renderTurn(startResult.startLogs);
     const battleResult = await runTeamBattle(
       startResult.playerCombatants,
@@ -208,7 +209,7 @@ async function handleTeamBattle(saveData: SaveData, teamPets: Pet[], battleType:
     );
 
     printBattleOutcome(battleResult.winner);
-    printWarpVictoryVoices(teamPets, battleResult.winner);
+    printWarpVictoryVoices(teamPets, battleResult.winner, saveData.settings);
 
     const settlement = settleTeamBattle(teamPets, saveData.player.resources, startResult.enemies, battleResult.winner, battleType, {
       inventory: saveData.inventory,

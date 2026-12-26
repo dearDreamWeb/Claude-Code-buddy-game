@@ -7,7 +7,7 @@ import {
 } from '../core/battle.js';
 import { SKILLS } from '../config/skills.config.js';
 import { getEffectiveSkill } from '../services/SkillGrowthService.js';
-import { buildSkillDeclaration } from './BattleLogger.js';
+import { buildSkillDeclaration, buildBattleRenderFrame } from './BattleLogger.js';
 import { advanceTimelineAndPickActor, formatTimelineSnapshot } from '../core/battleActionTimeline.js';
 import { formatUpcomingActors } from '../core/battleTimelinePreview.js';
 import { runFollowUpChain } from '../core/battleFollowUp.js';
@@ -21,7 +21,7 @@ import {
 } from '../core/battleEnvironment.js';
 import { t } from '../i18n/index.js';
 import { buildTeamBattleStateLines } from './teamBattleRunnerUi.js';
-import type { BattleContext, BattleRenderer, Combatant, TeamBattleResult } from '../types/battle.js';
+import type { BattleContext, BattleRenderer, Combatant, TeamBattleResult, BattleRenderFrame } from '../types/battle.js';
 import type { Pet } from '../types/game.js';
 
 const MAX_ACTIONS = 320;
@@ -116,12 +116,14 @@ export async function runTeamBattle(
     }
   };
 
-  const emitLogs = async (...items: (string | string[] | null | undefined)[]) => {
+  const emitFrame = async (phase: BattleRenderFrame['phase'] | undefined, ...items: (string | string[] | null | undefined)[]) => {
     const lines = items.flat().filter((line): line is string => Boolean(line));
     if (lines.length === 0) return;
     allLogs.push(...lines);
-    if (onTurn) await onTurn(lines);
+    if (onTurn) await onTurn(lines, phase ? buildBattleRenderFrame(phase, actionIdx,
+      [...playerCombatants, ...playerSummons], [...enemyFrontline, ...enemySummons], battleCtx, enemyReserve.length) : undefined);
   };
+  const emitLogs = (...items: (string | string[] | null | undefined)[]) => emitFrame(undefined, ...items);
 
   await emitLogs(...spawnInitialSummons({
     teamPets: battleCtx.teamPets,
@@ -170,7 +172,7 @@ export async function runTeamBattle(
       await emitLogs(...getTurbulenceLogsAndApply(battleCtx, actionIdx));
     }
 
-    await emitLogs(
+    await emitFrame('start',
       `\n${t('battle.action.header', { n: actionIdx })}`,
       ...tl,
       formatTimelineSnapshot(pool),
@@ -253,7 +255,7 @@ export async function runTeamBattle(
     battleCtx._enemyFrontline = enemyFrontline;
     await emitLogs(extraLogs);
     await emitLogs(...processActorTurnEnd(actor));
-    await emitLogs(
+    await emitFrame('end',
       ...buildTeamBattleStateLines({
         playerCombatants,
         playerSummons,
@@ -281,7 +283,7 @@ export async function runTeamBattle(
   const outcome = winner === 'player'
     ? t('battle.teamWins.player')
     : winner === 'enemy' ? t('battle.teamWins.enemy') : t('battle.teamWins.draw');
-  await emitLogs(t('battle.endLine', { outcome, actions: actionIdx }));
+  await emitFrame('final', t('battle.endLine', { outcome, actions: actionIdx }));
 
   return {
     winner,

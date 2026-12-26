@@ -153,7 +153,7 @@ export type ChainCount = number | 'stamina' | 'death';
 type RoundEnd<E, S> = (round: number, enemy: E, logs: string[], winner: BattleWinner, isRareEncounter: boolean, settlement: S, streak: number) => void | Promise<void>;
 export type ChainHooks<E, S> = RoundEnd<E, S> | {
   onRoundStart?: ((round: number, enemy: E, isRareEncounter: boolean) => void | Promise<void>) | null;
-  onTurn?: ((round: number, enemy: E, logs: string[], isRareEncounter: boolean) => void | Promise<void>) | null;
+  onTurn?: ((round: number, enemy: E, logs: string[], isRareEncounter: boolean, frame?: BattleRenderFrame) => void | Promise<void>) | null;
   onRoundEnd?: RoundEnd<E, S> | null;
 };
 
@@ -408,7 +408,22 @@ export interface AvailableSkill extends SkillDefinition {
 }
 
 export type BattleWinner = 'player' | 'enemy' | 'draw';
-export type BattleRenderer = (logs: string[]) => void | Promise<void>;
+export type BattleRenderUnit = Pick<Combatant, 'name' | 'currentHp' | 'maxHp' | 'shield' | 'toughness' | 'maxToughness' | 'isBroken'>;
+
+/** Optional presentation snapshot; the full text logs and battle result remain intact. */
+export interface BattleRenderFrame {
+  phase: 'start' | 'end' | 'final';
+  action: number;
+  allies: BattleRenderUnit[];
+  enemies: BattleRenderUnit[];
+  reserveCount: number;
+  playerSp: number;
+  maxPlayerSp: number;
+  enemySp: number;
+  maxEnemySp: number;
+}
+
+export type BattleRenderer = (logs: string[], frame?: BattleRenderFrame) => void | Promise<void>;
 
 export interface BattleResult {
   winner: BattleWinner;

@@ -8,7 +8,9 @@ import { buildUnitLinkageProfile } from '../config/unitLinkageRegistry.js';
 import { ENEMY_TEMPLATES } from '../config/enemies.config.js';
 import { getPathLabel, inferEnemyPath } from '../config/paths.config.js';
 
-export function buildPetShowcaseLines(pet, inventory, allPets) {
+import type { Inventory, Pet } from '../types/game.js';
+
+export function buildPetShowcaseLines(pet: Pet, inventory: Inventory, allPets: Pet[]) {
   const analysis = analyzeBuild(pet, inventory, allPets);
   const synergy = buildSynergyLines(analysis);
   const { scores } = detectArchetypeScores([pet]);
@@ -21,12 +23,12 @@ export function buildPetShowcaseLines(pet, inventory, allPets) {
     link ? `联动 ID：${link.unitId} ｜ 技能包：${link.skillPack?.slice(0, 6).join('、')}等` : '',
     link ? `语义标签：${link.semanticTags?.join(' / ') || '—'}` : '',
     link ? `光锥适配：${link.lcFitNotes}` : '',
-    `推荐队友：与编队共鸣分析一致，优先补「${ARCHETYPE_LABELS[primary] || '均衡'}」缺位`,
+    `推荐队友：与编队共鸣分析一致，优先补「${(primary ? ARCHETYPE_LABELS[primary] : undefined) || '均衡'}」缺位`,
   ];
   return lines.filter(Boolean);
 }
 
-export function buildEnemyShowcaseLines(enemyId) {
+export function buildEnemyShowcaseLines(enemyId: string) {
   const e = ENEMY_TEMPLATES.find(x => x.id === enemyId) || ENEMY_TEMPLATES[0];
   const path = e.battlePath || inferEnemyPath(e);
   const skills = (e.skills || []).slice(0, 8).join('、');

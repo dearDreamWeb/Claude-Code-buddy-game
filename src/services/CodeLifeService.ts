@@ -4,7 +4,9 @@
 
 import { CODELIFE_BASE_URL, CODELIFE_PRESETS, CODELIFE_USER_AGENT } from '../config/codelife.config.js';
 
-function getPreset(kind) {
+import type { CodeLifePreset } from '../config/codelife.config.js';
+
+function getPreset(kind: string) {
   const preset = CODELIFE_PRESETS[kind];
   if (!preset) {
     throw new Error(`未知的工具技能类型：${kind}`);
@@ -12,21 +14,21 @@ function getPreset(kind) {
   return preset;
 }
 
-function resolveFp(kind, preset) {
+function resolveFp(kind: string, preset: CodeLifePreset) {
   return process.env[`CODELIFE_FP_${kind.toUpperCase()}`]
     || process.env.CODELIFE_FP
     || preset.fp;
 }
 
-function resolveSignatureKey(kind, preset) {
+function resolveSignatureKey(kind: string, preset: CodeLifePreset) {
   return process.env[`CODELIFE_SIG_${kind.toUpperCase()}`]
     || process.env.CODELIFE_SIG
     || preset.signaturekey;
 }
 
-function buildHeaders(kind) {
+function buildHeaders(kind: string) {
   const preset = getPreset(kind);
-  const headers = {
+  const headers: Record<string, string> = {
     accept: 'application/json, text/plain, */*',
     fp: resolveFp(kind, preset),
     mode: 'itab',
@@ -42,11 +44,11 @@ function buildHeaders(kind) {
   return headers;
 }
 
-export function getCodeLifeLabel(kind) {
+export function getCodeLifeLabel(kind: string) {
   return getPreset(kind).label;
 }
 
-export async function fetchCodeLifeData(kind) {
+export async function fetchCodeLifeData<T = unknown>(kind: string): Promise<T> {
   const preset = getPreset(kind);
   const response = await fetch(`${CODELIFE_BASE_URL}${preset.path}`, {
     headers: buildHeaders(kind),
@@ -64,7 +66,7 @@ export async function fetchCodeLifeData(kind) {
   return json.data;
 }
 
-export async function fetchCodeLifeDataWithUrl(kind, url) {
+export async function fetchCodeLifeDataWithUrl<T = unknown>(kind: string, url: string): Promise<T> {
   const response = await fetch(url, { headers: buildHeaders(kind) });
 
   if (!response.ok) {

@@ -27,7 +27,8 @@ export const NEWS_PLATFORM_ORDER = [
   'autohome',
 ];
 
-export const CODELIFE_PRESETS = {
+export interface CodeLifePreset { path: string; fp: string; signaturekey: string; token?: boolean; label: string }
+export const CODELIFE_PRESETS: Record<string, CodeLifePreset> = {
   weibo: {
     path: '/api/top/list?lang=cn&id=KqndgxeLl9',
     fp: 'dpE4e-Bkju.1775698978',

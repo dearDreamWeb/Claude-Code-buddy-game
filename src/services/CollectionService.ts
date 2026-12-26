@@ -25,7 +25,9 @@ import { getClaimableRewards, getAchievementStatus, getRewardCurrentCount, getRe
 import { COLLECTION_REWARDS } from './collectionData.js';
 import { buildMissingPetSuggestions, buildMissingMonsterSuggestions } from './collectionProgress.js';
 
-export function buildCollectionDashboard(saveData) {
+import type { SaveData } from '../types/game.js';
+
+export function buildCollectionDashboard(saveData: SaveData) {
   const progress = calcCollectionProgress(saveData.pets || [], saveData.monsterDex || {});
   const claimableRewards = getClaimableRewards(saveData.pets || [], saveData.collectionRewards || {}, saveData.monsterDex || {});
   const achievements = getAchievementStatus(saveData.pets || [], saveData.achievements || {});

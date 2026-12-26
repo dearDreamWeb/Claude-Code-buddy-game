@@ -7,8 +7,10 @@ import { calcLevelFromExpForPet } from '../core/experience.js';
 import { now } from '../utils/time.js';
 import { getPlayerDisplayName } from './PlayerProgressionService.js';
 
+import type { Pet, SaveData } from '../types/game.js';
+
 export class StatsService {
-  static getAccountStats(saveData) {
+  static getAccountStats(saveData: SaveData) {
     const player = saveData.player;
     const pets = saveData.pets || [];
     const ageDays = Math.floor((now() - player.createdAt) / (1000 * 60 * 60 * 24));
@@ -32,7 +34,7 @@ export class StatsService {
     };
   }
 
-  static getPetStats(pet) {
+  static getPetStats(pet: Pet) {
     const { level } = calcLevelFromExpForPet(pet);
     return {
       name: pet.name,
@@ -52,25 +54,25 @@ export class StatsService {
     };
   }
 
-  static getChallengeStats(saveData) {
-    const cr = saveData.challengeRecords || {};
-    const allTime = cr.allTime || {};
-    const tower = cr.tower || {};
-    const bossRecord = saveData.bossRecord || {};
+  static getChallengeStats(saveData: SaveData) {
+    const cr = saveData.challengeRecords;
+    const allTime = cr?.allTime;
+    const tower = cr?.tower;
+    const bossRecord = saveData.bossRecord;
 
     return {
-      towerHighestFloor: tower.highestFloor || 0,
-      allTimeTowerClears: allTime.towerClears || 0,
-      allTimeDungeonRuns: allTime.dungeonRuns || 0,
-      allTimeEventClears: allTime.eventClears || 0,
-      dungeonBestTiers: allTime.dungeonBestTiers || {},
-      levelBossClears: Object.keys(bossRecord.levelBossClears || {}).length,
+      towerHighestFloor: tower?.highestFloor || 0,
+      allTimeTowerClears: allTime?.towerClears || 0,
+      allTimeDungeonRuns: allTime?.dungeonRuns || 0,
+      allTimeEventClears: allTime?.eventClears || 0,
+      dungeonBestTiers: allTime?.dungeonBestTiers || {},
+      levelBossClears: Object.keys(bossRecord?.levelBossClears || {}).length,
     };
   }
 
-  static getResourceSnapshot(saveData) {
-    const r = saveData.player.resources || {};
-    const inv = saveData.inventory || {};
+  static getResourceSnapshot(saveData: SaveData) {
+    const r = saveData.player.resources;
+    const inv = saveData.inventory;
     return {
       gold: r.gold || 0,
       food: r.food || 0,

@@ -12,9 +12,11 @@ import { MOOD } from '../config/game.config.js';
 import { createRelic, enhanceRelic, createLightCone, enhanceLightCone } from '../logic/Equipment.js';
 import { isDevSeedRuntimeAllowed } from './devRuntime.js';
 
+import type { Inventory, Pet, RelicRef, RelicSlot } from '../types/game.js';
+
 const WARP_SPECIES = ['warp_jingyuan', 'warp_sparkle', 'warp_robin', 'warp_aventurine'];
 const WARP_LC = ['warp_lc_dawn', 'warp_lc_game', 'warp_lc_night', 'warp_lc_fate'];
-const WARP_RELICS = [
+const WARP_RELICS: [RelicSlot, string, number, number][] = [
   ['head', 'grand_duke', 5, 6],
   ['hand', 'grand_duke', 5, 6],
   ['body', 'grand_duke', 5, 6],
@@ -23,17 +25,17 @@ const WARP_RELICS = [
   ['rope', 'saltsato', 5, 6],
 ];
 
-function buildSkillLevels(pet, level = 3) {
-  const levels = {};
+function buildSkillLevels(pet: Pet, level = 3) {
+  const levels: Record<string, number> = {};
   for (const skillId of [...(pet.skills || []), ...(pet.ultimateSkill ? [pet.ultimateSkill] : [])]) {
     levels[skillId] = level;
   }
   return levels;
 }
 
-function equipWarp(pet, inventory, relicPlan) {
-  const equippedRelics = createEmptyEquipmentSlots();
-  const equippedRelicRefs = createEmptyEquipmentSlots();
+function equipWarp(pet: Pet, inventory: Inventory, relicPlan: typeof WARP_RELICS) {
+  const equippedRelics = createEmptyEquipmentSlots<string>();
+  const equippedRelicRefs = createEmptyEquipmentSlots<RelicRef>();
   for (const [slot, setId, stars, level] of relicPlan) {
     const relic = enhanceRelic(createRelic(slot, setId, stars), level);
     inventory.relics.push(relic);
@@ -65,8 +67,8 @@ export function createWarpLaneDevSave() {
     lightConeCores: 30,
   };
 
-  const inventory = { relics: [], lightCones: [] };
-  const pets = WARP_SPECIES.map((speciesId, i) => {
+  const inventory: Inventory = { relics: [], lightCones: [] };
+  const pets = WARP_SPECIES.map((speciesId, i): Pet => {
     const tpl = PET_TEMPLATES[speciesId];
     const pet = createPet(tpl, tpl.name, 'mythic', 'brave');
     const lcTpl = WARP_LC[i];

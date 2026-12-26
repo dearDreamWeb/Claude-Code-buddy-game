@@ -15,7 +15,7 @@ import { getTimeOfDay } from '../utils/time.js';
  * 将用户输入的代码规范化为腾讯 API 格式
  * 纯6位数字：6/9开头 → sh前缀，其余 → sz前缀
  */
-export function parseStockCode(input) {
+export function parseStockCode(input: string) {
   let code = (input || '').trim().toLowerCase();
   if (/^\d{6}$/.test(code)) {
     code = (code.startsWith('6') || code.startsWith('9')) ? `sh${code}` : `sz${code}`;
@@ -30,7 +30,7 @@ export function parseStockCode(input) {
  * @param {string} code - 规范化后的代码，如 sh600009
  * @returns {Promise<object|null>} 解析后的行情字段数组，失败返回 null
  */
-export async function fetchStock(code) {
+export async function fetchStock(code: string) {
   const url = `https://qt.gtimg.cn/q=${code}&_=${Date.now()}`;
   const res = await fetch(url);
   const buf = Buffer.from(await res.arrayBuffer());
@@ -47,14 +47,14 @@ const DOWN = chalk.green;
 const DIM  = chalk.gray;
 const LBL  = chalk.cyan;
 
-function formatTime(s) {
+function formatTime(s: string) {
   return s?.replace(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/, '$1-$2-$3 $4:$5:$6') || '—';
 }
 
 /**
  * 将行情字段数组渲染为终端字符串（buddy 风格）
  */
-export function renderStock(parts) {
+export function renderStock(parts: string[]) {
   const change = parseFloat(parts[31]);
   const isUp   = change > 0;
   const isDown = change < 0;
@@ -96,7 +96,7 @@ export function renderStock(parts) {
   lines.push(`\n ${chalk.bold('📊 盘口五档')}`);
   const volIdxs = [10, 12, 14, 16, 18, 20, 22, 24, 26, 28];
   const maxV = Math.max(...volIdxs.map(i => parseFloat(parts[i]) || 0), 1);
-  const bar = (label, price, vol, c) =>
+  const bar = (label: string, price: string, vol: string, c: typeof UP) =>
     ` ${LBL(label.padEnd(4))} ${c((price || '—').padEnd(8))} ${c('█'.repeat(Math.round((parseFloat(vol) / maxV) * 20)).padEnd(20, '░'))} ${vol || 0}`;
 
   [28, 26, 24, 22, 20].forEach((i, idx) => lines.push(bar(`卖${5 - idx}`, parts[i - 1], parts[i], DOWN)));
@@ -132,7 +132,7 @@ const TIME_GREETINGS = {
  * @param {string} petName
  * @returns {string} 渲染好的字符串
  */
-export function renderTime(petName) {
+export function renderTime(petName: string) {
   const now = new Date();
   const timeStr = now.toLocaleTimeString('zh-CN', { hour12: false });
   const dateStr = now.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
@@ -163,14 +163,14 @@ export function renderTime(petName) {
  * @param {string} expr
  * @returns {{ result: number|null, error: string|null }}
  */
-export function calculate(expr) {
+export function calculate(expr: string): { result: number | null; error: string | null } {
   const sanitized = expr.replace(/\s/g, '');
   if (!/^[\d+\-*/().%^]+$/.test(sanitized)) {
     return { result: null, error: '只支持数字和运算符 + - * / ( ) %' };
   }
   try {
-    const result = Function('"use strict"; return (' + sanitized + ')')();
-    if (!Number.isFinite(result)) return { result: null, error: '计算结果无效（如除以零）' };
+    const result: unknown = Function('"use strict"; return (' + sanitized + ')')();
+    if (typeof result !== 'number' || !Number.isFinite(result)) return { result: null, error: '计算结果无效（如除以零）' };
     return { result, error: null };
   } catch {
     return { result: null, error: '表达式格式有误' };

@@ -12,7 +12,6 @@
   "src/cli/menuUtils.js|TS2339|adb6be0e2059f837": 1,
   "src/cli/menuUtils.js|TS2339|bc3642126d87e219": 2,
   "src/cli/menuUtils.js|TS2739|b819ecb622d970f6": 1,
-  "src/utils/devProfileWarp.js|TS2345|593fa8eca79d49ea": 1,
   "tests/chain-checkpoint.test.js|TS2322|4186e251920f04d9": 1,
   "tests/chain-checkpoint.test.js|TS2322|426d991503181a45": 1,
   "tests/dungeon-menu.test.js|TS2739|0e089ee7dd245992": 1,

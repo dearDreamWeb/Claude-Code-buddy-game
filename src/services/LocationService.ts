@@ -8,6 +8,16 @@ import Table from 'cli-table3';
 import { fetchCodeLifeData, fetchCodeLifeDataWithUrl } from './CodeLifeService.js';
 import { CODELIFE_BASE_URL } from '../config/codelife.config.js';
 
+export interface LocationInfo extends Record<string, unknown> { id?: string | number }
+export interface WeatherInfo {
+  status?: string;
+  now?: { cond_txt?: string; tmp?: number | string; hum?: number | string; wind_dir?: string; wind_sc?: number | string };
+  air_now_city?: { aqi?: number | string; qlty?: string };
+  sun?: { rise?: string; set?: string };
+  rain?: { txt?: string };
+  daily_forecast?: { date?: string; cond_txt_d?: string; tmp_min?: number | string; tmp_max?: number | string; wind_sc?: number | string }[];
+}
+
 const LOCATION_FIELDS = [
   ['IP', 'ip'],
   ['国家', 'country'],
@@ -20,16 +30,16 @@ const LOCATION_FIELDS = [
 ];
 
 export async function fetchLocationInfo() {
-  return fetchCodeLifeData('location');
+  return fetchCodeLifeData<LocationInfo>('location');
 }
 
-export async function fetchWeatherInfo(cityId) {
+export async function fetchWeatherInfo(cityId: string | number) {
   const q = new URLSearchParams({ lang: 'cn', location: String(cityId), type: 'city' });
   const url = `${CODELIFE_BASE_URL}/api/getWeather?${q.toString()}`;
-  return fetchCodeLifeDataWithUrl('weather', url);
+  return fetchCodeLifeDataWithUrl<WeatherInfo>('weather', url);
 }
 
-export function renderLocationInfo(location) {
+export function renderLocationInfo(location: LocationInfo | null | undefined) {
   const table = new Table({
     colWidths: [14, 42],
     wordWrap: true,
@@ -59,7 +69,7 @@ export function renderLocationInfo(location) {
   return `${header}\n${table.toString()}`;
 }
 
-export function renderWeatherInfo(weather) {
+export function renderWeatherInfo(weather: WeatherInfo | null | undefined) {
   if (!weather || weather.status !== 'ok') {
     return chalk.dim('（天气数据异常）');
   }

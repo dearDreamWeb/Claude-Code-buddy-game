@@ -5,7 +5,11 @@
 import { COLLECTION_REWARDS, SERIES_ACHIEVEMENTS } from './collectionData.js';
 import { calcCollectionProgress } from './collectionProgress.js';
 
-export function getRewardCurrentCount(reward, progress) {
+import type { Pet, Resources, SaveData } from '../types/game.js';
+import type { CollectionReward } from './collectionData.js';
+type CollectionProgress = ReturnType<typeof calcCollectionProgress>;
+
+export function getRewardCurrentCount(reward: CollectionReward, progress: CollectionProgress) {
   switch (reward.type) {
     case 'total': return progress.total;
     case 'zodiac': return progress.zodiac;
@@ -20,7 +24,7 @@ export function getRewardCurrentCount(reward, progress) {
   }
 }
 
-export function getRewardMaxCount(reward, progress) {
+export function getRewardMaxCount(reward: CollectionReward, progress: CollectionProgress) {
   switch (reward.type) {
     case 'total': return progress.totalMax;
     case 'zodiac': return progress.zodiacMax;
@@ -35,7 +39,7 @@ export function getRewardMaxCount(reward, progress) {
   }
 }
 
-export function getClaimableRewards(pets, collectionRewards, monsterDex = {}) {
+export function getClaimableRewards(pets: readonly Pet[], collectionRewards: SaveData['collectionRewards'], monsterDex: SaveData['monsterDex'] = {}) {
   const prog = calcCollectionProgress(pets, monsterDex);
   return COLLECTION_REWARDS.filter(r => {
     if (collectionRewards[r.id]) return false;
@@ -43,20 +47,20 @@ export function getClaimableRewards(pets, collectionRewards, monsterDex = {}) {
   });
 }
 
-export function claimCollectionReward(rewardId, pets, collectionRewards, resources, monsterDex = {}) {
+export function claimCollectionReward(rewardId: string, pets: readonly Pet[], collectionRewards: SaveData['collectionRewards'], resources: Resources, monsterDex: SaveData['monsterDex'] = {}) {
   const reward = COLLECTION_REWARDS.find(r => r.id === rewardId);
-  if (!reward) return { success: false, message: '奖励不存在' };
-  if (collectionRewards[rewardId]) return { success: false, message: '该奖励已领取' };
+  if (!reward) return { success: false as const, message: '奖励不存在' };
+  if (collectionRewards[rewardId]) return { success: false as const, message: '该奖励已领取' };
 
   const prog = calcCollectionProgress(pets, monsterDex);
   const count = getRewardCurrentCount(reward, prog);
-  if (count < reward.threshold) return { success: false, message: '收藏数量不足' };
+  if (count < reward.threshold) return { success: false as const, message: '收藏数量不足' };
 
   const newResources = { ...resources };
   for (const [k, v] of Object.entries(reward.rewards)) { newResources[k] = (newResources[k] || 0) + v; }
 
   return {
-    success: true,
+    success: true as const,
     message: `领取「${reward.desc}」奖励！`,
     rewards: reward.rewards,
     newResources,
@@ -64,7 +68,7 @@ export function claimCollectionReward(rewardId, pets, collectionRewards, resourc
   };
 }
 
-export function checkAndUnlockAchievements(pets, achievements) {
+export function checkAndUnlockAchievements(pets: readonly Pet[], achievements: SaveData['achievements']) {
   const prog = calcCollectionProgress(pets);
   const newlyUnlocked = [];
   const updated = { ...achievements };
@@ -80,17 +84,17 @@ export function checkAndUnlockAchievements(pets, achievements) {
   return { updated, newlyUnlocked };
 }
 
-export function claimAchievementReward(achId, achievements, resources) {
+export function claimAchievementReward(achId: string, achievements: SaveData['achievements'], resources: Resources) {
   const ach = SERIES_ACHIEVEMENTS.find(a => a.id === achId);
-  if (!ach) return { success: false, message: '成就不存在' };
-  if (!achievements[achId]?.unlockedAt) return { success: false, message: '成就尚未达成' };
-  if (achievements[achId]?.claimed) return { success: false, message: '奖励已领取' };
+  if (!ach) return { success: false as const, message: '成就不存在' };
+  if (!achievements[achId]?.unlockedAt) return { success: false as const, message: '成就尚未达成' };
+  if (achievements[achId]?.claimed) return { success: false as const, message: '奖励已领取' };
 
   const newResources = { ...resources };
   for (const [k, v] of Object.entries(ach.reward)) { newResources[k] = (newResources[k] || 0) + v; }
 
   return {
-    success: true,
+    success: true as const,
     message: `领取成就「${ach.name}」奖励！`,
     rewards: ach.reward,
     newResources,
@@ -98,7 +102,7 @@ export function claimAchievementReward(achId, achievements, resources) {
   };
 }
 
-export function getAchievementStatus(pets, achievements) {
+export function getAchievementStatus(pets: readonly Pet[], achievements: SaveData['achievements']) {
   const prog = calcCollectionProgress(pets);
   return SERIES_ACHIEVEMENTS.map(ach => {
     const count = ach.series === 'zodiac' ? prog.zodiac : ach.series === 'cute' ? prog.cute : prog.divine;

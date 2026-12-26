@@ -9,7 +9,9 @@ import { CODELIFE_PRESETS, NEWS_PLATFORM_ORDER } from '../config/codelife.config
 import { fetchCodeLifeData, getCodeLifeLabel } from './CodeLifeService.js';
 import { t } from '../i18n/index.js';
 
-function deriveTopicTitle(row) {
+export interface NewsRow { title?: unknown; link?: unknown; index?: string | number; hotValue?: unknown }
+
+function deriveTopicTitle(row: NewsRow) {
   const title = String(row?.title || '')
     .replace(/\|/g, '｜')
     .replace(/[\r\n]+/g, ' ')
@@ -36,20 +38,20 @@ function deriveTopicTitle(row) {
   return link.length > 42 ? `${link.slice(0, 41)}${t('news.ellipsis')}` : link;
 }
 
-function truncateText(input, maxLength) {
+function truncateText(input: string, maxLength: number) {
   const chars = Array.from(String(input));
   if (chars.length <= maxLength) return input;
   return `${chars.slice(0, maxLength - 1).join('')}${t('news.ellipsis')}`;
 }
 
-function formatHotValue(input) {
+function formatHotValue(input: unknown) {
   if (input == null) return '—';
 
   const text = String(input).trim();
   return text ? text : '—';
 }
 
-export function normalizeNewsPlatform(platform) {
+export function normalizeNewsPlatform(platform: string | null | undefined) {
   if (!platform) return NEWS_PLATFORM_ORDER[0];
 
   const normalized = String(platform).trim().toLowerCase();
@@ -58,15 +60,15 @@ export function normalizeNewsPlatform(platform) {
   throw new Error(t('news.platformError', { platforms: NEWS_PLATFORM_ORDER.join(' / ') }));
 }
 
-export function getNewsPlatformLabel(platform) {
+export function getNewsPlatformLabel(platform: string) {
   return getCodeLifeLabel(platform);
 }
 
-export async function fetchNewsList(platform) {
-  return fetchCodeLifeData(normalizeNewsPlatform(platform));
+export async function fetchNewsList(platform: string) {
+  return fetchCodeLifeData<NewsRow[]>(normalizeNewsPlatform(platform));
 }
 
-export function renderNewsList(rows, title) {
+export function renderNewsList(rows: NewsRow[] | null | undefined, title: string) {
   const table = new Table({
     head: [chalk.cyan('#'), chalk.cyan(t('news.colTitle')), chalk.cyan(t('news.colHot'))],
     colWidths: [6, 48, 20],

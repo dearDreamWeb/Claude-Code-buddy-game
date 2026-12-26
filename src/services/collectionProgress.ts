@@ -5,14 +5,18 @@
 import { getAllPetTemplates } from '../config/pets.config.js';
 import { MONSTER_CODEX, MONSTER_CODEX_MAP } from './collectionData.js';
 
-const PET_TEMPLATES = getAllPetTemplates();
-const PET_SERIES = ['zodiac', 'cute', 'divine'];
+import type { MonsterDexEntry, Pet } from '../types/game.js';
 
-function countMonsterByTier(monsterDex, tier) {
+type MonsterDex = Record<string, MonsterDexEntry>;
+
+const PET_TEMPLATES = getAllPetTemplates();
+const PET_SERIES = ['zodiac', 'cute', 'divine'] as const;
+
+function countMonsterByTier(monsterDex: MonsterDex, tier: string) {
   return MONSTER_CODEX.filter(entry => entry.tier === tier && monsterDex[entry.id]?.seenAt).length;
 }
 
-export function calcCollectionProgress(pets, monsterDex = {}) {
+export function calcCollectionProgress(pets: readonly Pet[], monsterDex: MonsterDex = {}) {
   const ownedIds = new Set(pets.map(p => p.speciesId));
   const zodiacTemplates  = PET_TEMPLATES.filter(t => t.series === 'zodiac');
   const cuteTemplates    = PET_TEMPLATES.filter(t => t.series === 'cute');
@@ -43,25 +47,25 @@ export function calcCollectionProgress(pets, monsterDex = {}) {
   };
 }
 
-export function recordMonsterEncounter(monsterDex = {}, enemy, won = false, ts = Date.now()) {
+export function recordMonsterEncounter(monsterDex: MonsterDex = {}, enemy: { id: string; name: string; element: string; level?: number } | null | undefined, won = false, ts = Date.now()): MonsterDex {
   if (!enemy?.id || !MONSTER_CODEX_MAP[enemy.id]) return monsterDex || {};
-  const current = monsterDex[enemy.id] || {};
+  const current = monsterDex[enemy.id];
   return {
     ...monsterDex,
     [enemy.id]: {
       id: enemy.id, name: enemy.name, element: enemy.element,
-      seenAt: current.seenAt || ts, lastSeenAt: ts,
-      seenCount: (current.seenCount || 0) + 1,
-      defeatedCount: (current.defeatedCount || 0) + (won ? 1 : 0),
-      lastDefeatedAt: won ? ts : (current.lastDefeatedAt || 0),
-      bestLevel: Math.max(current.bestLevel || 0, enemy.level || 0),
+      seenAt: current?.seenAt || ts, lastSeenAt: ts,
+      seenCount: (current?.seenCount || 0) + 1,
+      defeatedCount: (current?.defeatedCount || 0) + (won ? 1 : 0),
+      lastDefeatedAt: won ? ts : (current?.lastDefeatedAt || 0),
+      bestLevel: Math.max(current?.bestLevel || 0, enemy.level || 0),
       source: MONSTER_CODEX_MAP[enemy.id].source,
       tier: MONSTER_CODEX_MAP[enemy.id].tier,
     },
   };
 }
 
-export function buildMonsterDexStatus(monsterDex = {}) {
+export function buildMonsterDexStatus(monsterDex: MonsterDex = {}) {
   return MONSTER_CODEX.map(entry => {
     const state = monsterDex[entry.id] || null;
     return {
@@ -75,9 +79,9 @@ export function buildMonsterDexStatus(monsterDex = {}) {
   });
 }
 
-export function buildMissingPetSuggestions(pets) {
+export function buildMissingPetSuggestions(pets: readonly Pet[]) {
   const ownedIds = new Set(pets.map(p => p.speciesId));
-  const seriesPriority = { divine: 0, zodiac: 1, cute: 2 };
+  const seriesPriority: Record<string, number> = { divine: 0, zodiac: 1, cute: 2 };
   return PET_TEMPLATES
     .filter(template => !ownedIds.has(template.id))
     .sort((a, b) => (seriesPriority[a.series] || 9) - (seriesPriority[b.series] || 9))
@@ -90,7 +94,7 @@ export function buildMissingPetSuggestions(pets) {
     });
 }
 
-export function buildMissingMonsterSuggestions(monsterDex = {}) {
+export function buildMissingMonsterSuggestions(monsterDex: MonsterDex = {}) {
   return buildMonsterDexStatus(monsterDex)
     .filter(entry => !entry.seen)
     .sort((a, b) => a.recommendedLevel - b.recommendedLevel)
@@ -98,7 +102,7 @@ export function buildMissingMonsterSuggestions(monsterDex = {}) {
     .map(entry => ({ id: entry.id, label: entry.name, gap: 1, source: entry.source, hint: entry.sourceHint }));
 }
 
-export function getSeriesProgressRows(pets) {
+export function getSeriesProgressRows(pets: readonly Pet[]) {
   const progress = calcCollectionProgress(pets || []);
   return PET_SERIES.map(series => ({
     series, name: { zodiac: '十二生肖', cute: '萌宠系列', divine: '神兽系列' }[series] || series,

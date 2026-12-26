@@ -10,16 +10,18 @@ import { normalizeSaveData } from '../models/SaveData.js';
 import { writeSaveFile } from '../utils/saveFile.js';
 import { t } from '../i18n/index.js';
 
+import type { SaveData } from '../types/game.js';
+
 export class SaveManagementService {
-  static createBackup(savePath) {
+  static createBackup(savePath: string) {
     if (!fs.existsSync(savePath)) {
-      return { success: false, message: t('svc.save.noSave') };
+      return { success: false as const, message: t('svc.save.noSave') };
     }
     ensureDataDir();
     const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
     const backupPath = path.join(getDataDir(), `save.backup-${ts}.json`);
     fs.copyFileSync(savePath, backupPath);
-    return { success: true, backupPath };
+    return { success: true as const, backupPath };
   }
 
   static listBackups() {
@@ -42,18 +44,18 @@ export class SaveManagementService {
       });
   }
 
-  static restoreBackup(backupPath, savePath) {
+  static restoreBackup(backupPath: string, savePath: string) {
     if (!fs.existsSync(backupPath)) {
-      return { success: false, message: t('svc.save.backupNotExist') };
+      return { success: false as const, message: t('svc.save.backupNotExist') };
     }
     const raw = fs.readFileSync(backupPath, 'utf-8');
     const { data } = decryptSave(raw);
     if (!data) {
-      return { success: false, message: t('svc.save.backupParseFail') };
+      return { success: false as const, message: t('svc.save.backupParseFail') };
     }
     const normalized = normalizeSaveData(data);
     if (!normalized) {
-      return { success: false, message: t('svc.save.backupInvalid') };
+      return { success: false as const, message: t('svc.save.backupInvalid') };
     }
     // 先备份当前档
     if (fs.existsSync(savePath)) {
@@ -61,34 +63,34 @@ export class SaveManagementService {
     }
     // 写入恢复的存档
     writeSaveFile(savePath, encryptSave(normalized));
-    return { success: true, saveData: normalized };
+    return { success: true as const, saveData: normalized };
   }
 
-  static exportSave(savePath) {
+  static exportSave(savePath: string) {
     if (!fs.existsSync(savePath)) {
-      return { success: false, message: t('svc.save.noSaveExport') };
+      return { success: false as const, message: t('svc.save.noSaveExport') };
     }
     const raw = fs.readFileSync(savePath, 'utf-8');
     const { data } = decryptSave(raw);
     if (!data) {
-      return { success: false, message: t('svc.save.exportParseFail') };
+      return { success: false as const, message: t('svc.save.exportParseFail') };
     }
     const exportPath = path.join(getDataDir(), 'save-export.json');
     fs.writeFileSync(exportPath, JSON.stringify(data, null, 2), 'utf-8');
-    return { success: true, exportPath };
+    return { success: true as const, exportPath };
   }
 
-  static getSaveInfo(saveData) {
+  static getSaveInfo(saveData: SaveData | null | undefined) {
     if (!saveData) return null;
-    const player = saveData.player || {};
+    const player = saveData.player;
     const pets = saveData.pets || [];
-    const created = player.createdAt ? new Date(player.createdAt).toLocaleDateString() : t('svc.save.unknown');
+    const created = player?.createdAt ? new Date(player?.createdAt).toLocaleDateString() : t('svc.save.unknown');
     return {
       version: saveData.saveVersion || '?',
-      playerName: player.name || t('svc.save.unknown'),
+      playerName: player?.name || t('svc.save.unknown'),
       createdAt: created,
       petCount: pets.length,
-      totalLoginDays: player.totalLoginDays || 0,
+      totalLoginDays: player?.totalLoginDays || 0,
     };
   }
 }

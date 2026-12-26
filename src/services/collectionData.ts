@@ -6,9 +6,19 @@ import { getAllPetTemplates, PET_TEMPLATES } from '../config/pets.config.js';
 import { ENEMY_TEMPLATES } from '../config/enemies.config.js';
 import { DAILY_BOSS_POOL, WEEKLY_BOSS_POOL, LEVEL_BOSSES } from '../config/boss.config.js';
 
+import type { Pet, ResourceAmounts } from '../types/game.js';
+
+interface MonsterEntryInput {
+  id: string; name: string; element: string; tier?: string; source?: string; description?: string;
+  requiredLevel?: number; levelRange?: readonly number[]; tags?: string[]; sourceHint?: string;
+}
+interface MonsterEntryOverrides { tier?: string; source?: string; recommendedLevel?: number; tags?: string[]; sourceHint?: string }
+export interface CollectionReward { id: string; type: string; threshold: number; rewards: ResourceAmounts; desc: string }
+interface SeriesAchievement { id: string; name: string; series: string; condition: number; desc: string; reward: ResourceAmounts }
+
 const allPetTemplates = getAllPetTemplates();
 
-export const RESOURCE_LABELS = {
+export const RESOURCE_LABELS: Record<string, string> = {
   gold: '金币', crystals: '星琼', starRailPass: '星轨通票', starRailSpecialPass: '星轨专票', food: '食物', trainingTickets: '训练券',
   evolutionStones: '进化材料', breakthroughMats: '突破材料', awakeningCores: '觉醒核心',
   skillBooks: '技能书', mythicFragments: '神话碎片', lightConeCores: '光锥核心',
@@ -17,7 +27,7 @@ export const RESOURCE_LABELS = {
   travelerGuides: '漫游指南', characterMaterials: '凝缩以太',
 };
 
-function normalizeMonsterEntry(entry, overrides = {}) {
+function normalizeMonsterEntry(entry: MonsterEntryInput, overrides: MonsterEntryOverrides = {}) {
   return {
     id: entry.id,
     name: entry.name,
@@ -44,7 +54,7 @@ export const MONSTER_CODEX = [
 
 export const MONSTER_CODEX_MAP = Object.fromEntries(MONSTER_CODEX.map(entry => [entry.id, entry]));
 
-function buildCollectionRewards() {
+function buildCollectionRewards(): CollectionReward[] {
   const totalPets = allPetTemplates.length;
   const totalMonsters = MONSTER_CODEX.length;
   const zodiacMax = allPetTemplates.filter(item => item.series === 'zodiac').length;
@@ -88,7 +98,7 @@ function buildCollectionRewards() {
 
 export const COLLECTION_REWARDS = buildCollectionRewards();
 
-export const SERIES_ACHIEVEMENTS = [
+export const SERIES_ACHIEVEMENTS: SeriesAchievement[] = [
   { id: 'zodiac_starter', name: '生肖初探', series: 'zodiac', condition: 1, desc: '收集第一只生肖宠物', reward: { gold: 300 } },
   { id: 'zodiac_half', name: '半数生肖', series: 'zodiac', condition: 6, desc: '收集 6 种不同生肖宠物', reward: { gold: 800, crystals: 1 } },
   { id: 'zodiac_master', name: '生肖大师', series: 'zodiac', condition: 12, desc: '集齐十二生肖', reward: { gold: 5000, crystals: 5, mythicFragments: 2 } },
@@ -101,27 +111,28 @@ export const SERIES_ACHIEVEMENTS = [
 ];
 
 const TITLES = [
-  { id: 'title_warp_lane', label: '限定', check: (pet) => PET_TEMPLATES[pet.speciesId]?.series === 'warp_lane' },
-  { id: 'title_mythic',     label: '神话降临',   check: (pet) => pet.rarity === 'mythic' },
-  { id: 'title_legendary',  label: '传说之宠',   check: (pet) => pet.rarity === 'legendary' },
-  { id: 'title_epic',       label: '史诗伙伴',   check: (pet) => pet.rarity === 'epic' },
-  { id: 'title_awakened',   label: '已觉醒',     check: (pet) => Boolean(pet.awakeningPassive) },
-  { id: 'title_bt3',        label: '三阶突破',   check: (pet) => (pet.breakthroughStage || 0) >= 3 },
-  { id: 'title_veteran',    label: '老伙伴',     check: (pet) => (pet.companionDays || 0) >= 30 },
-  { id: 'title_companion',  label: '忠实伙伴',   check: (pet) => (pet.companionDays || 0) >= 7 },
-  { id: 'title_warrior',    label: '百战老将',   check: (pet) => (pet.battleCount || 0) >= 100 },
-  { id: 'title_fighter',    label: '战斗达人',   check: (pet) => (pet.battleCount || 0) >= 30 },
-  { id: 'title_intimate',   label: '挚友',       check: (pet) => (pet.intimacy || 0) >= 200 },
+  { id: 'title_warp_lane', label: '限定', check: (pet: Pet) => PET_TEMPLATES[pet.speciesId]?.series === 'warp_lane' },
+  { id: 'title_mythic',     label: '神话降临',   check: (pet: Pet) => pet.rarity === 'mythic' },
+  { id: 'title_legendary',  label: '传说之宠',   check: (pet: Pet) => pet.rarity === 'legendary' },
+  { id: 'title_epic',       label: '史诗伙伴',   check: (pet: Pet) => pet.rarity === 'epic' },
+  { id: 'title_awakened',   label: '已觉醒',     check: (pet: Pet) => Boolean(pet.awakeningPassive) },
+  { id: 'title_bt3',        label: '三阶突破',   check: (pet: Pet) => (pet.breakthroughStage || 0) >= 3 },
+  { id: 'title_veteran',    label: '老伙伴',     check: (pet: Pet) => (pet.companionDays || 0) >= 30 },
+  { id: 'title_companion',  label: '忠实伙伴',   check: (pet: Pet) => (pet.companionDays || 0) >= 7 },
+  { id: 'title_warrior',    label: '百战老将',   check: (pet: Pet) => (pet.battleCount || 0) >= 100 },
+  { id: 'title_fighter',    label: '战斗达人',   check: (pet: Pet) => (pet.battleCount || 0) >= 30 },
+  { id: 'title_intimate',   label: '挚友',       check: (pet: Pet) => (pet.intimacy || 0) >= 200 },
 ];
 
-export function getPetTitles(pet) {
+export function getPetTitles(pet: Pet) {
   return TITLES.filter(t => t.check(pet)).slice(0, 3).map(t => t.label);
 }
 
-export function getPetPrimaryTitle(pet) {
+export function getPetPrimaryTitle(pet: Pet) {
   return getPetTitles(pet)[0] || null;
 }
 
-export function getCollectionSeriesName(series) {
-  return { zodiac: '十二生肖', cute: '萌宠系列', divine: '神兽系列', warp_lane: '联动角色' }[series] || series;
+export function getCollectionSeriesName(series: string) {
+  const names: Record<string, string> = { zodiac: '十二生肖', cute: '萌宠系列', divine: '神兽系列', warp_lane: '联动角色' };
+  return names[series] || series;
 }

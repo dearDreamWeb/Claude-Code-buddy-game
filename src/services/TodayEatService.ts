@@ -1,7 +1,9 @@
+import type { SaveData } from '../types/game.js';
+
 export const DEFAULT_TODAY_EAT_CHOICES = ['肯德基', '大食堂', '泡面'];
 export const MIN_TODAY_EAT_CHOICES = 2;
 
-export function normalizeTodayEatChoices(input) {
+export function normalizeTodayEatChoices(input: unknown) {
   const base = Array.isArray(input) ? input : DEFAULT_TODAY_EAT_CHOICES;
   const seen = new Set();
   const normalized = [];
@@ -16,11 +18,11 @@ export function normalizeTodayEatChoices(input) {
   return normalized.length > 0 ? normalized : [...DEFAULT_TODAY_EAT_CHOICES];
 }
 
-export function getTodayEatChoices(saveData) {
+export function getTodayEatChoices(saveData: SaveData | null | undefined) {
   return normalizeTodayEatChoices(saveData?.settings?.todayEatChoices);
 }
 
-export function setTodayEatChoices(saveData, choices) {
+export function setTodayEatChoices(saveData: SaveData, choices: unknown): SaveData {
   return {
     ...saveData,
     settings: {
@@ -30,7 +32,7 @@ export function setTodayEatChoices(saveData, choices) {
   };
 }
 
-export function addTodayEatChoice(saveData, rawName) {
+export function addTodayEatChoice(saveData: SaveData, rawName: unknown) {
   const name = String(rawName ?? '').trim().slice(0, 24);
   if (!name) return { saveData, added: false, reason: '名字不能为空' };
 
@@ -40,7 +42,7 @@ export function addTodayEatChoice(saveData, rawName) {
   return { saveData: setTodayEatChoices(saveData, [...choices, name]), added: true, name };
 }
 
-export function removeTodayEatChoice(saveData, name) {
+export function removeTodayEatChoice(saveData: SaveData, name: string) {
   const choices = getTodayEatChoices(saveData);
   if (choices.length <= MIN_TODAY_EAT_CHOICES) {
     return { saveData, removed: false, reason: `至少保留 ${MIN_TODAY_EAT_CHOICES} 个选项` };
@@ -52,7 +54,7 @@ export function removeTodayEatChoice(saveData, name) {
   };
 }
 
-export function pickTodayEat(saveData) {
+export function pickTodayEat(saveData: SaveData) {
   const choices = getTodayEatChoices(saveData);
   if (choices.length < MIN_TODAY_EAT_CHOICES) {
     return { ok: false, reason: `至少需要 ${MIN_TODAY_EAT_CHOICES} 个选项才能随机` };

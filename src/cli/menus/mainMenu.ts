@@ -41,7 +41,10 @@ import { syncTeamWithActive, getTeamPetIds } from '../../services/TeamService.js
 import { printStatusPanel, handleOfflineReward, handleExit, autoSave, resolveNextSaveData } from './mainMenuUtils.js';
 import { t, isZh, setLang } from '../../i18n/index.js';
 
-export async function runMainMenu(saveData, storage) {
+import type { SaveData } from '../../types/game.js';
+import type { LocalStorage } from '../../storage/LocalStorage.js';
+
+export async function runMainMenu(saveData: SaveData, storage: LocalStorage): Promise<void> {
   ensureMenuPrompts();
   setLang(saveData.settings?.language || 'zh');
   setPromptSaveStorage(storage);
@@ -126,7 +129,7 @@ export async function runMainMenu(saveData, storage) {
         { name: `  ${t('menu.main.exit')}`, value: 'exit' },
       ];
 
-      const { action } = await inquirer.prompt([{
+      const { action } = await inquirer.prompt<{ action: string }>([{
         type: 'main-list',
         name: 'action',
         message: chalk.bold(t('common.selectAction')),
@@ -141,7 +144,7 @@ export async function runMainMenu(saveData, storage) {
       if (action === 'version') { await showVersionMenu(); continue; }
       if (action === 'boss_mode') { await autoSave(saveData, storage); await showBossMode(); continue; }
 
-      const menuMap = {
+      const menuMap: Record<string, () => Promise<unknown>> = {
         pet:      () => showPetMenu(saveData),
         team:     () => showTeamMenu(saveData),
         petlist:  () => showPetListMenu(saveData),

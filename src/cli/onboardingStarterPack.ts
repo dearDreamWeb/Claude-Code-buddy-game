@@ -12,7 +12,9 @@ const BONUS = {
   crystals: 18,
 };
 
-export function applyOnboardingStarterPack(saveData) {
+import type { SaveData, RelicSlot } from '../types/game.js';
+
+export function applyOnboardingStarterPack(saveData: SaveData): SaveData {
   const inv = saveData.inventory;
   const first = saveData.pets[0];
   if (!first) return saveData;
@@ -37,7 +39,7 @@ export function applyOnboardingStarterPack(saveData) {
   };
 
   /** @type {[import('../types/game.js').RelicSlot, string][]} */
-  const sampleSlots = [
+  const sampleSlots: [RelicSlot, string][] = [
     ['head', 'crit_set'],
     ['hand', 'crit_set'],
     ['body', 'crit_set'],

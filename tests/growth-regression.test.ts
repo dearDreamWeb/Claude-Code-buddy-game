@@ -39,6 +39,7 @@ test('技能成长扣除资源并计算独立的有效技能效果', () => {
   assert.equal(result.newResources.skillBooks, resources.skillBooks - cost.skillBooks);
   assert.equal(result.newResources.gold, resources.gold - cost.gold);
   const effective = getEffectiveSkill(skillId, result.updatedPet);
+  assert.ok(effective);
   assert.ok(effective.damageMult > base.damageMult);
   assert.deepEqual(base.effect, originalEffect);
   assert.notEqual(effective.effect, base.effect);

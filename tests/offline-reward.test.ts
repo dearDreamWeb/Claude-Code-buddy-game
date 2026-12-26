@@ -5,6 +5,8 @@ import { autoSave, handleOfflineReward } from '../src/cli/menus/mainMenuUtils.js
 import { PET_TEMPLATES } from '../src/config/pets.config.js';
 import { createPet, createPlayer, createSaveDataFromPets } from '../src/models/SaveData.js';
 import { OfflineRewardService } from '../src/services/OfflineRewardService.js';
+import type { SaveData } from '../src/types/game.js';
+import { mockPrompt, assertPresent } from './testHelpers.js';
 
 test('离线收益在其他菜单自动保存后仍可领取，且领取后不重复发放', async () => {
   const pet = createPet(PET_TEMPLATES.rabbit, 'Rabbit', 'common', 'calm');
@@ -13,16 +15,17 @@ test('离线收益在其他菜单自动保存后仍可领取，且领取后不�
   save.lastExitTime = Date.now() - hour;
   const pending = OfflineRewardService.collectOfflineTime(save, save.lastExitTime + hour);
   assert.equal(pending.offlineRewardMillis, hour);
-  let persisted;
+  let persisted: SaveData | undefined;
   await autoSave(pending, { save: async data => { persisted = data; return true; } });
-  assert.equal(persisted.offlineRewardMillis, hour);
-  const restarted = OfflineRewardService.collectOfflineTime(persisted, persisted.lastExitTime + hour);
+  const loaded = assertPresent(persisted);
+  assert.equal(loaded.offlineRewardMillis, hour);
+  const restarted = OfflineRewardService.collectOfflineTime(loaded, loaded.lastExitTime + hour);
   assert.equal(restarted.offlineRewardMillis, hour * 2);
   const previousPrompt = inquirer.prompt;
   const previousLog = console.log;
   try {
     console.log = () => {};
-    inquirer.prompt = async () => ({});
+    inquirer.prompt = mockPrompt(async () => ({}));
     const claimed = await handleOfflineReward(restarted);
     assert.ok(claimed.player.resources.gold > save.player.resources.gold);
     assert.equal(claimed.offlineRewardMillis, 0);

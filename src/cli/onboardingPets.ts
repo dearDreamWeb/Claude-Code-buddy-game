@@ -23,17 +23,17 @@ export function pickStarterTemplates(count = 4) {
     }
   }
   while (out.length < count) {
-    out.push(pickRandom(all));
+    out.push(pickRandom(all) ?? all[0]);
   }
   return out.slice(0, count);
 }
 
 export function rollStarterRarity() {
-  const rarities = Object.keys(RARITY_RATES);
+  const rarities = Object.keys(RARITY_RATES) as (keyof typeof RARITY_RATES)[];
   const weights = rarities.map(r => RARITY_RATES[r]);
-  return weightedRandom(rarities, weights);
+  return weightedRandom(rarities, weights) ?? 'common';
 }
 
 export function rollPersonality() {
-  return pickRandom(PERSONALITIES);
+  return pickRandom(PERSONALITIES) ?? 'calm';
 }

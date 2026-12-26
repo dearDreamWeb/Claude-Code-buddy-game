@@ -7,8 +7,9 @@ import { BATTLE_EVENT_TYPES } from '../src/core/battleEventBus.js';
 import { t } from '../src/i18n/index.js';
 import { createPet } from '../src/models/SaveData.js';
 import { runTeamBattle } from '../src/services/teamBattleRunner.js';
+import type { Combatant } from '../src/types/battle.js';
 
-function player(speciesId) {
+function player(speciesId: string) {
   const template = PET_TEMPLATES[speciesId];
   const pet = createPet(template, template.name, 'common', 'calm');
   const unit = createCombatant({ ...pet, template, skills: ['basic_attack'] }, true);
@@ -16,8 +17,9 @@ function player(speciesId) {
   return unit;
 }
 
-async function checkFollowUp(team, attacker, messageKey) {
+async function checkFollowUp(team: Combatant[], attacker: Combatant, messageKey: string) {
   const crab = TIER1_ENEMIES.find(enemy => enemy.id === 'mud_crab');
+  assert.ok(crab);
   const enemies = [3, 4].map(level => createCombatant({ ...crab, level }));
   team[0].spd = 200;
 

@@ -6,7 +6,7 @@ import { ResourceService } from '../src/services/ResourceService.js';
 test('体力恢复累计不足整点的时间，重启和退出不会重复结算', () => {
   const base = 1000000;
   const interval = 3600000 / STAMINA_REGEN_PER_HOUR;
-  let save = { player: { resources: { stamina: 10 } }, lastExitTime: base };
+  let save = { player: { resources: { stamina: 10 } }, lastExitTime: base, lastStaminaRegenTime: undefined as number | undefined };
   save = ResourceService.settleStaminaRegen(save, base + interval * 0.6);
   assert.equal(save.player.resources.stamina, 10);
   assert.equal(save.lastStaminaRegenTime, base);

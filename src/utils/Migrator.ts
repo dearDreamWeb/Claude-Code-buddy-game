@@ -14,19 +14,21 @@ import {
 } from '../models/SaveData.js';
 import { buildLightConeRef, buildRelicRef, unequipLightCone, unequipRelic } from '../logic/EquipManager.js';
 
-function isPlainObject(value) {
-  return value && typeof value === 'object' && !Array.isArray(value);
+import type { Inventory, Pet, SaveData, Relic, RelicRef, RelicSlot, LightCone, LightConeRef } from '../types/game.js';
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function isRelicLike(item) {
-  return isPlainObject(item) && typeof item.id === 'string' && RELIC_SLOTS.includes(item.slot);
+function isRelicLike(item: unknown): item is Relic {
+  return isPlainObject(item) && typeof item.id === 'string' && typeof item.slot === 'string' && RELIC_SLOTS.some(slot => slot === item.slot);
 }
 
-function isLightConeLike(item) {
+function isLightConeLike(item: unknown): item is LightCone {
   return isPlainObject(item) && typeof item.id === 'string' && typeof item.templateId === 'string';
 }
 
-function dedupeById(items) {
+function dedupeById<T extends { id: string }>(items: T[]): T[] {
   const seen = new Set();
   return items.filter(item => {
     if (!item?.id || seen.has(item.id)) return false;
@@ -35,12 +37,12 @@ function dedupeById(items) {
   });
 }
 
-function uniqueMatch(items, predicate) {
+function uniqueMatch<T>(items: T[], predicate: (item: T) => boolean): T | null {
   const matches = items.filter(predicate);
   return matches.length === 1 ? matches[0] : null;
 }
 
-function findRelicByRef(relics, ref, slotHint = null) {
+function findRelicByRef(relics: Relic[], ref: RelicRef | null, slotHint: RelicSlot | null = null) {
   if (!isPlainObject(ref) || !Array.isArray(relics) || relics.length === 0) return null;
   if (typeof ref.id === 'string' && ref.id) {
     const byId = relics.find(item => item.id === ref.id);
@@ -63,7 +65,7 @@ function findRelicByRef(relics, ref, slotHint = null) {
   );
 }
 
-function findLightConeByRef(lightCones, ref) {
+function findLightConeByRef(lightCones: LightCone[], ref: LightConeRef | null) {
   if (!isPlainObject(ref) || !Array.isArray(lightCones) || lightCones.length === 0) return null;
   if (typeof ref.id === 'string' && ref.id) {
     const byId = lightCones.find(item => item.id === ref.id);
@@ -80,13 +82,13 @@ function findLightConeByRef(lightCones, ref) {
   );
 }
 
-function migratePet(pet, inventory) {
+function migratePet(pet: Pet, inventory: Inventory): Pet {
   const equippedRelics = {
-    ...createEmptyEquipmentSlots(),
+    ...createEmptyEquipmentSlots<string>(),
     ...(isPlainObject(pet.equippedRelics) ? pet.equippedRelics : {}),
   };
   const equippedRelicRefs = {
-    ...createEmptyEquipmentSlots(),
+    ...createEmptyEquipmentSlots<RelicRef>(),
     ...(isPlainObject(pet.equippedRelicRefs) ? pet.equippedRelicRefs : {}),
   };
 
@@ -111,7 +113,7 @@ function migratePet(pet, inventory) {
   };
 }
 
-function clampRelicLevels(relics) {
+function clampRelicLevels(relics: Relic[]) {
   return relics.map(r => {
     const max = getRelicMaxLevel(r.stars ?? 5);
     const level = Math.min(max, Math.max(0, Number(r.level) || 0));
@@ -119,7 +121,7 @@ function clampRelicLevels(relics) {
   });
 }
 
-function clampLightConeLevels(lightCones) {
+function clampLightConeLevels(lightCones: LightCone[]) {
   return lightCones.map(lc => {
     const raw = lc.level ?? lc.enhanceLevel ?? 1;
     const level = Math.min(PET_LC_MAX_LEVEL, Math.max(1, Number(raw) || 1));
@@ -128,7 +130,7 @@ function clampLightConeLevels(lightCones) {
   });
 }
 
-function migrateInventory(data) {
+export function migrateInventory(data: { inventory?: unknown }): Inventory {
   const existing = isPlainObject(data.inventory) ? data.inventory : {};
   const relics = clampRelicLevels(dedupeById([
     ...(Array.isArray(existing.relics) ? existing.relics.filter(isRelicLike) : []),
@@ -140,37 +142,37 @@ function migrateInventory(data) {
 }
 
 /** 同一装备只能由一名角色使用。旧档冲突优先保留主控角色，再按原宠物顺序处理。 */
-function resolveEquipmentConflicts(pets, activePetId) {
+function resolveEquipmentConflicts(pets: Pet[], activePetId: string): Pet[] {
   const ordered = [...pets].sort((a, b) => Number(b.id === activePetId) - Number(a.id === activePetId));
   const relicIds = new Set();
   const lightConeIds = new Set();
-  const updated = new Map();
+  const updated = new Map<string, Pet>();
   for (let pet of ordered) {
     for (const slot of RELIC_SLOTS) {
       const id = pet.equippedRelics[slot];
       if (!id) continue;
-      if (relicIds.has(id)) pet = unequipRelic(pet, slot).updatedPet;
+      if (relicIds.has(id)) pet = unequipRelic(pet, slot).updatedPet ?? pet;
       else relicIds.add(id);
     }
     if (pet.equippedLightCone) {
-      if (lightConeIds.has(pet.equippedLightCone)) pet = unequipLightCone(pet).updatedPet;
+      if (lightConeIds.has(pet.equippedLightCone)) pet = unequipLightCone(pet).updatedPet ?? pet;
       else lightConeIds.add(pet.equippedLightCone);
     }
     updated.set(pet.id, pet);
   }
-  return pets.map(pet => updated.get(pet.id));
+  return pets.map(pet => updated.get(pet.id) ?? pet);
 }
 
-export function migrateSave(saveData) {
+export function migrateSave(saveData: SaveData): SaveData {
   if (!saveData) return saveData;
-  const inventory = migrateInventory(saveData);
+  const inventory = saveData.inventory;
   const pets = resolveEquipmentConflicts(
     (saveData.pets || []).map(pet => migratePet(pet, inventory)),
     saveData.activePetId,
   );
   const activePetId = pets.some(pet => pet.id === saveData.activePetId)
     ? saveData.activePetId
-    : pets[0]?.id ?? null;
+    : pets[0]?.id ?? saveData.activePetId;
 
   return {
     ...saveData,

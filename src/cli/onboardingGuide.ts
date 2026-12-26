@@ -94,7 +94,9 @@ function buildStages() {
   ];
 }
 
-export async function runOnboardingGuide(saveData) {
+import type { SaveData } from '../types/game.js';
+
+export async function runOnboardingGuide(saveData: SaveData): Promise<SaveData> {
   const stages = buildStages();
   console.log(chalk.bold.cyan(`\n${t('onboarding.guide.intro1')}`));
   console.log(chalk.gray(`${t('onboarding.guide.intro2')}\n`));

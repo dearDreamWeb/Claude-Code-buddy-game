@@ -18,14 +18,29 @@ import path from 'path';
 import { createRequire } from 'module';
 
 const require = createRequire(import.meta.url);
-const pkg = require('./package.json');
+interface PublishPackage {
+  name: string;
+  version: string;
+  description: string;
+  bin?: Record<string, string>;
+  engines: Record<string, string>;
+  homepage: string;
+  repository: { type: string; url: string };
+  bugs: { url: string };
+  keywords: string[];
+  license: string;
+  dependencies: Record<string, string>;
+}
+
+const pkg: PublishPackage = require('./package.json');
 
 const DIST_DIR = 'dist';
 const OUT_FILE = path.join(DIST_DIR, 'pet-game.js');
 const TMP_FILE = path.join(DIST_DIR, '_bundle_tmp.js');
 const PUBLISH_README = 'README.md';
-const DIST_BIN = Object.keys(pkg.bin || {}).length > 0
-  ? Object.fromEntries(Object.keys(pkg.bin).map(command => [command, './pet-game.js']))
+const commandNames = Object.keys(pkg.bin ?? {});
+const DIST_BIN = commandNames.length > 0
+  ? Object.fromEntries(commandNames.map(command => [command, './pet-game.js']))
   : { [pkg.name]: './pet-game.js' };
 
 fs.mkdirSync(DIST_DIR, { recursive: true });
@@ -39,7 +54,7 @@ for (const entry of fs.readdirSync(DIST_DIR)) {
 console.log('▶ Step 1/4  Bundling with esbuild...');
 
 await build({
-  entryPoints: ['bin/pet-game.js'],
+  entryPoints: ['bin/pet-game.ts'],
   bundle: true,
   minify: true,
   platform: 'node',

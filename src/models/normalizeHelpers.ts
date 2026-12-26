@@ -13,15 +13,24 @@ import {
   TEAM_NAME_MAX_LEN,
 } from '../services/TeamService.js';
 
-export function isPlainObject(value) {
-  return value && typeof value === 'object' && !Array.isArray(value);
+import type { ChallengeRecords, CollectionViewState, MonsterDexEntry, Pet, Team } from '../types/game.js';
+
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-export function normalizeNumber(value, fallback) {
-  return Number.isFinite(value) ? value : fallback;
+export function normalizeNumber(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
-export function normalizeFortune(fortune) {
+export function normalizeNumberRecord(value: unknown): Record<string, number> {
+  if (!isPlainObject(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter(
+    (entry): entry is [string, number] => typeof entry[1] === 'number' && Number.isFinite(entry[1]),
+  ));
+}
+
+export function normalizeFortune(fortune: unknown) {
   if (!isPlainObject(fortune)) return null;
   if (typeof fortune.periodKey !== 'string' || !fortune.periodKey) return null;
   return {
@@ -31,9 +40,11 @@ export function normalizeFortune(fortune) {
   };
 }
 
-export function normalizeChallengeRecords(challengeRecords) {
+export function normalizeChallengeRecords(challengeRecords: unknown): ChallengeRecords {
   const base = createChallengeRecords();
   if (!isPlainObject(challengeRecords)) return base;
+  const weekly = isPlainObject(challengeRecords.weekly) ? challengeRecords.weekly : {};
+  const allTime = isPlainObject(challengeRecords.allTime) ? challengeRecords.allTime : {};
 
   return {
     ...base,
@@ -46,7 +57,7 @@ export function normalizeChallengeRecords(challengeRecords) {
       ...(isPlainObject(challengeRecords.weekly) ? challengeRecords.weekly : {}),
       dungeonBestTiers: {
         ...base.weekly.dungeonBestTiers,
-        ...(isPlainObject(challengeRecords.weekly?.dungeonBestTiers) ? challengeRecords.weekly.dungeonBestTiers : {}),
+        ...normalizeNumberRecord(weekly.dungeonBestTiers),
       },
     },
     allTime: {
@@ -54,7 +65,7 @@ export function normalizeChallengeRecords(challengeRecords) {
       ...(isPlainObject(challengeRecords.allTime) ? challengeRecords.allTime : {}),
       dungeonBestTiers: {
         ...base.allTime.dungeonBestTiers,
-        ...(isPlainObject(challengeRecords.allTime?.dungeonBestTiers) ? challengeRecords.allTime.dungeonBestTiers : {}),
+        ...normalizeNumberRecord(allTime.dungeonBestTiers),
       },
     },
     tower: {
@@ -68,37 +79,37 @@ export function normalizeChallengeRecords(challengeRecords) {
   };
 }
 
-export function normalizeMailbox(mailbox) {
+export function normalizeMailbox(mailbox: unknown) {
   return {
-    claimed: isPlainObject(mailbox?.claimed) ? mailbox.claimed : {},
+    claimed: isPlainObject(mailbox) ? normalizeNumberRecord(mailbox.claimed) : {},
   };
 }
 
-export function normalizeMonsterDex(monsterDex) {
+export function normalizeMonsterDex(monsterDex: unknown): Record<string, MonsterDexEntry> {
   if (!isPlainObject(monsterDex)) return {};
   return Object.fromEntries(
     Object.entries(monsterDex)
       .filter(([key]) => typeof key === 'string' && key)
-      .map(([key, value]) => [
-        key,
-        {
+      .map(([key, raw]) => {
+        const value = isPlainObject(raw) ? raw : {};
+        return [key, {
           id: key,
-          name: typeof value?.name === 'string' ? value.name : key,
-          element: typeof value?.element === 'string' ? value.element : 'neutral',
-          seenAt: normalizeNumber(value?.seenAt, 0),
-          lastSeenAt: normalizeNumber(value?.lastSeenAt, 0),
-          seenCount: normalizeNumber(value?.seenCount, 0),
-          defeatedCount: normalizeNumber(value?.defeatedCount, 0),
-          lastDefeatedAt: normalizeNumber(value?.lastDefeatedAt, 0),
-          bestLevel: normalizeNumber(value?.bestLevel, 0),
-          source: typeof value?.source === 'string' ? value.source : '未知来源',
-          tier: typeof value?.tier === 'string' ? value.tier : 'normal',
-        },
-      ])
+          name: typeof value.name === 'string' ? value.name : key,
+          element: typeof value.element === 'string' ? value.element : 'neutral',
+          seenAt: normalizeNumber(value.seenAt, 0),
+          lastSeenAt: normalizeNumber(value.lastSeenAt, 0),
+          seenCount: normalizeNumber(value.seenCount, 0),
+          defeatedCount: normalizeNumber(value.defeatedCount, 0),
+          lastDefeatedAt: normalizeNumber(value.lastDefeatedAt, 0),
+          bestLevel: normalizeNumber(value.bestLevel, 0),
+          source: typeof value.source === 'string' ? value.source : '未知来源',
+          tier: typeof value.tier === 'string' ? value.tier : 'normal',
+        }];
+      })
   );
 }
 
-export function normalizeCollectionViewState(viewState) {
+export function normalizeCollectionViewState(viewState: unknown): CollectionViewState {
   return {
     ...createCollectionViewState(),
     ...(isPlainObject(viewState) ? viewState : {}),
@@ -108,14 +119,14 @@ export function normalizeCollectionViewState(viewState) {
 /**
  * 规范化编队数据，旧档自动生成默认编队
  */
-export function normalizeTeam(team, pets, activePetId) {
+export function normalizeTeam(team: unknown, pets: Pet[], activePetId: string): Team {
   if (!isPlainObject(team) || !Array.isArray(team.slots)) {
     return createDefaultTeam(pets, activePetId);
   }
 
   // 确保 slots 长度为 TEAM_SIZE，过滤无效 id
   const petIds = new Set(pets.map(p => p.id));
-  const slots = team.slots
+  const slots: (string | null)[] = team.slots
     .slice(0, TEAM_SIZE)
     .map(id => (typeof id === 'string' && petIds.has(id)) ? id : null);
   while (slots.length < TEAM_SIZE) slots.push(null);

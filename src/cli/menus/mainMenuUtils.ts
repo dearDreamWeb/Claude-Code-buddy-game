@@ -22,7 +22,10 @@ import { isMainMenuSignal, getMainMenuPayload, consumeLastPromptSavedData } from
 import { t } from '../../i18n/index.js';
 import { getDisplayUnitName } from '../../i18n/displayUnits.js';
 
-export function printStatusPanel(saveData, pet, level, currentExp, neededExp, progress, summary) {
+import type { SaveData, Pet } from '../../types/game.js';
+import type { StorageAdapter } from '../../storage/StorageAdapter.js';
+
+export function printStatusPanel(saveData: SaveData, pet: Pet, level: number, currentExp: number, neededExp: number, progress: number, summary: { consecutiveDays: number }) {
   const r = saveData.player.resources;
   const expBar = makeProgressBar(progress, 18);
   const staminaPct = Math.min(1, (r.stamina || 0) / 240);
@@ -50,7 +53,7 @@ export function printStatusPanel(saveData, pet, level, currentExp, neededExp, pr
   console.log(boxen(left, { title: t('status.title'), titleAlignment: 'center', padding: { top: 0, bottom: 0, left: 2, right: 2 }, borderColor, borderStyle: 'round' }));
 }
 
-export async function handleOfflineReward(saveData) {
+export async function handleOfflineReward(saveData: SaveData): Promise<SaveData> {
   const pet = saveData.pets.find(p => p.id === saveData.activePetId);
   if (!pet) return saveData;
 
@@ -104,7 +107,7 @@ export async function handleOfflineReward(saveData) {
   };
 }
 
-export async function handleExit(saveData, storage) {
+export async function handleExit(saveData: SaveData, storage: Pick<StorageAdapter, 'save'>) {
   const exitTime = now();
   const finalData = { ...ResourceService.settleStaminaRegen(saveData, exitTime), lastExitTime: exitTime, offlineRewardPending: true };
   if (!await storage.save(finalData)) {
@@ -115,17 +118,18 @@ export async function handleExit(saveData, storage) {
   return true;
 }
 
-export async function autoSave(saveData, storage) {
+export async function autoSave(saveData: unknown, storage: Pick<StorageAdapter, 'save'>) {
   const normalized = normalizeSaveData(saveData);
   if (!normalized) { console.error(t('common.autoSaveSkip')); return; }
   await storage.save({ ...normalized, lastExitTime: now() });
 }
 
-function tryMergePartialSave(currentSaveData, partial) {
+function tryMergePartialSave(currentSaveData: SaveData, partial: unknown) {
   if (!partial || typeof partial !== 'object') return null;
-  if (partial.saveVersion != null && partial.saveVersion !== SAVE_VERSION) return null;
-  const merged = { ...currentSaveData, ...partial };
-  merged.player = mergePlayerProgressionSnapshots(currentSaveData?.player, partial.player);
+  const snapshot = partial as Partial<SaveData>;
+  if (snapshot.saveVersion != null && snapshot.saveVersion !== SAVE_VERSION) return null;
+  const merged = { ...currentSaveData, ...snapshot };
+  merged.player = { ...currentSaveData.player, ...mergePlayerProgressionSnapshots(currentSaveData.player, snapshot.player) };
   if (!Array.isArray(merged.pets) || merged.pets.length === 0) {
     merged.pets = currentSaveData.pets;
   }
@@ -135,7 +139,7 @@ function tryMergePartialSave(currentSaveData, partial) {
   return merged;
 }
 
-export async function resolveNextSaveData(nextSaveData, currentSaveData, storage) {
+export async function resolveNextSaveData(nextSaveData: unknown, currentSaveData: SaveData, storage: Pick<StorageAdapter, 'save'>): Promise<SaveData> {
   if (isMainMenuSignal(nextSaveData)) {
     const fromPrompt = consumeLastPromptSavedData();
     const payload = getMainMenuPayload(nextSaveData);
@@ -153,7 +157,7 @@ export async function resolveNextSaveData(nextSaveData, currentSaveData, storage
   if (!nextSaveData || typeof nextSaveData !== 'object') {
     return normalizeSaveData(currentSaveData) || currentSaveData;
   }
-  if (nextSaveData.saveVersion != null && nextSaveData.saveVersion !== SAVE_VERSION) {
+  if ('saveVersion' in nextSaveData && nextSaveData.saveVersion != null && nextSaveData.saveVersion !== SAVE_VERSION) {
     return normalizeSaveData(currentSaveData) || currentSaveData;
   }
   const merged = tryMergePartialSave(currentSaveData, nextSaveData);

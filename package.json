@@ -13,15 +13,15 @@
     "README.md"
   ],
   "scripts": {
-    "start": "tsx bin/pet-game.js",
-    "debug": "tsx --inspect bin/pet-game.js",
-    "test": "tsx --test",
-    "lint": "eslint src bin tests scripts build.js eslint.config.js",
+    "start": "tsx bin/pet-game.ts",
+    "debug": "tsx --inspect bin/pet-game.ts",
+    "test": "tsx scripts/run-tests.ts",
+    "lint": "eslint src bin tests scripts build.ts eslint.config.js",
     "typecheck": "tsc -p tsconfig.json",
-    "checkjs": "node scripts/check-js.mjs",
-    "checkjs:report": "tsc -p tsconfig.checkjs.json",
-    "check": "npm run lint && npm run typecheck && npm run checkjs && npm test",
-    "build": "npm run lint && npm run typecheck && npm run checkjs && node build.js",
+    "checkjs": "npm run typecheck",
+    "checkjs:report": "npm run typecheck",
+    "check": "npm run lint && npm run typecheck && npm test",
+    "build": "npm run lint && npm run typecheck && tsx build.ts",
     "prepublishOnly": "npm run build"
   },
   "engines": {

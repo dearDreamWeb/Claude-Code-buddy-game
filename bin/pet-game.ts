@@ -18,6 +18,7 @@ import { createWarpLaneDevSave } from '../src/utils/devProfileWarp.js';
 import { CatchupService } from '../src/services/CatchupService.js';
 import { isDevSeedRuntimeAllowed } from '../src/utils/devRuntime.js';
 import { setLang, t } from '../src/i18n/index.js';
+import type { SaveData } from '../src/types/game.js';
 
 const pkg = loadPackageJson();
 const DEV_PROFILE_ENV = 'WANGMIAO_DEV_PROFILE';
@@ -78,15 +79,15 @@ program
 
 await program.parseAsync();
 
-async function startGame(options = {}) {
+async function startGame(options: { debug?: boolean } = {}) {
   const storage = new LocalStorage(getSavePath(getActiveSaveProfileName()));
   const usingDevProfile = isLocalDevWarpProfile();
 
-  let saveData;
+  let saveData: SaveData | null;
   try {
     saveData = await storage.load();
   } catch (err) {
-    console.error(chalk.red(`存档读取失败：${err.message}`));
+    console.error(chalk.red(`存档读取失败：${err instanceof Error ? err.message : String(err)}`));
     console.error(`已停止启动以保护存档：${storage.getPath()}`);
     process.exitCode = 1;
     return;
@@ -117,7 +118,8 @@ async function startGame(options = {}) {
     setLang(saveData.settings?.language || 'zh');
     console.clear();
     printBanner();
-    const pet = saveData.pets?.find(p => p.id === saveData.activePetId);
+    const activePetId = saveData.activePetId;
+    const pet = saveData.pets?.find(p => p.id === activePetId);
     if (pet) {
       console.log(chalk.cyan(t('player.welcomeBack', { name: saveData.player.name })));
       console.log(chalk.white(t('player.waitingPet', { name: pet.name })));

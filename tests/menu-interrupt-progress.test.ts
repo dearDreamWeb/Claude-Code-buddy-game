@@ -8,6 +8,8 @@ import { runWarpPoolFlow } from '../src/cli/menus/warpMenuPool.js';
 import { runWarpExchangeFlow } from '../src/cli/menus/warpMenuExchange.js';
 import { showUtilityMenu } from '../src/cli/menus/utilityMenu.js';
 import { MAIN_MENU_SIGNAL, consumeLastPromptSavedData, persistPromptSaveContext, setPromptSaveStorage } from '../src/cli/menuUtils.js';
+import type { SaveData } from '../src/types/game.js';
+import { mockPrompt, assertPresent } from './testHelpers.js';
 
 function makeSave() {
   const pet = createPet(PET_TEMPLATES.rabbit, 'Rabbit', 'common', 'calm');
@@ -17,24 +19,24 @@ function makeSave() {
   return save;
 }
 
-async function simulateMenu(play, choices) {
+async function simulateMenu<T>(play: () => Promise<T>, choices: (string | number)[]) {
   const oldPrompt = inquirer.prompt;
   const oldLog = console.log;
-  let saved;
+  let saved: SaveData | undefined;
   setPromptSaveStorage({ save: async data => { saved = data; return true; } });
   try {
     console.log = () => {};
-    inquirer.prompt = async ([question]) => {
+    inquirer.prompt = mockPrompt(async ([question]) => {
       if (!choices.length) throw new Error('Unexpected prompt');
       const value = choices.shift();
       if (question.name === '_' || value === MAIN_MENU_SIGNAL) {
         assert.equal(await persistPromptSaveContext(), true);
       }
       return { [question.name]: value };
-    };
+    });
     const result = await play();
     assert.equal(choices.length, 0);
-    return { saved, result };
+    return { saved: assertPresent(saved), result };
   } finally {
     setPromptSaveStorage(null);
     consumeLastPromptSavedData();
@@ -61,5 +63,5 @@ test('在工具菜单添加食物选项后直接返回主菜单会保留修改',
     () => showUtilityMenu(save), ['eat', 'add', 'QA Meal', MAIN_MENU_SIGNAL],
   );
   assert.equal(result, MAIN_MENU_SIGNAL);
-  assert.ok(saved.settings.todayEatChoices.includes('QA Meal'));
+  assert.ok(saved.settings.todayEatChoices?.includes('QA Meal'));
 });

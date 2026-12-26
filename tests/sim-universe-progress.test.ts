@@ -11,6 +11,7 @@ import { showSimUniverseMenu } from '../src/cli/menus/simulatedUniverse/mainEntr
 import { generatePlanarOrnament } from '../src/services/simulatedUniverse/RewardService.js';
 import { countBlessingsByPath, getRandomBlessing } from '../src/services/simulatedUniverse/BlessingService.js';
 import { isMainMenuSignal } from '../src/cli/menuUtils.js';
+import { mockPrompt, immediateTimeout } from './testHelpers.js';
 
 test('模拟宇宙命途专属祝福保留命途并计入回响进度', () => {
   const blessing = getRandomBlessing('path_normal', 'hunt');
@@ -34,15 +35,15 @@ test('模拟宇宙普通节点和首领战失败时停止探索，不把失败�
   const oldRandom = Math.random;
   try {
     console.log = () => {};
-    globalThis.setTimeout = callback => queueMicrotask(callback);
+    globalThis.setTimeout = immediateTimeout;
     Math.random = () => 0.99;
-    inquirer.prompt = async ([q]) => {
+    inquirer.prompt = mockPrompt(async ([q]) => {
       if (q.name === 'action') {
         assert.ok(q.choices.some(c => c.value === 'enter'), '战败后应立即结束');
         return { action: 'enter' };
       }
       return { [q.name]: '' };
-    };
+    });
     for (const bossOnly of [false, true]) {
       const run = createRun('abundance', {}, { difficultyId: 'IV' });
       if (bossOnly) {
@@ -71,14 +72,16 @@ test('模拟宇宙节点金币、经验、积分和饰品记录并在通关时�
   assert.equal(run.gold, 370);
   assert.equal(run.totalSuPoints, 50);
   for (const world of run.nodeMap.worlds) for (const node of world.nodes) node.completed = true;
+  assert.ok(save.simUniverseState);
   save.simUniverseState.activeRun = run;
   const oldPrompt = inquirer.prompt;
   const oldLog = console.log;
   try {
     console.log = () => {};
-    inquirer.prompt = async ([q]) => ({ [q.name]: q.name === 'action' ? 'continue' : '' });
+    inquirer.prompt = mockPrompt(async ([q]) => ({ [q.name]: q.name === 'action' ? 'continue' : '' }));
     const result = await showSimUniverseMenu(save);
     assert.ok(!isMainMenuSignal(result));
+    assert.ok(result.simUniverseState);
     assert.equal(result.simUniverseState.activeRun, null);
     assert.equal(result.simUniverseState.weeklyScore, 550);
     assert.equal(result.simUniverseState.bestBossCleared, true);

@@ -6,19 +6,21 @@ import { createPlayer, createPet, createSaveDataFromPets, normalizeSaveData } fr
 import { handleChainBattle } from '../src/cli/menus/battleMenuChain.js';
 import { consumeLastPromptSavedData, setPromptSaveStorage, isMainMenuSignal } from '../src/cli/menuUtils.js';
 import { BATTLE_STAMINA_COST } from '../src/config/game.config.js';
+import type { SaveData } from '../src/types/game.js';
+import { mockPrompt, immediateTimeout, assertPresent } from './testHelpers.js';
 
 test('编队连战每场结算后保存，最终资源与每日战斗次数一致', async () => {
   const pets = ['rabbit', 'rat'].map(id => createPet(PET_TEMPLATES[id], id, 'rare', 'calm'));
   const save = createSaveDataFromPets(createPlayer('Test'), pets);
-  const snapshots = [];
+  const snapshots: SaveData[] = [];
   const oldPrompt = inquirer.prompt;
   const oldLog = console.log;
   const oldTimeout = globalThis.setTimeout;
   try {
     console.log = () => {};
-    globalThis.setTimeout = callback => queueMicrotask(callback);
+    globalThis.setTimeout = immediateTimeout;
     setPromptSaveStorage({ save: async data => { snapshots.push(structuredClone(data)); return true; } });
-    inquirer.prompt = async ([q]) => ({ [q.name]: q.name === 'chainType' ? 'wild' : q.name === 'chainMode' ? 3 : '' });
+    inquirer.prompt = mockPrompt(async ([q]) => ({ [q.name]: q.name === 'chainType' ? 'wild' : q.name === 'chainMode' ? 3 : '' }));
     const result = await handleChainBattle(save, pets[0], 1);
     assert.equal(snapshots.length, 3);
     for (let i = 0; i < snapshots.length; i++) {
@@ -28,7 +30,7 @@ test('编队连战每场结算后保存，最终资源与每日战斗次数一�
     assert.ok(!isMainMenuSignal(result));
     assert.equal(result.daily.battleCount, 3);
     assert.equal(result.player.playerTotalExp, snapshots[2].player.playerTotalExp);
-    assert.deepEqual(normalizeSaveData(result).player.resources, snapshots[2].player.resources);
+    assert.deepEqual(assertPresent(normalizeSaveData(result)).player.resources, snapshots[2].player.resources);
   } finally {
     setPromptSaveStorage(null);
     consumeLastPromptSavedData();

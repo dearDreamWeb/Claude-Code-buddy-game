@@ -382,83 +382,83 @@ wm reset        # Reset save and start over
 ```text
 Claude-Code-buddy-game/
 ├── bin/
-│   └── pet-game.js                # CLI entry (commander)
+│   └── pet-game.ts                # CLI entry (commander)
 ├── src/
 │   ├── cli/
-│   │   ├── display.js             # Terminal rendering & status display
-│   │   ├── battleLog.js           # Battle log highlighting
+│   │   ├── display.ts             # Terminal rendering & status display
+│   │   ├── battleLog.ts           # Battle log highlighting
 │   │   └── menus/                 # Main / pet / battle / Boss / shop / bag / dungeon / endgame, etc.
 │   ├── config/
-│   │   ├── game.config.js         # Global numbers, resources, battle costs
-│   │   ├── skills.config.js       # Skill master table
+│   │   ├── game.config.ts         # Global numbers, resources, battle costs
+│   │   ├── skills.config.ts       # Skill master table
 │   │   ├── skills/                # Per-family skill configs
-│   │   ├── pets.config.js         # Pet template index
+│   │   ├── pets.config.ts         # Pet template index
 │   │   ├── pets/                  # Zodiac / cute / divine pet tables
-│   │   ├── enemies.config.js      # Wild enemy template index
+│   │   ├── enemies.config.ts      # Wild enemy template index
 │   │   ├── enemies/               # Tiered enemies & battle extensions
-│   │   ├── boss.config.js         # Boss pool
+│   │   ├── boss.config.ts         # Boss pool
 │   │   ├── endgame/               # Endgame modes & environments
-│   │   ├── ShopConfig.js          # Shop shelves & prices
-│   │   ├── unitLinkageRegistry.js # Unit linkage registry
-│   │   ├── characterTemplates.js  # Character templates
-│   │   ├── summonTemplates.js     # Summon templates
+│   │   ├── ShopConfig.ts          # Shop shelves & prices
+│   │   ├── unitLinkageRegistry.ts # Unit linkage registry
+│   │   ├── characterTemplates.ts  # Character templates
+│   │   ├── summonTemplates.ts     # Summon templates
 │   │   ├── skillScripts/          # Skill script registry
 │   │   └── changelog.json         # Release changelog
 │   ├── core/
-│   │   ├── battle.js              # Battle engine entry
-│   │   ├── battleEnvironment.js   # Battle environment effects
-│   │   ├── battleModifiers.js     # buff / debuff / DOT / control
-│   │   ├── battle*.js             # Timeline, toughness, ult, summons, etc.
-│   │   ├── stats.js               # Stat calculation
-│   │   ├── evolution.js           # Evolution logic
-│   │   └── experience.js          # XP curves
+│   │   ├── battle.ts              # Battle engine entry
+│   │   ├── battleEnvironment.ts   # Battle environment effects
+│   │   ├── battleModifiers.ts     # buff / debuff / DOT / control
+│   │   ├── battle*.ts             # Timeline, toughness, ult, summons, etc.
+│   │   ├── stats.ts               # Stat calculation
+│   │   ├── evolution.ts           # Evolution logic
+│   │   └── experience.ts          # XP curves
 │   ├── i18n/                      # zh / en copy
 │   ├── logic/
-│   │   ├── Equipment.js           # Relics / light cones define, roll, upgrade
-│   │   └── EquipManager.js        # Equip, sets, gear stat aggregation
+│   │   ├── Equipment.ts           # Relics / light cones define, roll, upgrade
+│   │   └── EquipManager.ts        # Equip, sets, gear stat aggregation
 │   ├── models/
-│   │   ├── SaveData.js            # Save schema creation
-│   │   └── SaveDataNormalizer.js  # Save normalization
+│   │   ├── SaveData.ts            # Save schema creation
+│   │   └── SaveDataNormalizer.ts  # Save normalization
 │   ├── services/
-│   │   ├── BattleService.js
-│   │   ├── BattleSettlement.js
-│   │   ├── ChainBattleService.js
-│   │   ├── TeamBattleService.js   # Squad battle orchestration
-│   │   ├── TeamBattleSettlement.js
-│   │   ├── teamBattleRunner.js
-│   │   ├── endgameBattleService.js
-│   │   ├── endgameStateService.js
-│   │   ├── endgameSquad.js
-│   │   ├── showcasePageService.js # Linkage showcase page
-│   │   ├── BossService.js
-│   │   ├── BondService.js
-│   │   ├── BuildAnalysisService.js # Build analysis
-│   │   ├── ChallengeService.js    # Cycle challenge / infinite tower / event dungeons
-│   │   ├── CollectionService.js   # Pet / monster codex, collection rewards, series achievements
-│   │   ├── DungeonService.js
-│   │   ├── DivinePetService.js    # Divine pet contract & recruit
-│   │   ├── FortuneService.js
-│   │   ├── LightConeForgeService.js
-│   │   ├── LoadoutService.js      # Gear loadouts
-│   │   ├── RedeemService.js
-│   │   ├── RelicService.js
-│   │   ├── ResourceService.js
-│   │   ├── ShopService.js
-│   │   ├── SkillGrowthService.js  # Skill level / mastery
+│   │   ├── BattleService.ts
+│   │   ├── BattleSettlement.ts
+│   │   ├── ChainBattleService.ts
+│   │   ├── TeamBattleService.ts   # Squad battle orchestration
+│   │   ├── TeamBattleSettlement.ts
+│   │   ├── teamBattleRunner.ts
+│   │   ├── endgameBattleService.ts
+│   │   ├── endgameStateService.ts
+│   │   ├── endgameSquad.ts
+│   │   ├── showcasePageService.ts # Linkage showcase page
+│   │   ├── BossService.ts
+│   │   ├── BondService.ts
+│   │   ├── BuildAnalysisService.ts # Build analysis
+│   │   ├── ChallengeService.ts    # Cycle challenge / infinite tower / event dungeons
+│   │   ├── CollectionService.ts   # Pet / monster codex, collection rewards, series achievements
+│   │   ├── DungeonService.ts
+│   │   ├── DivinePetService.ts    # Divine pet contract & recruit
+│   │   ├── FortuneService.ts
+│   │   ├── LightConeForgeService.ts
+│   │   ├── LoadoutService.ts      # Gear loadouts
+│   │   ├── RedeemService.ts
+│   │   ├── RelicService.ts
+│   │   ├── ResourceService.ts
+│   │   ├── ShopService.ts
+│   │   ├── SkillGrowthService.ts  # Skill level / mastery
 │   │   └── Utility / News / Location services
 │   ├── storage/
-│   │   ├── StorageAdapter.js
-│   │   └── LocalStorage.js
+│   │   ├── StorageAdapter.ts
+│   │   └── LocalStorage.ts
 │   ├── ui/
-│   │   └── EquipmentMenu.js       # Equipment management UI
+│   │   └── EquipmentMenu.ts       # Equipment management UI
 │   └── utils/
-│       ├── Migrator.js            # Legacy save migration
-│       ├── package.js             # Runtime package info
-│       ├── path.js
-│       ├── random.js
-│       └── time.js
+│       ├── Migrator.ts            # Legacy save migration
+│       ├── package.ts             # Runtime package info
+│       ├── path.ts
+│       ├── random.ts
+│       └── time.ts
 ├── images/                        # README preview images
-├── build.js
+├── build.ts
 ├── LICENSE
 └── dist/                          # Build output
 ```

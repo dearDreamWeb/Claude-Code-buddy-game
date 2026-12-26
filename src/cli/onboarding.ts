@@ -22,7 +22,7 @@ export async function runOnboarding() {
   printBanner();
 
   // ── 语言选择（在输入名字之前） ──
-  const { lang } = await inquirer.prompt([{
+  const { lang } = await inquirer.prompt<{ lang: import('../types/game.js').Language }>([{
     type: 'list',
     name: 'lang',
     message: t('onboarding.selectLang'),
@@ -39,7 +39,7 @@ export async function runOnboarding() {
   console.log(chalk.gray(`\n${t('onboarding.localSave')}\n`));
   printDivider();
 
-  const { playerName } = await inquirer.prompt([{
+  const { playerName } = await inquirer.prompt<{ playerName: string }>([{
     type: 'input',
     name: 'playerName',
     message: t('onboarding.enterName'),
@@ -92,6 +92,6 @@ export async function runOnboarding() {
   return runOnboardingGuide(saveData);
 }
 
-function sleep(ms) {
+function sleep(ms: number) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }

@@ -16,10 +16,11 @@ import {
 import { mergeWarpState } from '../services/warpService.js';
 import { calcPetLevelFromExp } from '../config/starRailLeveling.js';
 import { syncPlayerLevelFromTotalExpField } from '../services/PlayerProgressionService.js';
-import { migrateSave } from '../utils/Migrator.js';
+import { migrateSave, migrateInventory } from '../utils/Migrator.js';
 import {
   isPlainObject as isLegacyPlainObject,
   normalizeNumber,
+  normalizeNumberRecord,
   normalizeFortune,
   normalizeChallengeRecords,
   normalizeMailbox,
@@ -30,7 +31,8 @@ import {
 import { migrateElement } from '../core/elementRegistry.js';
 import { PET_TEMPLATES } from '../config/pets.config.js';
 import { getPathForSpecies, PATH_META } from '../config/paths.config.js';
-import type { DailyData, EndgameState, GameSettings, LightConeRef, Pet, Player, RelicRef, RelicSlot, Resources, SaveData, Talent } from '../types/game.js';
+import type { DailyData, EndgameState, GameSettings, LightConeRef, Pet, Player, RelicRef, RelicSlot, Resources, SaveData, SimUniverseState, Talent } from '../types/game.js';
+import type { SuRun } from '../types/simUniverse.js';
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return Boolean(isLegacyPlainObject(value));
@@ -102,6 +104,38 @@ function normalizeUnlocks(value: unknown): Record<string, boolean> {
   return isPlainObject(value)
     ? Object.fromEntries(Object.entries(value).map(([key, unlocked]) => [key, Boolean(unlocked)]))
     : {};
+}
+
+function normalizeAchievements(value: unknown): SaveData['achievements'] {
+  const result: SaveData['achievements'] = {};
+  if (!isPlainObject(value)) return result;
+  for (const [id, state] of Object.entries(value)) {
+    if (!isPlainObject(state)) continue;
+    result[id] = { unlockedAt: normalizeNumber(state.unlockedAt, 0), claimed: Boolean(state.claimed) };
+  }
+  return result;
+}
+
+function normalizeSimUniverseState(value: unknown): SimUniverseState | null {
+  if (!isPlainObject(value)) return null;
+  const run = value.activeRun;
+  // Persisted run snapshots predate the TypeScript contract. Keep their existing data
+  // when the essential exploration structure is present.
+  const activeRun = isPlainObject(run) && typeof run.chosenPath === 'string'
+    && Array.isArray(run.blessings) && Array.isArray(run.curios)
+    && isPlainObject(run.nodeMap) && Array.isArray(run.nodeMap.worlds)
+    ? run as unknown as SuRun
+    : null;
+  return {
+    ...value,
+    periodKey: typeof value.periodKey === 'string' ? value.periodKey : '',
+    weeklyScore: normalizeNumber(value.weeklyScore, 0),
+    claimedMilestones: Array.isArray(value.claimedMilestones) ? value.claimedMilestones.filter((index): index is number => Number.isInteger(index)) : [],
+    totalRuns: normalizeNumber(value.totalRuns, 0),
+    bestWorldReached: normalizeNumber(value.bestWorldReached, 0),
+    bestBossCleared: Boolean(value.bestBossCleared),
+    activeRun,
+  };
 }
 
 function normalizeItemRef(value: unknown): RelicRef & LightConeRef | null {
@@ -261,13 +295,14 @@ export function normalizeSaveData(data: unknown): SaveData | null {
 
   const lastExitTime = normalizeNumber(data.lastExitTime, now());
 
-  const base = {
+  const base: SaveData = {
     ...data,
     saveVersion: SAVE_VERSION,
     player,
     playerName: player.name,
     pets,
     activePetId,
+    inventory: migrateInventory(data),
     daily: normalizeDaily(data.daily),
     bossRecord: isPlainObject(data.bossRecord) ? {
       dailyBoss: isPlainObject(data.bossRecord.dailyBoss)
@@ -276,21 +311,21 @@ export function normalizeSaveData(data: unknown): SaveData | null {
       weeklyBoss: isPlainObject(data.bossRecord.weeklyBoss)
         ? { ...createBossRecord().weeklyBoss, ...data.bossRecord.weeklyBoss }
         : createBossRecord().weeklyBoss,
-      levelBossClears: isPlainObject(data.bossRecord.levelBossClears) ? data.bossRecord.levelBossClears : {},
+      levelBossClears: normalizeNumberRecord(data.bossRecord.levelBossClears),
     } : createBossRecord(),
     settings: normalizeSettings(data.settings),
     lastExitTime,
     lastStaminaRegenTime: normalizeNumber(data.lastStaminaRegenTime, lastExitTime),
     offlineRewardPending: Boolean(data.offlineRewardPending),
     offlineRewardMillis: Math.max(0, normalizeNumber(data.offlineRewardMillis, 0)),
-    stocks: Array.isArray(data.stocks) ? data.stocks : [],
+    stocks: Array.isArray(data.stocks) ? data.stocks.filter((entry): entry is { code: string; name: string } => isPlainObject(entry) && typeof entry.code === 'string' && typeof entry.name === 'string') : [],
     redeemedCodes: isPlainObject(data.redeemedCodes) ? data.redeemedCodes : {},
     shopStatus: isPlainObject(data.shopStatus) ? data.shopStatus : {},
     fortuneStatus: normalizeFortune(data.fortuneStatus),
     challengeRecords: normalizeChallengeRecords(data.challengeRecords),
     mailbox: normalizeMailbox(data.mailbox),
-    collectionRewards: isPlainObject(data.collectionRewards) ? data.collectionRewards : {},
-    achievements: isPlainObject(data.achievements) ? data.achievements : {},
+    collectionRewards: normalizeUnlocks(data.collectionRewards),
+    achievements: normalizeAchievements(data.achievements),
     monsterDex: normalizeMonsterDex(data.monsterDex),
     collectionViewState: normalizeCollectionViewState(data.collectionViewState),
     team: normalizeTeam(data.team, pets, activePetId),
@@ -305,7 +340,7 @@ export function normalizeSaveData(data: unknown): SaveData | null {
     onboardingCompleted: Boolean(data.onboardingCompleted ?? true),
     lastCatchupDate: typeof data.lastCatchupDate === 'string' ? data.lastCatchupDate : null,
     endgameState: normalizeEndgameState(data.endgameState),
-    simUniverseState: isPlainObject(data.simUniverseState) ? data.simUniverseState : null,
+    simUniverseState: normalizeSimUniverseState(data.simUniverseState),
     warpState: mergeWarpState(isPlainObject(data.warpState) ? data.warpState : createWarpState()),
     warpHistory: Array.isArray(data.warpHistory) ? data.warpHistory : [],
   };

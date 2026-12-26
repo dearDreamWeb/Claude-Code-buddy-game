@@ -378,7 +378,7 @@ wm reset        # 重置存档
 
 ---
 
-## 源码开发与 TypeScript 迁移
+## 源码开发
 
 开发环境建议使用 Node.js 22（项目的发布产物仍支持 Node.js 18+），用 pnpm 安装依赖。
 
@@ -390,95 +390,93 @@ pnpm build
 ```
 
 - `pnpm lint` 检查未定义变量、变量遮蔽等问题。
-- `pnpm typecheck` 对已迁移的 TypeScript 模块启用严格类型检查。
-- `pnpm checkjs` 扫描现存 JavaScript，和 `checkjs-baseline.json` 对比，新增类型诊断会让检查失败。
-- `pnpm checkjs:report` 列出完整的历史诊断，供下一批迁移时逐项修复。
+- `pnpm typecheck` 对业务源码、CLI 入口、测试与构建脚本执行 TypeScript 严格类型检查。
 - `pnpm test` 运行回归测试。源码使用 tsx 执行，发布构建由 esbuild 输出普通 JavaScript。
 
-共享数据与战斗类型位于 `src/types/`。源代码 ESM 引用继续使用 `.js` 后缀，tsx 与 esbuild 会解析到已迁移的 `.ts` 文件。迁移模块后重新运行检查和测试，并只在已确认历史诊断减少时更新基线。
+共享数据与战斗类型位于 `src/types/`。源码 ESM 引用使用 `.js` 后缀，tsx 与 esbuild 将其解析到 `.ts` 文件。发布包仍提供 `dist/pet-game.js`。
 
 ## 项目结构
 
 ```text
 Claude-Code-buddy-game/
 ├── bin/
-│   └── pet-game.js                # CLI 入口（commander）
+│   └── pet-game.ts                # CLI 入口（commander）
 ├── src/
 │   ├── cli/
-│   │   ├── display.js             # 终端渲染与状态展示
-│   │   ├── battleLog.js           # 战斗日志高亮
+│   │   ├── display.ts             # 终端渲染与状态展示
+│   │   ├── battleLog.ts           # 战斗日志高亮
 │   │   └── menus/                 # 主菜单 / 宠物 / 战斗 / Boss / 商店 / 背包 / 副本 / 终局演武等
 │   ├── config/
-│   │   ├── game.config.js         # 全局数值、资源、战斗消耗
-│   │   ├── skills.config.js       # 技能总表
+│   │   ├── game.config.ts         # 全局数值、资源、战斗消耗
+│   │   ├── skills.config.ts       # 技能总表
 │   │   ├── skills/                # 技能分族配置
-│   │   ├── pets.config.js         # 宠物模板汇总
+│   │   ├── pets.config.ts         # 宠物模板汇总
 │   │   ├── pets/                  # 生肖 / 萌宠 / 神兽分表
-│   │   ├── enemies.config.js      # 野怪模板汇总
+│   │   ├── enemies.config.ts      # 野怪模板汇总
 │   │   ├── enemies/               # 分层野怪与战斗扩展
-│   │   ├── boss.config.js         # Boss 池
+│   │   ├── boss.config.ts         # Boss 池
 │   │   ├── endgame/               # 终局模式与环境目录（modesCatalog / environmentCatalog）
-│   │   ├── ShopConfig.js          # 商店货架与价格
-│   │   ├── unitLinkageRegistry.js # 单位联动注册
-│   │   ├── characterTemplates.js  # 角色模板
-│   │   ├── summonTemplates.js     # 召唤模板
+│   │   ├── ShopConfig.ts          # 商店货架与价格
+│   │   ├── unitLinkageRegistry.ts # 单位联动注册
+│   │   ├── characterTemplates.ts  # 角色模板
+│   │   ├── summonTemplates.ts     # 召唤模板
 │   │   ├── skillScripts/          # 技能脚本注册
 │   │   └── changelog.json         # 发版日志
 │   ├── core/
-│   │   ├── battle.js              # 战斗引擎入口
-│   │   ├── battleEnvironment.js   # 战斗环境效果
-│   │   ├── battleModifiers.js     # buff / debuff / DOT / 控制
-│   │   ├── battle*.js             # 时间轴、韧性、终结技、召唤等拆分模块
-│   │   ├── stats.js               # 属性计算
-│   │   ├── evolution.js           # 进化逻辑
-│   │   └── experience.js          # 经验曲线
+│   │   ├── battle.ts              # 战斗引擎入口
+│   │   ├── battleEnvironment.ts   # 战斗环境效果
+│   │   ├── battleModifiers.ts     # buff / debuff / DOT / 控制
+│   │   ├── battle*.ts             # 时间轴、韧性、终结技、召唤等拆分模块
+│   │   ├── stats.ts               # 属性计算
+│   │   ├── evolution.ts           # 进化逻辑
+│   │   └── experience.ts          # 经验曲线
 │   ├── i18n/                      # 中英文文案
 │   ├── logic/
-│   │   ├── Equipment.js           # 遗器 / 光锥定义、生成、强化
-│   │   └── EquipManager.js        # 穿戴、套装、装备属性汇总
+│   │   ├── Equipment.ts           # 遗器 / 光锥定义、生成、强化
+│   │   └── EquipManager.ts        # 穿戴、套装、装备属性汇总
 │   ├── models/
-│   │   ├── SaveData.js            # 存档结构创建
-│   │   └── SaveDataNormalizer.js  # 存档规范化
+│   │   ├── SaveData.ts            # 存档结构创建
+│   │   └── SaveDataNormalizer.ts  # 存档规范化
 │   ├── services/
-│   │   ├── BattleService.js
-│   │   ├── BattleSettlement.js
-│   │   ├── ChainBattleService.js
-│   │   ├── TeamBattleService.js   # 编队战调度
-│   │   ├── TeamBattleSettlement.js
-│   │   ├── teamBattleRunner.js
-│   │   ├── endgameBattleService.js
-│   │   ├── endgameStateService.js
-│   │   ├── endgameSquad.js
-│   │   ├── showcasePageService.js # 联动展示页
-│   │   ├── BossService.js
-│   │   ├── BondService.js
-│   │   ├── BuildAnalysisService.js # 构筑分析
-│   │   ├── ChallengeService.js    # 周期挑战 / 无限塔 / 事件副本
-│   │   ├── CollectionService.js   # 宠物图鉴 / 怪物图鉴 / 收藏奖励 / 系列成就
-│   │   ├── DungeonService.js
-│   │   ├── DivinePetService.js    # 神兽契约与神兽招募
-│   │   ├── FortuneService.js
-│   │   ├── LightConeForgeService.js
-│   │   ├── LoadoutService.js      # 装备方案
-│   │   ├── RedeemService.js
-│   │   ├── RelicService.js
-│   │   ├── ResourceService.js
-│   │   ├── ShopService.js
-│   │   ├── SkillGrowthService.js  # 技能升级 / 专精
+│   │   ├── BattleService.ts
+│   │   ├── BattleSettlement.ts
+│   │   ├── ChainBattleService.ts
+│   │   ├── TeamBattleService.ts   # 编队战调度
+│   │   ├── TeamBattleSettlement.ts
+│   │   ├── teamBattleRunner.ts
+│   │   ├── endgameBattleService.ts
+│   │   ├── endgameStateService.ts
+│   │   ├── endgameSquad.ts
+│   │   ├── showcasePageService.ts # 联动展示页
+│   │   ├── BossService.ts
+│   │   ├── BondService.ts
+│   │   ├── BuildAnalysisService.ts # 构筑分析
+│   │   ├── ChallengeService.ts    # 周期挑战 / 无限塔 / 事件副本
+│   │   ├── CollectionService.ts   # 宠物图鉴 / 怪物图鉴 / 收藏奖励 / 系列成就
+│   │   ├── DungeonService.ts
+│   │   ├── DivinePetService.ts    # 神兽契约与神兽招募
+│   │   ├── FortuneService.ts
+│   │   ├── LightConeForgeService.ts
+│   │   ├── LoadoutService.ts      # 装备方案
+│   │   ├── RedeemService.ts
+│   │   ├── RelicService.ts
+│   │   ├── ResourceService.ts
+│   │   ├── ShopService.ts
+│   │   ├── SkillGrowthService.ts  # 技能升级 / 专精
 │   │   └── Utility / News / Location 系列服务
 │   ├── storage/
-│   │   ├── StorageAdapter.js
-│   │   └── LocalStorage.js
+│   │   ├── StorageAdapter.ts
+│   │   └── LocalStorage.ts
 │   ├── ui/
-│   │   └── EquipmentMenu.js       # 装备管理 UI
+│   │   └── EquipmentMenu.ts       # 装备管理 UI
 │   └── utils/
-│       ├── Migrator.js            # 旧档迁移
-│       ├── package.js             # 运行时包信息读取
-│       ├── path.js
-│       ├── random.js
-│       └── time.js
+│       ├── Migrator.ts            # 旧档迁移
+│       ├── package.ts             # 运行时包信息读取
+│       ├── path.ts
+│       ├── random.ts
+│       └── time.ts
 ├── images/                        # README 预览图
-├── build.js
+├── build.ts
 ├── LICENSE
 └── dist/                          # 构建产物
 ```

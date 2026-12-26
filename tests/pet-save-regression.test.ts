@@ -6,6 +6,9 @@ import { spawn, spawnSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { stripVTControlCharacters } from 'node:util';
 import { test } from 'node:test';
+import type { TestContext } from 'node:test';
+import type { SaveData } from '../src/types/game.js';
+import { assertPresent } from './testHelpers.js';
 import { printPetCard } from '../src/cli/display.js';
 import { handleExit } from '../src/cli/menus/mainMenuUtils.js';
 import { persistPromptSaveContext, pushPromptSaveContext, setPromptSaveStorage, consumeLastPromptSavedData } from '../src/cli/menuUtils.js';
@@ -24,7 +27,7 @@ function makeSave() {
   return createSaveDataFromPets(createPlayer('Test Player'), [pet]);
 }
 
-function temporaryDirectory(context) {
+function temporaryDirectory(context: TestContext) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pet-save-test-'));
   context.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
@@ -68,7 +71,7 @@ test('claiming all system mails on day one is valid and preserves the jade balan
 
   const storage = new LocalStorage(path.join(temporaryDirectory(context), 'save.json'));
   assert.equal(await storage.save(save), true);
-  assert.equal((await storage.load()).player.resources.crystals, 22_427);
+  assert.equal(assertPresent(await storage.load()).player.resources.crystals, 22_427);
 
   save.player.resources.crystals = -1;
   assert.equal(validateSave(save).verdict, VERDICT.SUSPICIOUS);
@@ -87,22 +90,23 @@ test('save retains a valid previous snapshot and recovers a damaged primary', as
   const updated = { ...original, player: { ...original.player, name: 'Updated' } };
   assert.equal(await storage.save(updated), true);
   assert.equal(fs.readFileSync(`${savePath}.previous`, 'utf-8'), lastValid);
-  assert.equal((await storage.load()).player.name, 'Updated');
+  assert.equal(assertPresent(await storage.load()).player.name, 'Updated');
 
+  // @ts-expect-error 测试存储层拒绝无效的存档输入。
   assert.equal(await storage.save(null), false);
-  assert.equal((await storage.load()).player.name, 'Updated');
+  assert.equal(assertPresent(await storage.load()).player.name, 'Updated');
 
   const damaged = '{"v":1';
   fs.writeFileSync(savePath, damaged);
   assert.equal(await storage.load({ readOnly: true }), null);
   assert.equal(fs.readFileSync(savePath, 'utf-8'), damaged);
-  assert.equal((await storage.load()).player.name, original.player.name);
+  assert.equal(assertPresent(await storage.load()).player.name, original.player.name);
   assert.equal(fs.readFileSync(savePath, 'utf-8'), lastValid);
   const broken = fs.readdirSync(dir).find(name => name.includes('.broken-'));
   assert.ok(broken);
   assert.equal(fs.readFileSync(path.join(dir, broken), 'utf-8'), damaged);
   assert.equal(await storage.save(updated), true);
-  assert.equal((await storage.load()).player.name, 'Updated');
+  assert.equal(assertPresent(await storage.load()).player.name, 'Updated');
   assert.equal(await storage.delete(), true);
   assert.equal(fs.existsSync(`${savePath}.previous`), false);
 });
@@ -122,7 +126,7 @@ test('incomplete and non-UTF-8 saves recover with a byte-for-byte copy of the da
     const storage = new LocalStorage(path.join(dir, filename));
     assert.equal(await storage.save(original), true);
     fs.writeFileSync(storage.getPath(), damaged);
-    assert.equal((await storage.load()).player.id, original.player.id);
+    assert.equal(assertPresent(await storage.load()).player.id, original.player.id);
     const backup = fs.readdirSync(dir).find(name => name.startsWith(`${filename}.broken-`));
     assert.ok(backup);
     assert.deepEqual(fs.readFileSync(path.join(dir, backup)), damaged);
@@ -164,7 +168,7 @@ test('a partially corrupted pet list recovers from the last complete save instea
   assert.equal(await storage.save(invalid), false);
   assert.equal(fs.readFileSync(savePath, 'utf8'), goodRaw);
   fs.writeFileSync(savePath, encryptSave(invalid));
-  assert.deepEqual((await storage.load()).pets.map(p => p.id), original.pets.map(p => p.id));
+  assert.deepEqual(assertPresent(await storage.load()).pets.map(p => p.id), original.pets.map(p => p.id));
 });
 
 test('non-numeric resource balances are rejected and recoverable from the previous save', async context => {
@@ -176,7 +180,7 @@ test('non-numeric resource balances are rejected and recoverable from the previo
   // @ts-expect-error 人为模拟坏档中的非数字资源
   assert.equal(await storage.save(broken), false);
   fs.writeFileSync(savePath, encryptSave(broken));
-  const recovered = await storage.load();
+  const recovered = assertPresent(await storage.load());
   assert.equal(recovered.player.resources.gold, original.player.resources.gold);
 });
 
@@ -192,10 +196,10 @@ test('interrupt saving uses the current nested menu state and reports storage fa
   const parent = pushPromptSaveContext(() => original);
   const child = pushPromptSaveContext(() => updated);
   try {
-    let written;
+    let written: SaveData | undefined;
     setPromptSaveStorage({ save: async data => { written = data; return true; } });
     assert.equal(await persistPromptSaveContext(), true);
-    assert.equal(written.player.name, 'New Name');
+    assert.equal(assertPresent(written).player.name, 'New Name');
     setPromptSaveStorage({ save: async () => false });
     assert.equal(await persistPromptSaveContext(), false);
   } finally {
@@ -213,13 +217,13 @@ test('version command leaves even a damaged save intact and play stops safely', 
   const savePath = path.join(dataDir, 'save.json');
   fs.writeFileSync(savePath, 'broken');
   const env = { ...process.env, HOME: dir, USERPROFILE: dir, WANGMIAO_DEV_PROFILE: '' };
-  const version = spawnSync(process.execPath, [...process.execArgv, 'bin/pet-game.js', '--version'], { env, encoding: 'utf-8' });
+  const version = spawnSync(process.execPath, [...process.execArgv, 'bin/pet-game.ts', '--version'], { env, encoding: 'utf-8' });
   assert.equal(version.status, 0, version.stderr);
   assert.match(version.stdout.trim(), /^\d+\.\d+\.\d+$/);
   assert.equal(version.stderr, '');
   assert.equal(fs.readFileSync(savePath, 'utf-8'), 'broken');
 
-  const play = spawnSync(process.execPath, [...process.execArgv, 'bin/pet-game.js'], { env, encoding: 'utf-8', timeout: 10_000 });
+  const play = spawnSync(process.execPath, [...process.execArgv, 'bin/pet-game.ts'], { env, encoding: 'utf-8', timeout: 10_000 });
   assert.equal(play.status, 1, play.stderr);
   assert.match(play.stderr, /已停止启动以保护存档/);
   assert.equal(fs.readFileSync(savePath, 'utf-8'), 'broken');
@@ -232,7 +236,7 @@ test('Ctrl+C during the pet menu saves an interaction before exiting the CLI', {
   original.settings.language = 'zh';
   assert.equal(await storage.save(original), true);
   const env = { ...process.env, HOME: dir, USERPROFILE: dir, WANGMIAO_DEV_PROFILE: '', NO_COLOR: '1' };
-  const child = spawn(process.execPath, [...process.execArgv, 'bin/pet-game.js'], { env, stdio: 'pipe' });
+  const child = spawn(process.execPath, [...process.execArgv, 'bin/pet-game.ts'], { env, stdio: 'pipe' });
   let output = '';
   let closed = false;
   child.stdout.setEncoding('utf8').on('data', chunk => { output += chunk; });
@@ -241,7 +245,7 @@ test('Ctrl+C during the pet menu saves an interaction before exiting the CLI', {
   const done = new Promise(resolve => child.on('close', code => { closed = true; resolve(code); }));
   context.after(() => { if (!closed) child.kill(); });
 
-  async function select(expected, keys) {
+  async function select(expected: string, keys: string) {
     const deadline = Date.now() + 5000;
     while (!closed && !stripVTControlCharacters(output).includes(expected) && Date.now() < deadline) {
       await delay(50);
@@ -258,7 +262,7 @@ test('Ctrl+C during the pet menu saves an interaction before exiting the CLI', {
   await select(t('pet.feed'), '\x1b[B\r');
   await select(t('pet.continueManage'), '\x03');
   assert.equal(await Promise.race([done, delay(5000, null, { ref: false })]), 0);
-  const loaded = await storage.load();
+  const loaded = assertPresent(await storage.load());
   assert.equal(loaded.daily.firstFeed, true);
   assert.ok(loaded.pets[0].intimacy > original.pets[0].intimacy);
 });

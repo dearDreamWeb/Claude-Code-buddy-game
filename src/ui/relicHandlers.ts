@@ -6,6 +6,7 @@ import inquirer from 'inquirer';
 import chalk from 'chalk';
 import { RELIC_SLOTS, SLOT_NAMES, getRelicSetName } from '../logic/Equipment.js';
 import { enhanceRelic } from '../logic/Equipment.js';
+import { getRelicMaxLevel } from '../config/starRailLeveling.js';
 import { equipRelic, unequipRelic } from '../logic/EquipManager.js';
 import { decomposeRelic, calcEnhanceCost, checkEnhanceCost, recommendEquipment, detectPetRole } from '../services/RelicService.js';
 import { MAIN_MENU_SIGNAL, isMainMenuSignal, mainMenuChoice } from '../cli/menuUtils.js';
@@ -112,7 +113,7 @@ export async function handleEnhanceRelic(saveData: SaveData, pet: Pet): Promise<
   const petRole = detectPetRole(pet);
   printRelicDetail(relic, petRole);
   const targets = [];
-  for (let lv = relic.level + 3; lv <= 15; lv += 3) targets.push(lv);
+  for (let lv = Math.floor(relic.level / 3) * 3 + 3; lv <= getRelicMaxLevel(relic.stars); lv += 3) targets.push(lv);
   if (!targets.length) { console.log(chalk.yellow('已达最高等级')); return saveData; }
 
   const resources = saveData.player.resources;
@@ -135,7 +136,7 @@ export async function handleEnhanceRelic(saveData: SaveData, pet: Pet): Promise<
     ],
   }]);
   if (isMainMenuSignal(targetLevel)) return MAIN_MENU_SIGNAL;
-  if (!targetLevel) return saveData;
+  if (!targets.includes(targetLevel)) return saveData;
 
   const { cost, hasEnough } = checkEnhanceCost(relic, targetLevel, resources);
   if (!hasEnough) {
@@ -145,6 +146,7 @@ export async function handleEnhanceRelic(saveData: SaveData, pet: Pet): Promise<
   }
 
   const enhanced = enhanceRelic(relic, targetLevel);
+  if (enhanced === relic) return saveData;
   const newResources = { ...resources, relicDust: dust - cost.relicDust, gold: gold - cost.gold };
   console.log(chalk.green(`\n强化完成！Lv.${relic.level} → Lv.${enhanced.level}`));
   console.log(chalk.gray(`消耗：遗器尘埃 ×${cost.relicDust}，金币 ×${cost.gold}`));

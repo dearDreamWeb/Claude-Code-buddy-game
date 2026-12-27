@@ -348,7 +348,7 @@ export function executeSkill(
   });
   if (scriptExtra.length) logs.push(...scriptExtra);
 
-  if (battleCtx?.trackFictionDamage) {
+  if (battleCtx?.trackFictionDamage && attacker.isPlayer && !defender.isPlayer) {
     battleCtx.fictionDamageTotal = (battleCtx.fictionDamageTotal || 0) + totalDamage;
   }
 

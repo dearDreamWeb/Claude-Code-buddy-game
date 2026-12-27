@@ -53,7 +53,7 @@ export const enOnboarding = {
   'onboarding.guide.stage4.trace': 'Traces',
   'onboarding.guide.stage4.traceDesc': 'Upgrade skills and specialization nodes with Skill Books and Gold',
   'onboarding.guide.stage4.enhance': 'Enhance',
-  'onboarding.guide.stage4.enhanceDesc': 'Relics use Relic Dust and Gold (5★ up to +15); Light Cones level from Lv.1 to 80, requiring ascension at level caps',
+  'onboarding.guide.stage4.enhanceDesc': 'Relics use Relic Dust and Gold (5★ up to +15); Light Cones can be upgraded in batches from Lv.1 to 80 with sufficient materials',
   'onboarding.guide.stage4.line7': 'All three entries are grouped in "Pet/Character Management" for direct raising.',
 
   'onboarding.guide.stage5.title': '🛒 Shops and Resources',

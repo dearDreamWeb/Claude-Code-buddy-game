@@ -4,6 +4,7 @@
 
 import { migrateElement } from './elementRegistry.js';
 import { t } from '../i18n/index.js';
+import { refreshElementalBurn, syncBurnLikeStatus } from './battleDotSystem.js';
 import type { Combatant, SkillDefinition } from '../types/battle.js';
 import type { applyIncomingDamage as IncomingDamage } from './battleIncoming.js';
 
@@ -23,11 +24,8 @@ export function applyElementalAnomaly(attacker: Combatant, defender: Combatant, 
 
   switch (el) {
     case 'fire':
-      if (!defender.isBurning || (defender.burnDuration || 0) < 3) {
-        defender.isBurning = true;
-        defender.burnDuration = Math.max(defender.burnDuration || 0, 3);
-        defender.burnDamageRate = Math.max(defender.burnDamageRate || 0.05, 0.06);
-        defender.burnLabel = t('battle.label.burn');
+      if (!defender.dotStacks?.some(row => row.type === 'burn' && row.duration >= 3)) {
+        refreshElementalBurn(defender, attacker, 3, 0.06);
         logs.push(t('battle.elem.fireIgnite', { name: defender.name }));
       }
       if ((defender.elementalStatuses?.windshear || 0) > 0) {
@@ -39,11 +37,10 @@ export function applyElementalAnomaly(attacker: Combatant, defender: Combatant, 
     case 'ice':
       defenderStatuses.soaked = Math.max(defenderStatuses.soaked || 0, 2);
       logs.push(t('battle.elem.soaked', { name: defender.name }));
-      if (defender.isBurning) {
-        defender.isBurning = false;
-        defender.burnDuration = 0;
-        defender.burnDamageRate = 0.05;
-        defender.burnLabel = t('battle.label.burn');
+      if (defender.dotStacks?.some(row => row.type === 'burn' && row.duration > 0) ||
+          (defender.isBurning && !defender.dotStacks?.some(row => row.type === 'burn' || row.type === 'poison'))) {
+        defender.dotStacks = (defender.dotStacks || []).filter(row => row.type !== 'burn');
+        syncBurnLikeStatus(defender);
         defender.debuffs.push({ stat: 'atk', value: -0.15, duration: 2 });
         logs.push(t('battle.elem.steam', { name: defender.name }));
       }
@@ -108,7 +105,13 @@ function extendElementalStatus(defender: Combatant, logs: string[]): void {
   ];
   for (const candidate of candidates) {
     if (candidate.key === 'isBurning' && defender.isBurning) {
-      defender.burnDuration = (defender.burnDuration || 0) + 1;
+      const active = (defender.dotStacks || []).filter(row => (row.type === 'burn' || row.type === 'poison') && row.duration > 0);
+      if (active.length > 0) {
+        for (const row of active) row.duration += 1;
+        syncBurnLikeStatus(defender);
+      } else {
+        defender.burnDuration = (defender.burnDuration || 0) + 1;
+      }
       logs.push(t('battle.elem.windSpread', { label: candidate.label }));
       return;
     }
@@ -134,6 +137,8 @@ export function processElementalStatuses(combatant: Combatant, logs: string[], a
     combatant.elementalStatuses.shocked -= 1;
     if (combatant.elementalStatuses.shocked <= 0) logs.push(t('battle.elem.shockEnd', { name: combatant.name }));
   }
+
+  if (combatant.currentHp <= 0) return;
 
   if (combatant.elementalStatuses.radiance > 0) {
     const heal = Math.max(1, Math.floor(combatant.maxHp * 0.03));

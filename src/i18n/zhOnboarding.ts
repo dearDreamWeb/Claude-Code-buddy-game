@@ -53,7 +53,7 @@ export const zhOnboarding = {
   'onboarding.guide.stage4.trace': '行迹',
   'onboarding.guide.stage4.traceDesc': '升级战技/终结技等节点与切换专精，消耗技能书与金币',
   'onboarding.guide.stage4.enhance': '强化',
-  'onboarding.guide.stage4.enhanceDesc': '遗器消耗遗器尘埃与金币，五星最高 +15；光锥 Lv.1–80，需在等级上限时晋阶',
+  'onboarding.guide.stage4.enhanceDesc': '遗器消耗遗器尘埃与金币，五星最高 +15；光锥 Lv.1–80，按材料可批量提升等级',
   'onboarding.guide.stage4.line7': '在「宠物/角色管理」里三项入口并列，便于直接养成。',
 
   'onboarding.guide.stage5.title': '🛒 商店与资源',

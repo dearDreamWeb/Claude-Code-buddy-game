@@ -10,6 +10,7 @@ import { pickRandom, randInt } from '../utils/random.js';
 import { addExpForPet, calcLevelFromExpForPet } from '../core/experience.js';
 import { DIALOGUES } from './chatDialogues.js';
 import { WARP_CHARACTER_DIALOGUES, isWarpCharacter } from './warpCharacterDialogues.js';
+import { migrateElement } from '../core/elementRegistry.js';
 import type { Pet } from '../types/game.js';
 import type { TimeOfDay } from '../utils/time.js';
 
@@ -144,14 +145,15 @@ export class ChatService {
     const template = PET_TEMPLATES[pet.speciesId];
     const seriesName = SERIES_NAMES[template?.series] || '伙伴';
     const elementNames: Record<string, string> = ELEMENT_NAMES;
-    const elementName = elementNames[pet.element] || '未知';
+    const element = migrateElement(pet.element);
+    const elementName = elementNames[element] || '未知';
     const companionDays = pet.companionDays || 0;
     const battleCount = pet.battleCount || 0;
     const trainingCount = pet.trainingCount || 0;
     const chatCount = pet.chatCount || 0;
     const pool: string[] = [];
 
-    const elementLines = DIALOGUES.element[pet.element];
+    const elementLines = DIALOGUES.element[element];
     if (elementLines) pool.push(...elementLines);
 
     if (level >= 80) pool.push(...DIALOGUES.growth.peak);

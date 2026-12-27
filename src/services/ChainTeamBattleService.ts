@@ -76,7 +76,7 @@ export async function runChainTeamBattle(teamPets: Pet[], resources: Resources, 
       enemyFrontline,
       enemyReserve,
       onTurn ? async (lines, frame) => onTurn(i + 1, enemies, lines, isRareEncounter, frame) : null,
-      { battleCtx: startResult.battleCtx, teamPets },
+      { battleCtx: startResult.battleCtx, teamPets: currentTeam },
     );
     const { winner } = battleResult;
 

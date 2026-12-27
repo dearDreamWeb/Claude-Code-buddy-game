@@ -63,6 +63,10 @@ test('新手引导与帮助同步七属性、光锥等级及实际每日刷新�
       assert.match(elements, lang === 'zh' ? /物理.*冰.*量子.*虚数/ : /Physical.*Ice.*Quantum.*Imaginary/);
       assert.match(enhancement, /Lv\.1.*80/);
       assert.doesNotMatch(enhancement, /\+10/);
+      assert.doesNotMatch(enhancement, /晋阶|ascension/i);
+      const lightConeHelp = getHelpTopics().equipment.sections.find(section => section.subtitle === (lang === 'zh' ? '光锥' : 'Light cones'));
+      assert.match(assertPresent(lightConeHelp).lines.join('\n'), /Lv\.1.*80/);
+      assert.doesNotMatch(assertPresent(lightConeHelp).lines.join('\n'), /晋阶|ascend/i);
       assert.match(t('onboarding.guide.stage6.line7'), lang === 'zh' ? /0:00.*4:00/ : /midnight.*04:00/);
       assert.equal(getElementLabel('water'), lang === 'zh' ? '冰' : 'Ice');
       assert.match(JSON.stringify(getHelpTopics().reset), lang === 'zh' ? /0:00.*4:00/ : /midnight.*04:00/);

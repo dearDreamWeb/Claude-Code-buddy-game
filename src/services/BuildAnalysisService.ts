@@ -11,6 +11,7 @@ import {
 } from './SkillGrowthService.js';
 import { describeEidolonForPet } from '../core/characterTemplateApply.js';
 import { getCharacterTemplate } from '../config/characterTemplates.js';
+import { migrateElement } from '../core/elementRegistry.js';
 import type { Combatant, SkillEffect } from '../types/battle.js';
 import type { Inventory, LightCone, Pet } from '../types/game.js';
 import type { PetRole } from './relicScore.js';
@@ -121,18 +122,19 @@ function buildTips({ pet, combatant, specialization, role, topSkill, lc, setBonu
     tips.push('续航流可重点补「不死之志」光锥，潮汐涌动主题事件和光锥塔高层都能补这个方向。');
   }
 
-  if (pet.element === 'thunder') {
-    tips.push('雷系现在能对“潮湿”目标触发雷链麻痹。遇到水系 Boss 或潮湿状态时优先丢高倍率雷技。');
-  } else if (pet.element === 'fire') {
-    tips.push('火系可挂灼烧，并与风痕/潮湿产生爆燃或蒸汽压制。高压 Boss 战优先先手挂火。');
-  } else if (pet.element === 'wind') {
+  const element = migrateElement(pet.element);
+  if (element === 'thunder') {
+    tips.push('雷系技能可对“潮湿”目标触发雷链麻痹，适合搭配冰系单位。');
+  } else if (element === 'fire') {
+    tips.push('火系技能可施加灼烧，并引爆已有风痕；冰系技能可对灼烧目标触发蒸汽压制。');
+  } else if (element === 'wind') {
     tips.push('风系能延展已有异常持续时间，适合在敌人身上已有灼烧/感电/蚀暗后再出手。');
-  } else if (pet.element === 'light') {
-    tips.push('光系技能会给自己叠“光佑”，兼顾回复和净化。适合拉长回合打多阶段 Boss。');
-  } else if (pet.element === 'dark') {
-    tips.push('暗系的“蚀暗”会压低敌方防御，并与光佑互相克制，适合打高护甲目标。');
-  } else if (pet.element === 'water') {
-    tips.push('水系可施加“潮湿”，让雷系联动更强，同时压制灼烧造成的持续伤害节奏。');
+  } else if (element === 'quantum') {
+    tips.push('量子技能可施加“光佑”恢复生命和能量，对已有蚀暗的目标还能追加伤害并获得护盾。');
+  } else if (element === 'imaginary') {
+    tips.push('虚数技能可施加“蚀暗”降低敌方防御，对已有光佑的目标还能触发回复。');
+  } else if (element === 'ice') {
+    tips.push('冰系可施加“潮湿”强化雷系联动，并对灼烧目标触发蒸汽压制、降低攻击。');
   }
 
   if (setBonuses.some(item => ['grand_duke', 'saltsato', 'messenger', 'keel', 'musketeer', 'wakewalker', 'knight'].includes(item.setId))) {
@@ -151,8 +153,8 @@ function buildTips({ pet, combatant, specialization, role, topSkill, lc, setBonu
     tips.push('神兽庇护套装提升生命和防御，适合续航专精或高难 Boss 战的生存构筑。');
   }
 
-  if (pet.element === 'light' && (!lc || lc.templateId !== 'divine_power')) {
-    tips.push('光/神兽向输出还缺「神兽之力」光锥。神兽领域裂隙和光锥塔高层会更容易补齐。');
+  if (element === 'quantum' && (!lc || lc.templateId !== 'divine_power')) {
+    tips.push('量子/神兽向输出可考虑「神兽之力」光锥。神兽领域裂隙和光锥塔高层会更容易补齐。');
   }
 
   const highTierCount = relicSummary.filter(item => item.tier === 'S' || item.tier === 'A').length;

@@ -17,6 +17,28 @@ export function ensureDotStacks(combatant: Combatant): DotStack[] {
   return combatant.dotStacks;
 }
 
+export function syncBurnLikeStatus(combatant: Combatant): void {
+  const active = (combatant.dotStacks || []).filter(row => (row.type === 'burn' || row.type === 'poison') && row.duration > 0);
+  const longest = active.reduce<DotStack | undefined>((best, row) => !best || row.duration > best.duration ? row : best, undefined);
+  combatant.isBurning = Boolean(longest);
+  combatant.burnDuration = longest?.duration ?? 0;
+  combatant.burnDamageRate = longest?.maxHpRatio ?? 0.05;
+  combatant.burnLabel = longest ? labelDot(longest.type) : t('battle.label.burn');
+}
+
+/** 元素异常和击破的灼烧刷新持续时间与倍率，不额外增加技能叠层。 */
+export function refreshElementalBurn(defender: Combatant, attacker: Combatant, duration: number, rate: number): void {
+  const stacks = ensureDotStacks(defender);
+  const existing = stacks.find(row => row.type === 'burn' && row.duration > 0);
+  if (existing) {
+    existing.duration = Math.max(existing.duration, duration);
+    existing.maxHpRatio = Math.max(existing.maxHpRatio, rate);
+  } else {
+    stacks.push({ key: dotKey('burn', attacker.entityId), type: 'burn', sourceId: attacker.entityId, sourceName: attacker.name, duration, maxHpRatio: rate, stacks: 1 });
+  }
+  syncBurnLikeStatus(defender);
+}
+
 /** 从 legacy 灼烧/中毒 同步到栈（applyDamageOverTime 后调用） */
 export function registerBurnLikeDot(defender: Combatant, attacker: Combatant | null | undefined, type: 'burn' | 'poison'): void {
   if (!defender.isBurning || (defender.burnDuration || 0) <= 0) return;
@@ -31,6 +53,7 @@ export function registerBurnLikeDot(defender: Combatant, attacker: Combatant | n
     row.duration = Math.max(row.duration, defender.burnDuration || 1);
     row.stacks = Math.min(5, (row.stacks || 1) + 1);
   }
+  syncBurnLikeStatus(defender);
 }
 
 export function addShockDot(defender: Combatant, attacker: Combatant | null | undefined, duration = 2): void {
@@ -55,7 +78,7 @@ export function addBleedDot(defender: Combatant, attacker: Combatant | null | un
 export function tickDotsAtTurnStart(combatant: Combatant, applyIncomingDamage: typeof IncomingDamage, logs: string[]): void {
   const bonus = combatant.debuffs?.some(d => d.stat === 'def' && d.value < 0) ? 1.08 : 1;
 
-  if (combatant.isBurning && (!combatant.dotStacks || combatant.dotStacks.length === 0)) {
+  if (combatant.isBurning && !combatant.dotStacks?.some(row => row.type === 'burn' || row.type === 'poison')) {
     ensureDotStacks(combatant).push({
       key: dotKey('burn', 'legacy'),
       type: 'burn',
@@ -86,14 +109,9 @@ export function tickDotsAtTurnStart(combatant: Combatant, applyIncomingDamage: t
   }
   combatant.dotStacks = next;
 
-  if (!combatant.dotStacks?.some(s => s.type === 'burn' || s.type === 'poison')) {
-    if (combatant.isBurning) {
-      combatant.isBurning = false;
-      combatant.burnDamageRate = 0.05;
-      combatant.burnLabel = t('battle.label.burn');
-      logs.push(t('battle.dot.cleared', { name: combatant.name }));
-    }
-  }
+  const wasBurning = combatant.isBurning;
+  syncBurnLikeStatus(combatant);
+  if (wasBurning && !combatant.isBurning) logs.push(t('battle.dot.cleared', { name: combatant.name }));
 }
 
 function labelDot(type: DotStack['type']): string {
@@ -120,7 +138,6 @@ export function detonateDotsOnTarget(defender: Combatant, attacker: Combatant, m
     if (ev) logs.push(ev);
   }
   defender.dotStacks = [];
-  defender.isBurning = false;
-  defender.burnDuration = 0;
+  syncBurnLikeStatus(defender);
   return result.hpDamage;
 }

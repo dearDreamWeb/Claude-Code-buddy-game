@@ -127,7 +127,6 @@ async function removeStock(saveData: SaveData) {
 
   if (isMainMenuSignal(code)) return MAIN_MENU_SIGNAL;
   if (code === '__cancel__') return saveData;
-  if (code === '__cancel__') return saveData;
 
   const removed = (saveData.stocks || []).find(s => s.code === code);
   printSuccess(`已从自选列表移除：${removed?.name || code}`);

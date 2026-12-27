@@ -21,7 +21,9 @@ export function processActorTurnStart(combatant: Combatant): string[] {
   if (combatant.currentHp <= 0) return logs;
   recoverEnemyToughnessAfterBreak(combatant, logs);
   tickDotsAtTurnStart(combatant, applyIncomingDamage, logs);
+  if (combatant.currentHp <= 0) return logs;
   processElementalStatuses(combatant, logs, applyIncomingDamage);
+  if (combatant.currentHp <= 0) return logs;
   if (combatant.speciesId === 'warp_jingyuan') {
     ensureCombatantEnergy(combatant);
     if (combatant.currentEnergy > combatant.maxEnergy * 0.5) {

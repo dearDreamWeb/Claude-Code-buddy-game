@@ -50,32 +50,19 @@ export function getCodeLifeLabel(kind: string) {
 
 export async function fetchCodeLifeData<T = unknown>(kind: string): Promise<T> {
   const preset = getPreset(kind);
-  const response = await fetch(`${CODELIFE_BASE_URL}${preset.path}`, {
-    headers: buildHeaders(kind),
-  });
-
-  if (!response.ok) {
-    throw new Error(`请求失败（HTTP ${response.status}）`);
-  }
-
-  const json = await response.json();
-  if (json.code !== 200) {
-    throw new Error(json.msg || '接口返回异常');
-  }
-
-  return json.data;
+  return fetchCodeLifeDataWithUrl<T>(kind, `${CODELIFE_BASE_URL}${preset.path}`);
 }
 
 export async function fetchCodeLifeDataWithUrl<T = unknown>(kind: string, url: string): Promise<T> {
-  const response = await fetch(url, { headers: buildHeaders(kind) });
+  const response = await fetch(url, { headers: buildHeaders(kind), signal: AbortSignal.timeout(10_000) });
 
   if (!response.ok) {
     throw new Error(`请求失败（HTTP ${response.status}）`);
   }
 
   const json = await response.json();
-  if (json.code !== 200) {
-    throw new Error(json.msg || '接口返回异常');
+  if (json?.code !== 200) {
+    throw new Error(typeof json?.msg === 'string' && json.msg ? json.msg : '接口返回异常');
   }
 
   return json.data;

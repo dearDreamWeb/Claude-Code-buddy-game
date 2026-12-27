@@ -3,6 +3,7 @@
  */
 
 import { getLang } from '../i18n/index.js';
+import { migrateElement } from '../core/elementRegistry.js';
 import type { BaseStats, PathId } from '../types/game.js';
 
 interface PathMeta {
@@ -114,6 +115,7 @@ export function inferEnemyPath(enemy: EnemyPathInput | null | undefined): string
   if (hp > atk * 1.4 && def > atk * 0.9) return PATH_IDS.preservation;
   if (spd > 200) return PATH_IDS.hunt;
   if (atk > def && spd > 160) return PATH_IDS.destruction;
-  if (enemy?.element === 'dark' || enemy?.element === 'wind') return PATH_IDS.nihility;
+  const element = migrateElement(enemy?.element);
+  if (element === 'imaginary' || element === 'wind') return PATH_IDS.nihility;
   return PATH_IDS.destruction;
 }

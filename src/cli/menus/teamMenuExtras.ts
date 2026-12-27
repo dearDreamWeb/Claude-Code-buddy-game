@@ -13,6 +13,7 @@ import { TEAM_SIZE, getTeamPets, DEFAULT_TEAM_NAME, TEAM_NAME_MAX_LEN } from '..
 import { getTeamDisplayName } from './teamMenuName.js';
 import { summarizeTeamBonds } from '../../services/teamResonanceSummary.js';
 import { summarizeTeamArchetype } from '../../services/teamArchetypeSummary.js';
+import { withPromptSaveContext } from '../menuUtils.js';
 
 function padSlots(slots: Team['slots']) {
   const s = Array.isArray(slots) ? [...slots] : [];
@@ -81,10 +82,10 @@ export async function showTeamPresetMenu(saveData: SaveData) {
     const slots = padSlots(saveData.team?.slots);
     const fallback = t('team.presetFallback');
     const savedName = (name || fallback).slice(0, 16);
-    const next = [...presets, { id: uuidv4(), name: savedName, slots }];
+    const next = { ...saveData, teamPresets: [...presets, { id: uuidv4(), name: savedName, slots }] };
     console.log(chalk.green(t('team.presetSaved', { name: savedName })));
-    await inquirer.prompt([{ type: 'input', name: '_', message: chalk.gray(t('team.pressEnterContinue')) }]);
-    return { ...saveData, teamPresets: next };
+    await withPromptSaveContext(() => next, () => inquirer.prompt([{ type: 'input', name: '_', message: chalk.gray(t('team.pressEnterContinue')) }]));
+    return next;
   }
 
   if (action === 'del') {
@@ -103,16 +104,17 @@ export async function showTeamPresetMenu(saveData: SaveData) {
     const validIds = new Set(saveData.pets.map(x => x.id));
     const slots = padSlots(p.slots).map(id => (id && validIds.has(id) ? id : null));
     const leader = slots[0] || saveData.activePetId;
-    console.log(chalk.green(t('team.presetLoaded', { name: p.name })));
-    await inquirer.prompt([{ type: 'input', name: '_', message: chalk.gray(t('team.pressEnterContinue')) }]);
     const presetName = typeof p.name === 'string' && p.name.trim()
       ? p.name.trim().slice(0, TEAM_NAME_MAX_LEN)
       : DEFAULT_TEAM_NAME;
-    return {
+    const next = {
       ...saveData,
       team: { slots, name: presetName },
       activePetId: leader,
     };
+    console.log(chalk.green(t('team.presetLoaded', { name: p.name })));
+    await withPromptSaveContext(() => next, () => inquirer.prompt([{ type: 'input', name: '_', message: chalk.gray(t('team.pressEnterContinue')) }]));
+    return next;
   }
 
   return saveData;

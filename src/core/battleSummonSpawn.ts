@@ -22,7 +22,7 @@ export function spawnInitialSummons({ teamPets, playerCombatants, enemyFrontline
 
   (teamPets || []).forEach((pet, i) => {
     const owner = playerCombatants[i];
-    if (!owner || !pet) return;
+    if (!owner || owner.currentHp <= 0 || !pet) return;
     if (pet.speciesId === 'warp_jingyuan' && !owner._summonLordSpawned) {
       const unit = createSummonCombatant(owner, pet, 'lightning_lord', true);
       owner._summonLordSpawned = true;

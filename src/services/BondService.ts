@@ -4,6 +4,7 @@
 
 import { PET_TEMPLATES } from '../config/pets.config.js';
 import { PATH_IDS, getPathForSpecies } from '../config/paths.config.js';
+import { migrateElement } from '../core/elementRegistry.js';
 import type { BaseStats, Pet } from '../types/game.js';
 
 type BondPet = Pick<Pet, 'speciesId' | 'element' | 'rarity' | 'battlePath'>;
@@ -33,9 +34,9 @@ const BOND_RULES: BondRule[] = [
   },
   {
     id: 'water_resonance',
-    name: '水之共鸣',
-    desc: '队伍中有 2 只水属性宠物，全队HP +10%',
-    check: pets => pets.filter(p => p.element === 'water').length >= 2,
+    name: '冰之共鸣',
+    desc: '队伍中有 2 只冰属性宠物，全队HP +10%',
+    check: pets => pets.filter(p => p.element === 'ice').length >= 2,
     bonus: { hp_pct: 0.10 },
   },
   {
@@ -54,16 +55,16 @@ const BOND_RULES: BondRule[] = [
   },
   {
     id: 'light_resonance',
-    name: '光之共鸣',
-    desc: '队伍中有 2 只光属性宠物，全队效果命中 +10%',
-    check: pets => pets.filter(p => p.element === 'light').length >= 2,
+    name: '量子共鸣',
+    desc: '队伍中有 2 只量子属性宠物，全队效果命中 +10%',
+    check: pets => pets.filter(p => p.element === 'quantum').length >= 2,
     bonus: { effect_hit: 0.10 },
   },
   {
     id: 'dark_resonance',
-    name: '暗之共鸣',
-    desc: '队伍中有 2 只暗属性宠物，全队暴击伤害 +15%',
-    check: pets => pets.filter(p => p.element === 'dark').length >= 2,
+    name: '虚数共鸣',
+    desc: '队伍中有 2 只虚数属性宠物，全队暴击伤害 +15%',
+    check: pets => pets.filter(p => p.element === 'imaginary').length >= 2,
     bonus: { crit_dmg: 0.15 },
   },
   // 系列羁绊
@@ -183,7 +184,8 @@ export function calcBonds(pets: readonly BondPet[] | null | undefined): { active
     return { activeBonds: [], totalBonus: {} };
   }
 
-  const activeBonds = BOND_RULES.filter(rule => rule.check(pets));
+  const normalizedPets = pets.map(pet => ({ ...pet, element: migrateElement(pet.element) }));
+  const activeBonds = BOND_RULES.filter(rule => rule.check(normalizedPets));
   /** @type {Record<string, number>} */
   const totalBonus: Record<string, number> = {};
 

@@ -8,6 +8,7 @@ import { DEFAULT_BATTLE_PRESENTATION } from '../config/battlePresentation.config
 import { DEFAULT_STOCKS } from '../config/stocks.config.js';
 import { todayStr, now, getWeeklyResetStart } from '../utils/time.js';
 import { TEAM_SIZE, DEFAULT_TEAM_NAME } from '../services/TeamService.js';
+import { migrateElement } from '../core/elementRegistry.js';
 import type {
   BossRecord, ChallengeRecords, CollectionViewState, DailyData, EndgameState,
   EquipmentSlots, Inventory, Pet, PetTemplate, Player, RelicRef, SaveData, Talent, WarpState,
@@ -66,7 +67,7 @@ export function createPet(template: PetTemplate, petName: string, rarity: string
     speciesId: template.id,
     rarity,
     personality,
-    element: template.element,
+    element: migrateElement(template.element),
     totalExp: 0,
     level: 1,
     intimacy: 0,

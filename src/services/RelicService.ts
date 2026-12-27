@@ -72,7 +72,7 @@ export function decomposeRelics(relicIds: readonly string[], inventory: Inventor
 
 export function calcEnhanceCost(relic: Relic, targetLevel: number) {
   const cfg = ENHANCE_COST[relic.stars] || ENHANCE_COST[3];
-  const steps = Math.floor((targetLevel - relic.level) / 3);
+  const steps = Math.max(0, Math.floor(targetLevel / 3) - Math.floor(relic.level / 3));
   return { relicDust: cfg[0] * steps, gold: cfg[1] * steps };
 }
 

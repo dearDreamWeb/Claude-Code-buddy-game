@@ -147,9 +147,17 @@ export async function runTeamBattle(
     u.actionGauge = u.actionGauge ?? 0;
   }
 
-  while (getLiving(playerCombatants).length + getLiving(playerSummons).length > 0
+  const livingPlayerUnits = () => [...getLiving(playerCombatants), ...getLiving(playerSummons).filter(unit => !unit.untargetable)];
+  const removeDefeatedOwnerLord = () => {
+    if (!battleCtx.jingLord || battleCtx.jingLord.ownerCombatant.currentHp > 0) return;
+    const lord = playerSummons.find(unit => unit.summonTemplateId === 'lightning_lord' && unit.currentHp > 0);
+    if (lord) lord.currentHp = 0;
+  };
+
+  while (livingPlayerUnits().length > 0
     && (getLiving(enemyFrontline).length + getLiving(enemySummons).length > 0 || enemyReserve.length > 0)
     && actionIdx < MAX_ACTIONS) {
+    removeDefeatedOwnerLord();
     enemyFrontline = pruneFrontline(enemyFrontline);
     refillEnemies(enemyFrontline, enemyReserve, []);
     battleCtx._enemyFrontline = enemyFrontline;
@@ -210,6 +218,8 @@ export async function runTeamBattle(
     }
 
     if (actor.summonTemplateId === 'lightning_lord') {
+      removeDefeatedOwnerLord();
+      if (actor.currentHp <= 0) continue;
       const segs = battleCtx?.jingLord?.segments || 0;
       if (segs <= 0) {
         actor.turnsTaken++;
@@ -255,6 +265,7 @@ export async function runTeamBattle(
     battleCtx._enemyFrontline = enemyFrontline;
     await emitLogs(extraLogs);
     await emitLogs(...processActorTurnEnd(actor));
+    removeDefeatedOwnerLord();
     await emitFrame('end',
       ...buildTeamBattleStateLines({
         playerCombatants,
@@ -267,14 +278,14 @@ export async function runTeamBattle(
     );
   }
 
-  const playerAlive = getLiving(playerCombatants).length + getLiving(playerSummons).length;
+  removeDefeatedOwnerLord();
+  const playerAlive = livingPlayerUnits().length;
   const enemyAlive = getLiving(enemyFrontline).length + getLiving(enemySummons).length + enemyReserve.length;
   const winner = playerAlive > 0 && enemyAlive === 0
     ? 'player'
     : playerAlive === 0
       ? 'enemy'
-      : getLiving(playerCombatants).reduce((sum, unit) => sum + unit.currentHp, 0)
-          + getLiving(playerSummons).reduce((sum, unit) => sum + unit.currentHp, 0)
+      : livingPlayerUnits().reduce((sum, unit) => sum + unit.currentHp, 0)
         >= getLiving(enemyFrontline).reduce((sum, unit) => sum + unit.currentHp, 0)
           + getLiving(enemySummons).reduce((sum, unit) => sum + unit.currentHp, 0)
         ? 'player'

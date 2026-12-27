@@ -32,7 +32,8 @@ export function parseStockCode(input: string) {
  */
 export async function fetchStock(code: string) {
   const url = `https://qt.gtimg.cn/q=${code}&_=${Date.now()}`;
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  if (!res.ok) throw new Error(`请求失败（HTTP ${res.status}）`);
   const buf = Buffer.from(await res.arrayBuffer());
   const text = iconv.decode(buf, 'gbk');
   const match = text.match(/="([^"]*)"/);
@@ -171,7 +172,7 @@ export function renderTime(petName: string) {
  */
 export function calculate(expr: string): { result: number | null; error: string | null } {
   const sanitized = expr.replace(/\s/g, '');
-  if (!/^[\d+\-*/().%^]+$/.test(sanitized)) {
+  if (!/^[\d+\-*/().%]+$/.test(sanitized)) {
     return { result: null, error: '只支持数字和运算符 + - * / ( ) %' };
   }
   try {

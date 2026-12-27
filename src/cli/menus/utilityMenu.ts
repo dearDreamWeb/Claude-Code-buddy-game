@@ -90,7 +90,9 @@ async function handleCalculator(saveData: SaveData, pet: Pet) {
     } else {
       console.log(
         chalk.gray(`  ${expr} = `) + chalk.bold.yellow(
-          Number.isInteger(result) ? result : result.toFixed(6).replace(/\.?0+$/, '')
+          Number.isInteger(result) || (result !== 0 && Math.abs(result) < 0.000001)
+            ? result
+            : result.toFixed(6).replace(/\.?0+$/, '')
         )
       );
       console.log(chalk.gray(t('utility.calcPetSays', { name: pet.name })));
@@ -155,14 +157,14 @@ async function handleTodayEat(saveData: SaveData, pet: Pet) {
           printError(t('utility.eatRemoveMin'));
           continue;
         }
-        const { target } = await inquirer.prompt([{
+        const { target } = await inquirer.prompt<{ target: number | 'back' }>([{
           type: 'list',
           name: 'target',
           message: t('utility.eatRemovePrompt'),
-          choices: [...current.map(item => ({ name: item, value: item })), { name: t('utility.eatBack'), value: 'back' }],
+          choices: [...current.map((item, index) => ({ name: item, value: index })), { name: t('utility.eatBack'), value: 'back' }],
         }]);
         if (target === 'back') continue;
-        const result = removeTodayEatChoice(saveData, target);
+        const result = removeTodayEatChoice(saveData, current[target]);
         if (!result.removed) printError(result.reason);
         else {
           saveData = result.saveData;

@@ -5,7 +5,7 @@
 
 import { migrateElement } from './elementRegistry.js';
 import { applyActionDelay } from './battleActionTimeline.js';
-import { addBleedDot } from './battleDotSystem.js';
+import { addBleedDot, refreshElementalBurn } from './battleDotSystem.js';
 import { BATTLE_EVENT_TYPES } from './battleEventBus.js';
 import { t } from '../i18n/index.js';
 import { getElementLabel } from '../config/elements.config.js';
@@ -114,10 +114,7 @@ function applyBreakEffectByElement(el: CanonicalElement, attacker: Combatant, de
       logs.push(t('battle.break.bleed', { name: defender.name }));
       break;
     case 'fire':
-      defender.isBurning = true;
-      defender.burnDuration = Math.max(defender.burnDuration || 0, 3);
-      defender.burnDamageRate = Math.max(defender.burnDamageRate || 0, 0.08);
-      defender.burnLabel = t('battle.label.burn');
+      refreshElementalBurn(defender, attacker, 3, 0.08);
       logs.push(t('battle.break.burnSet', { name: defender.name }));
       break;
     case 'ice':

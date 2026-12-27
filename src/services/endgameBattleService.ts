@@ -194,12 +194,14 @@ async function runFiction(mode: FictionMode, teamPets: Pet[], resources: Resourc
   );
 
   const dmg = start.battleCtx.fictionDamageTotal || 0;
-  const cleared = battleResult.winner === 'player';
+  const cleared = battleResult.winner === 'player'
+    && battleResult.enemyReserve.length === 0
+    && [...battleResult.enemyFrontline, ...battleResult.enemySummons].every(enemy => enemy.currentHp <= 0);
   const scoreWin = dmg >= mode.winDamageThreshold;
   const win = cleared || scoreWin;
   const winReason = cleared && scoreWin ? 'both' : cleared ? 'cleared' : scoreWin ? 'score' : 'none';
 
-  const settlement = settleTeamBattle(teamPets, resources, start.enemies, win ? 'player' : battleResult.winner, 'elite', {
+  const settlement = settleTeamBattle(teamPets, resources, start.enemies, win ? 'player' : 'enemy', 'elite', {
     ...optsBase,
     allPets,
     participation: snapshotParticipation(battleResult.playerCombatants),

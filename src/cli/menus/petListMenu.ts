@@ -15,7 +15,7 @@ import { MAIN_MENU_SIGNAL, isMainMenuSignal, mainMenuChoice, withPromptSaveConte
 import { showRelicMenu } from '../../ui/relicMenu.js';
 import { showLightConeMenu } from '../../ui/lightConeMenu.js';
 import { showBuildMenu } from './buildMenu.js';
-import { getTeamSlotIndex } from '../../services/TeamService.js';
+import { getTeamSlotIndex, syncTeamWithActive } from '../../services/TeamService.js';
 import { t } from '../../i18n/index.js';
 import { getDisplayUnitName } from '../../i18n/displayUnits.js';
 
@@ -171,7 +171,7 @@ async function renderPetList(saveData: SaveData) {
     return {
       switched: true,
       petName: getDisplayUnitName(selected),
-      saveData: { ...saveData, activePetId: selected.id },
+      saveData: { ...saveData, activePetId: selected.id, team: syncTeamWithActive(saveData.team, selected.id, saveData.pets) },
     };
   }
 

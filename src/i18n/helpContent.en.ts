@@ -138,7 +138,7 @@ export const HELP_TOPICS_EN = {
         '6 slots, 2pc/4pc sets, enhance with dust + gold, dismantle for dust.',
       ]},
       { subtitle: 'Light cones', lines: [
-        'One per pet; from tower, forge, or exchange. Level from Lv.1 to 80; ascend at Lv.20/30/40/50/60/70 to raise the cap.',
+        'One per pet; from tower, forge, or exchange. Upgrade from Lv.1 to 80 in batches or directly to Lv.80 with sufficient materials.',
       ]},
       { subtitle: 'Traces', lines: [
         'Upgrade nodes in pet menu; spec switch and build hints available.',

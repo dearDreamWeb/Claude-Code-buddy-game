@@ -88,7 +88,7 @@ async function handleEquipLC(saveData: SaveData, pet: Pet): Promise<MenuResult> 
         const equipped = lc.id === pet.equippedLightCone ? chalk.green(t('lc.equippedTag')) : '';
         const wearer = findLightConeOccupantName(lc.id, saveData.pets || []);
         const occ = !equipped && wearer ? chalk.yellow(` ${formatEquipmentOccupantLabel(wearer)}`) : '';
-        return { name: `${colorStars(lc.stars)} ${lc.name}  ${t('lc.superimposeLevel', { n: lc.superimposition })}${equipped}${occ}`, value: lc.id };
+        return { name: `${colorStars(lc.stars)} ${lc.name}  ${t('lc.levelShort', { n: lc.level ?? lc.enhanceLevel ?? 1 })}  ${t('lc.superimposeLevel', { n: lc.superimposition })}${equipped}${occ}`, value: lc.id };
       }),
       { name: t('common.cancel'), value: 'cancel' },
       mainMenuChoice(),
@@ -99,8 +99,9 @@ async function handleEquipLC(saveData: SaveData, pet: Pet): Promise<MenuResult> 
 
   const lc = lcs.find(l => l.id === lcId);
   if (!lc) return saveData;
-  console.log(chalk.bold(`\n${colorStars(lc.stars)} ${lc.name}`));
-  console.log(`  HP +${lc.baseHp}  ATK +${lc.baseAtk}  DEF +${lc.baseDef}`);
+  const enhanced = calcLCEnhancedStats(lc);
+  console.log(chalk.bold(`\n${colorStars(lc.stars)} ${lc.name} ${t('lc.levelShort', { n: lc.level ?? lc.enhanceLevel ?? 1 })}`));
+  console.log(`  HP +${enhanced.hp}  ATK +${enhanced.atk}  DEF +${enhanced.def}`);
   console.log(chalk.magenta(t('lc.passive', { desc: getLCPassiveDesc(lc) })));
 
   const occupants = saveData.pets.filter(p => p.id !== pet.id && p.equippedLightCone === lcId);

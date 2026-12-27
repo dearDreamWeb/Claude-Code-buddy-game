@@ -6,19 +6,12 @@ import type { Relic, ResourceAmounts } from '../../types/game.js';
 
 import chalk from 'chalk';
 import { STAT_NAMES } from '../../logic/Equipment.js';
+import { formatStatValue } from '../../ui/equipUtils.js';
 
 export { colorStars } from '../../ui/equipUtils.js';
 
 export function formatStat(key: string, value: number) {
-  const pctKeys = new Set([
-    'hp_pct', 'atk_pct', 'def_pct',
-    'crit_rate', 'crit_dmg', 'elem_dmg',
-    'effect_hit', 'effect_res', 'gold_bonus', 'exp_bonus',
-  ]);
-  const label = STAT_NAMES[key] || key;
-  return pctKeys.has(key)
-    ? `${label} ${Number(value).toFixed(1)}%`
-    : `${label} ${Math.round(value)}`;
+  return `${STAT_NAMES[key] || key} ${formatStatValue(key, value)}`;
 }
 
 export function sortByNewestAndStars(a: Pick<Relic, 'stars' | 'level' | 'createdAt'>, b: Pick<Relic, 'stars' | 'level' | 'createdAt'>) {

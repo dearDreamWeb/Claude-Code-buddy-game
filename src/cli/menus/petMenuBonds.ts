@@ -7,6 +7,8 @@ import type { SaveData, Pet } from '../../types/game.js';
 import chalk from 'chalk';
 import { calcBonds, getAllBondRules } from '../../services/BondService.js';
 import { PET_TEMPLATES } from '../../config/pets.config.js';
+import { migrateElement } from '../../core/elementRegistry.js';
+import { getElementLabel } from '../../config/elements.config.js';
 
 export function showBonds(saveData: SaveData) {
   const { activeBonds, totalBonus } = calcBonds(saveData.pets);
@@ -54,9 +56,9 @@ export function showBonds(saveData: SaveData) {
 function getBondHint(rule: ReturnType<typeof getAllBondRules>[number], pets: Pet[]) {
   const elemMatch = rule.id.match(/^(\w+)_resonance$/);
   if (elemMatch) {
-    const elem = elemMatch[1];
-    const have = pets.filter(p => p.element === elem).length;
-    return have >= 2 ? '' : `差 ${2 - have} 只${elem}属性宠物`;
+    const elem = migrateElement(elemMatch[1]);
+    const have = pets.filter(p => migrateElement(p.element) === elem).length;
+    return have >= 2 ? '' : `差 ${2 - have} 只${getElementLabel(elem)}属性宠物`;
   }
   if (rule.id === 'zodiac_trio') {
     const have = pets.filter(p => PET_TEMPLATES[p.speciesId]?.series === 'zodiac').length;

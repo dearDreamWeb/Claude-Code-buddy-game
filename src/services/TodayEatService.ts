@@ -9,10 +9,10 @@ export function normalizeTodayEatChoices(input: unknown) {
   const normalized = [];
 
   for (const item of base) {
-    const name = String(item ?? '').trim();
+    const name = String(item ?? '').trim().slice(0, 24);
     if (!name || seen.has(name)) continue;
     seen.add(name);
-    normalized.push(name.slice(0, 24));
+    normalized.push(name);
   }
 
   return normalized.length > 0 ? normalized : [...DEFAULT_TODAY_EAT_CHOICES];

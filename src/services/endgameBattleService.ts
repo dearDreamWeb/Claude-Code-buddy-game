@@ -96,14 +96,17 @@ async function runChaos(mode: ChaosMode, teamPets: Pet[], resources: Resources, 
   let allNodesCleared = true;
   let lastBattle: TeamBattleResult | null = null;
   let rollingPets = allPets;
+  let rollingTeamPets = teamPets;
 
   for (let node = 0; node < mode.nodes; node++) {
     const pool = pickEnemyPool(level, node >= 1);
     const count = 3 + node;
     const enemies = [];
     for (let i = 0; i < count; i++) enemies.push(makeEnemy(pickRandom(pool) ?? pool[0], level, node * 10 + i));
-    const start = startTeamBattle(teamPets, resources, 'wild', {
+    const start = startTeamBattle(rollingTeamPets, resources, 'wild', {
       ...optsBase,
+      allPets: rollingPets,
+      teamBondPets: rollingTeamPets,
       enemies,
       carryState: carry,
       chainRound: node + 1,
@@ -116,19 +119,21 @@ async function runChaos(mode: ChaosMode, teamPets: Pet[], resources: Resources, 
       start.enemyFrontline,
       start.enemyReserve,
       renderTurn,
-      { battleCtx: start.battleCtx, teamPets },
+      { battleCtx: start.battleCtx, teamPets: rollingTeamPets },
     );
     totalTurns += battleResult.turns || 0;
     lastBattle = battleResult;
 
-    const settlement = settleTeamBattle(teamPets, resources, start.enemies, battleResult.winner, 'wild', {
+    const settlement = settleTeamBattle(rollingTeamPets, resources, start.enemies, battleResult.winner, 'wild', {
       ...optsBase,
       allPets: rollingPets,
+      teamBondPets: rollingTeamPets,
       participation: snapshotParticipation(battleResult.playerCombatants),
       staminaCostOverride: 0,
     });
     resources = settlement.newResources;
     rollingPets = settlement.updatedPets;
+    rollingTeamPets = settlement.petResults.map(result => result.updatedPet);
 
     if (battleResult.winner !== 'player') {
       allNodesCleared = false;

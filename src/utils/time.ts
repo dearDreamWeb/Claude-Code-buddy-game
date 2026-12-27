@@ -16,25 +16,25 @@ export function getTimeOfDay(): TimeOfDay {
 }
 
 /** 获取今天的日期字符串 YYYY-MM-DD */
-export function todayStr(): string {
-  const date = new Date();
+export function todayStr(ts?: number): string {
+  const date = ts === undefined ? new Date() : new Date(ts);
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 }
 
+/** 计算本地日期标签间的日历天数，不受夏令时的 23/25 小时日影响。 */
+export function calendarDaysBetween(prevDateStr: string | null | undefined, curDateStr: string | null | undefined): number {
+  if (!prevDateStr || !curDateStr) return 0;
+  const prev = Date.parse(`${prevDateStr}T00:00:00Z`);
+  const cur = Date.parse(`${curDateStr}T00:00:00Z`);
+  return Number.isFinite(prev) && Number.isFinite(cur) ? (cur - prev) / 86400000 : 0;
+}
+
 /** 判断两个日期字符串是否是连续的两天 */
 export function isConsecutiveDay(prevDateStr: string | null | undefined, curDateStr: string | null | undefined): boolean {
-  if (!prevDateStr || !curDateStr) return false;
-
-  const [prevYear, prevMonth, prevDay] = prevDateStr.split('-').map(Number);
-  const [curYear, curMonth, curDay] = curDateStr.split('-').map(Number);
-  const prev = new Date(prevYear, prevMonth - 1, prevDay);
-  const cur = new Date(curYear, curMonth - 1, curDay);
-  const diff = (cur.getTime() - prev.getTime()) / (1000 * 60 * 60 * 24);
-
-  return diff === 1;
+  return calendarDaysBetween(prevDateStr, curDateStr) === 1;
 }
 
 /** 计算两个时间戳之间的小时数（浮点） */

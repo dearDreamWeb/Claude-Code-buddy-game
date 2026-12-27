@@ -153,14 +153,15 @@ export function applyDamageOverTime(attacker: Combatant, defender: Combatant, sk
   defender.isBurning = true;
   defender.burnDuration = skill.effect.burnDuration || 3;
   defender.burnDamageRate = skill.effect.burnDmgRate || 0.05;
-  defender.burnLabel = skill.effect.statusName || t('battle.label.burn');
+  const type = skill.effect.burnType ?? 'burn';
+  defender.burnLabel = t(`battle.dot.label.${type}`);
   logs.push(t('battle.dot.burnApply', {
     name: defender.name,
     label: defender.burnLabel,
     turns: defender.burnDuration,
     pct: Math.floor(defender.burnDamageRate * 100),
   }));
-  registerBurnLikeDot(defender, attacker);
+  registerBurnLikeDot(defender, attacker, type);
 }
 
 export function formatModifierLog(targetName: string, stat: string, value: number, mode = 'ratio', duration: number | null = null): string {

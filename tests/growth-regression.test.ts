@@ -88,6 +88,25 @@ test('一次提升多级时，训练及单人和编队战斗结算保留实际�
   }
 });
 
+test('单人和编队在普通及 Boss 战斗中正确结算零忠诚度', () => {
+  const pet = { ...createPet(PET_TEMPLATES.rabbit, 'Rabbit', 'common', 'calm'), loyalty: 1 };
+  const resources = createPlayer('Player').resources;
+  const rewards = { expReward: [10, 10], goldReward: [10, 10] };
+  const settlements = [
+    { settle: (p: typeof pet, winner: 'player' | 'enemy') => settleBattle(p, resources, rewards, winner, 'wild').updatedPet, gain: 1 },
+    { settle: (p: typeof pet, winner: 'player' | 'enemy') => settleBossBattle(p, resources, rewards, winner).updatedPet, gain: 3 },
+    { settle: (p: typeof pet, winner: 'player' | 'enemy') => settleTeamBattle([p], resources, [rewards], winner, 'wild').updatedPets[0], gain: 1 },
+    { settle: (p: typeof pet, winner: 'player' | 'enemy') => settleTeamBossBattle([p], resources, rewards, winner).updatedPets[0], gain: 3 },
+  ];
+  for (const { settle, gain } of settlements) {
+    const depleted = settle(pet, 'enemy');
+    assert.equal(depleted.loyalty, 0);
+    assert.equal(settle(depleted, 'enemy').loyalty, 0);
+    assert.equal(settle(depleted, 'player').loyalty, gain);
+    assert.equal(settle({ ...pet, loyalty: 300 }, 'player').loyalty, 300);
+  }
+});
+
 test('推荐遗器跳过未穿戴的锁定高分遗器，并继续寻找可用备选', () => {
   const pet = createPet(PET_TEMPLATES.rabbit, 'Rabbit', 'common', 'calm');
   const available = createRelic('head', 'grand_duke', 3);

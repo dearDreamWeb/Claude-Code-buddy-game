@@ -5,7 +5,7 @@
 import inquirer from 'inquirer';
 import chalk from 'chalk';
 import boxen from 'boxen';
-import { printBanner, colorPetRarity, colorMood, makeProgressBar, printInfo, printLevelUp } from '../display.js';
+import { printBanner, colorPetRarity, colorMood, makeProgressBar, printInfo, printLevelUp, formatPetExpProgress } from '../display.js';
 import { OfflineRewardService } from '../../services/OfflineRewardService.js';
 import { ResourceService } from '../../services/ResourceService.js';
 import { normalizeSaveData, SAVE_VERSION } from '../../models/SaveData.js';
@@ -42,7 +42,7 @@ export function printStatusPanel(saveData: SaveData, pet: Pet, level: number, cu
     `${chalk.bold.white(getPlayerDisplayName(saveData.player, saveData.pets))}  Lv.${chalk.yellow(pl.level)}  ${plBar}  ${chalk.gray(t('status.consecutiveLogin', { days: summary.consecutiveDays }))}`,
     ``,
     `${chalk.cyan.bold(getDisplayUnitName(pet))}  Lv.${chalk.yellow(level)}  ${colorPetRarity(pet)}`,
-    `EXP  ${expBar}  ${neededExp === Infinity ? chalk.gray('MAX') : chalk.gray(`${currentExp}/${neededExp}`)}`,
+    `EXP  ${expBar}  ${chalk.gray(formatPetExpProgress(level, currentExp, neededExp))}`,
     `${t('status.moodLabel')} ${colorMood(pet.mood)}`,
     ``,
     `💰 ${chalk.yellow(r.gold || 0)}  🍖 ${chalk.green(r.food || 0)}  📋 ${chalk.cyan(r.trainingTickets || 0)}  💎 ${chalk.magenta(r.crystals || 0)}  🎫 ${chalk.cyan(r.starRailPass || 0)}/${chalk.yellow(r.starRailSpecialPass || 0)}`,

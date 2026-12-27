@@ -101,7 +101,9 @@ export function renderWeatherInfo(weather: WeatherInfo | null | undefined) {
     lines.push(chalk.dim(`  日出 ${sun.rise ?? '—'}  ·  日落 ${sun.set ?? '—'}`));
   }
 
-  const daily = weather.daily_forecast;
+  const daily = Array.isArray(weather.daily_forecast)
+    ? weather.daily_forecast.filter(row => row !== null && typeof row === 'object' && !Array.isArray(row))
+    : [];
   if (Array.isArray(daily) && daily.length > 0) {
     lines.push('');
     const ft = new Table({

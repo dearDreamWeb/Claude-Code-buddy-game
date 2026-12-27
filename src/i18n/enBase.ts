@@ -213,6 +213,7 @@ export const enBase = {
   'display.rarity': 'Rarity',
   'display.element': 'Element',
   'display.level': 'Level',
+  'display.expAtAscensionCap': 'Ascension cap ({exp} banked)',
   'display.mood': 'Mood',
   'display.personality': 'Personality',
   'display.intimacy': 'Intimacy',

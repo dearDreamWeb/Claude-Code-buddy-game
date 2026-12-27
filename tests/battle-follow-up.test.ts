@@ -4,7 +4,9 @@ import { TIER1_ENEMIES } from '../src/config/enemies/tier1.js';
 import { PET_TEMPLATES } from '../src/config/pets.config.js';
 import { createCombatant } from '../src/core/battleCombatant.js';
 import { BATTLE_EVENT_TYPES } from '../src/core/battleEventBus.js';
-import { t } from '../src/i18n/index.js';
+import { t, setLang } from '../src/i18n/index.js';
+import { SKILLS } from '../src/config/skills.config.js';
+import { applyDamageOverTime } from '../src/core/battleModifiers.js';
 import { createPet } from '../src/models/SaveData.js';
 import { runTeamBattle } from '../src/services/teamBattleRunner.js';
 import type { Combatant } from '../src/types/battle.js';
@@ -51,4 +53,27 @@ test('巡猎队友在主攻目标倒下后追击下一只敌人', async () => {
 test('毁灭角色暴击后再动并正常结算战斗', async () => {
   const tiger = player('tiger');
   await checkFollowUp([tiger], tiger, 'battle.fu.dest');
+});
+
+test('两种毒伤技能在中英文模式均保留 poison 类型和对应本地化战报', () => {
+  const random = Math.random;
+  try {
+    Math.random = () => 0;
+    for (const lang of ['zh', 'en']) {
+      setLang(lang);
+      for (const id of ['venom_bite', 'poison_mist']) {
+        const attacker = player('snake');
+        const defender = player('rabbit');
+        const logs: string[] = [];
+        applyDamageOverTime(attacker, defender, SKILLS[id], logs);
+        assert.equal(defender.dotStacks?.[0]?.type, 'poison');
+        assert.equal(defender.burnLabel, t('battle.dot.label.poison'));
+        assert.match(logs.join('\n'), lang === 'zh' ? /中毒/ : /Poison/);
+        if (lang === 'en') assert.doesNotMatch(logs.join('\n'), /\p{Script=Han}/u);
+      }
+    }
+  } finally {
+    Math.random = random;
+    setLang('zh');
+  }
 });

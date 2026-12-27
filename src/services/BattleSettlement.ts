@@ -101,7 +101,7 @@ export function settleBattle(pet: Pet, resources: Resources, enemy: BattleReward
     totalExp: newTotalExp,
     level: newLevel,
     intimacy: Math.max(0, (pet.intimacy || 0) + intimacyChange),
-    loyalty: Math.max(0, Math.min(300, (pet.loyalty || 100) + loyaltyChange)),
+    loyalty: Math.max(0, Math.min(300, (pet.loyalty ?? 100) + loyaltyChange)),
     battleCount: (pet.battleCount || 0) + 1,
     chainWins: (pet.chainWins || 0) + chainWinDelta,
     mood: moodChange || pet.mood,
@@ -167,7 +167,7 @@ export function settleBossBattle(pet: Pet, resources: Resources, boss: BattleRew
     totalExp: newTotalExp,
     level: newLevel,
     intimacy: Math.max(0, (pet.intimacy || 0) + intimacyChange),
-    loyalty: Math.max(0, Math.min(300, (pet.loyalty || 100) + loyaltyChange)),
+    loyalty: Math.max(0, Math.min(300, (pet.loyalty ?? 100) + loyaltyChange)),
     battleCount: (pet.battleCount || 0) + 1,
     // 等级Boss胜场累计（用于觉醒条件）
     levelBossWins: (pet.levelBossWins || 0) + (winner === 'player' && opts.isLevelBoss ? 1 : 0),

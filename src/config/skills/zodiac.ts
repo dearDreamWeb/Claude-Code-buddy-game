@@ -78,7 +78,7 @@ export const ZODIAC_SKILLS = {
     type: 'active',
     element: 'dark',
     damageMult: 1.3,
-    effect: { burnChance: 1.0, burnDmgRate: 0.08, burnDuration: 3, statusName: '中毒' },
+    effect: { burnChance: 1.0, burnDmgRate: 0.08, burnDuration: 3, burnType: 'poison' },
     mpCost: 28,
     cooldown: 3,
     unlockRarity: 'sr',

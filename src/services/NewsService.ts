@@ -68,7 +68,8 @@ export async function fetchNewsList(platform: string) {
   return fetchCodeLifeData<NewsRow[]>(normalizeNewsPlatform(platform));
 }
 
-export function renderNewsList(rows: NewsRow[] | null | undefined, title: string) {
+export function renderNewsList(rows: unknown, title: string) {
+  const validRows = Array.isArray(rows) ? rows.filter((row): row is NewsRow => row !== null && typeof row === 'object' && !Array.isArray(row)) : [];
   const table = new Table({
     head: [chalk.cyan('#'), chalk.cyan(t('news.colTitle')), chalk.cyan(t('news.colHot'))],
     colWidths: [6, 48, 20],
@@ -79,7 +80,7 @@ export function renderNewsList(rows: NewsRow[] | null | undefined, title: string
     },
   });
 
-  for (const row of rows || []) {
+  for (const row of validRows) {
     table.push([
       String(row.index ?? '—'),
       truncateText(deriveTopicTitle(row), 44),
@@ -90,7 +91,7 @@ export function renderNewsList(rows: NewsRow[] | null | undefined, title: string
   const header = boxen(
     [
       chalk.bold.yellow(`🔥 ${title}`),
-      chalk.gray(t('news.count', { n: (rows || []).length })),
+      chalk.gray(t('news.count', { n: validRows.length })),
     ].join('\n'),
     {
       padding: { top: 0, bottom: 0, left: 2, right: 2 },

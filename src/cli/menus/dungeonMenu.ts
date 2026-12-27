@@ -10,7 +10,7 @@ import type { MenuResult } from '../menuUtils.js';
 import inquirer from 'inquirer';
 import chalk from 'chalk';
 import { DungeonService, DUNGEON_CONFIGS, DUNGEON_TIERS } from '../../services/DungeonService.js';
-import { getRecommendedDungeonTier } from '../../services/dungeonConfig.js';
+import { getRecommendedDungeonTier, getDungeonDisplayText } from '../../services/dungeonConfig.js';
 import { getTeamPets } from '../../services/TeamService.js';
 import { getMaxDungeonTierForPlayerLevel } from '../../config/playerUnlocks.js';
 import { printDivider, printError, printLevelUp } from '../display.js';
@@ -32,6 +32,7 @@ import {
 import { showRankingMenu, showEndlessTowerMenu, showEventDungeonMenu } from './dungeonChallengeMenu.js';
 import { printWarpVictoryVoices } from './battleVoiceUtils.js';
 import { t } from '../../i18n/index.js';
+import { getDisplayUnitName } from '../../i18n/displayUnits.js';
 
 const DUNGEON_GROUPS = [
   { id: 'equip', dungeons: ['relic_realm', 'lightcone_tower'] },
@@ -56,7 +57,7 @@ export async function showDungeonMenu(saveData: SaveData, pet: Pet, createTurnRe
     const { level } = calcLevelFromExpForPet(pet);
 
     console.log(chalk.bold.cyan(`\n${t('dungeon.title')}`));
-    console.log(chalk.gray(t('dungeon.petStamina', { name: pet.name, lv: level, stamina: saveData.player.resources.stamina || 0 })));
+    console.log(chalk.gray(t('dungeon.petStamina', { name: getDisplayUnitName(pet), lv: level, stamina: saveData.player.resources.stamina || 0 })));
     printDivider();
 
     const action = await promptActionMenu(t('common.selectAction'), [
@@ -110,7 +111,7 @@ async function showDungeonGroupMenu(saveData: SaveData, pet: Pet, petLevel: numb
 
     const dungeonChoices = group.dungeons.map(id => {
       const d = DUNGEON_CONFIGS[id];
-      return { name: `${d.icon} ${d.name}  ${chalk.gray(d.description)}`, value: id };
+      return { name: `${d.icon} ${getDungeonDisplayText(d, 'name')}  ${chalk.gray(getDungeonDisplayText(d, 'description'))}`, value: id };
     });
 
     const { dungeonId } = await inquirer.prompt([{
@@ -144,8 +145,8 @@ async function showDungeonGroupMenu(saveData: SaveData, pet: Pet, petLevel: numb
       };
     });
 
-    console.log(chalk.bold(`\n${dungeon.icon} ${dungeon.name}`));
-    console.log(chalk.gray(dungeon.description));
+    console.log(chalk.bold(`\n${dungeon.icon} ${getDungeonDisplayText(dungeon, 'name')}`));
+    console.log(chalk.gray(getDungeonDisplayText(dungeon, 'description')));
     printDivider();
 
     const { tier } = await inquirer.prompt([{
@@ -182,10 +183,10 @@ async function showDungeonGroupMenu(saveData: SaveData, pet: Pet, petLevel: numb
 
     if (result.settlement.petResults?.length) {
       for (const pr of result.settlement.petResults) {
-        if (pr.leveledUp) printLevelUp(pr.updatedPet.name, pr.oldLevel, pr.newLevel);
+        if (pr.leveledUp) printLevelUp(getDisplayUnitName(pr.updatedPet), pr.oldLevel, pr.newLevel);
       }
     } else if (result.settlement.leveledUp) {
-      printLevelUp(pet.name, result.settlement.oldLevel, result.settlement.newLevel);
+      printLevelUp(getDisplayUnitName(pet), result.settlement.oldLevel, result.settlement.newLevel);
     }
 
     // 开拓者经验结算

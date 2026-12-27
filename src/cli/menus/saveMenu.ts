@@ -10,7 +10,7 @@ import chalk from 'chalk';
 import { SaveManagementService } from '../../services/SaveManagementService.js';
 import { printDivider, printInfo } from '../display.js';
 import { MAIN_MENU_SIGNAL, isMainMenuSignal, promptActionMenu, withPromptSaveContext } from '../menuUtils.js';
-import { t } from '../../i18n/index.js';
+import { setLang, t } from '../../i18n/index.js';
 
 async function pressEnter() {
   await inquirer.prompt([{ type: 'input', name: '_', message: chalk.gray(t('common.pressEnter')) }]);
@@ -61,6 +61,7 @@ async function handleRestore(saveData: SaveData, storage: LocalStorage) {
 
   const result = SaveManagementService.restoreBackup(selected, storage.getPath());
   if (result.success) {
+    setLang(result.saveData.settings.language);
     console.log(chalk.green(`\n${t('save.restoreSuccess')}`));
     await withPromptSaveContext(() => result.saveData, pressEnter);
     return result.saveData;

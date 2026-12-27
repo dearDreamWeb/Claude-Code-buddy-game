@@ -1,7 +1,6 @@
-import stringWidth from 'string-width';
 import { t } from '../../i18n/index.js';
 import type { BattleRenderFrame, BattleRenderUnit } from '../../types/battle.js';
-import { getBattleOutputWidth } from './battleOutput.js';
+import { getBattleOutputWidth, packBattleEntries } from './battleOutput.js';
 
 function percent(current: number, max: number): number {
   if (!Number.isFinite(current) || !Number.isFinite(max) || max <= 0) return 0;
@@ -17,31 +16,13 @@ function formatUnit(unit: BattleRenderUnit): string {
   return text;
 }
 
-/** Pack whole unit entries where possible, preserving all HP and Toughness values. */
-function packSide(label: string, entries: string[], width: number): string[] {
-  const lines: string[] = [];
-  let row = label;
-  const indent = ' '.repeat(Math.min(stringWidth(label), 4));
-  for (const entry of entries.length ? entries : [t('battle.squad.wiped')]) {
-    const separator = row === label || row === indent ? ' ' : '  /  ';
-    if (row !== label && row !== indent && stringWidth(row + separator + entry) > width) {
-      lines.push(row);
-      row = indent + entry;
-    } else {
-      row += separator + entry;
-    }
-  }
-  lines.push(row);
-  return lines;
-}
-
 export function formatCompactFrame(frame: BattleRenderFrame, width = getBattleOutputWidth() - 2): string[] {
   const allies = frame.allies.map(formatUnit);
   const enemies = frame.enemies.map(formatUnit);
   if (frame.reserveCount > 0) enemies.push(t('battle.compact.reserve', { n: frame.reserveCount }));
   return [
-    ...packSide(t('battle.compact.allies'), allies, width),
-    ...packSide(t('battle.compact.enemies'), enemies, width),
+    ...packBattleEntries(t('battle.compact.allies'), allies.length ? allies : [t('battle.squad.wiped')], width),
+    ...packBattleEntries(t('battle.compact.enemies'), enemies.length ? enemies : [t('battle.squad.wiped')], width),
     t('battle.compact.sp', { p: frame.playerSp, pm: frame.maxPlayerSp, e: frame.enemySp, em: frame.maxEnemySp }),
   ];
 }

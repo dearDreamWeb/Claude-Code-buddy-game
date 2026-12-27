@@ -15,6 +15,8 @@ import { recordMonsterEncounter } from '../../services/CollectionService.js';
 import { RELIC_SETS, SLOT_NAMES, STAT_NAMES, getLCPassiveDesc } from '../../logic/Equipment.js';
 import { colorStars } from '../../ui/EquipmentMenu.js';
 import { t } from '../../i18n/index.js';
+import { getDungeonDisplayText } from '../../services/dungeonConfig.js';
+import { getDisplayUnitName } from '../../i18n/displayUnits.js';
 
 export async function pressEnterToContinue() {
   await inquirer.prompt([{ type: 'input', name: '_', message: chalk.gray(t('common.pressEnter')) }]);
@@ -84,7 +86,7 @@ export function printExtraInventoryPreview(rewards: Partial<InventoryRewards>) {
 }
 
 export function printDungeonSettlement(dungeon: DungeonConfig, tier: number, settlement: BattleSettlement & { extraRewards: InventoryRewards }, printDropsSummary: (drops: ResourceAmounts) => void) {
-  console.log(chalk.bold(`\n${t('dungeon.settle', { dname: dungeon.name, tier })}`));
+  console.log(chalk.bold(`\n${t('dungeon.settle', { dname: getDungeonDisplayText(dungeon, 'name'), tier })}`));
   if (
     settlement.expGained <= 0 &&
     Object.keys(settlement.drops || {}).length === 0 &&
@@ -96,7 +98,7 @@ export function printDungeonSettlement(dungeon: DungeonConfig, tier: number, set
   if (settlement.petResults?.length) {
     console.log(t('bossUi.squadExpPre') + chalk.yellow('+' + settlement.expGained));
     for (const pr of settlement.petResults) {
-      console.log(t('bossUi.petExpPre', { name: pr.updatedPet.name }) + chalk.yellow('+' + pr.expGained));
+      console.log(t('bossUi.petExpPre', { name: getDisplayUnitName(pr.updatedPet) }) + chalk.yellow('+' + pr.expGained));
     }
   } else {
     console.log(t('bossUi.expSoloPre') + chalk.yellow('+' + settlement.expGained));
@@ -133,7 +135,7 @@ export function printChallengeSettlement({ title, settlement, extraResources = {
   if (settlement.petResults?.length) {
     console.log(t('bossUi.squadExpPre') + chalk.yellow('+' + settlement.expGained));
     for (const pr of settlement.petResults) {
-      console.log(t('bossUi.petExpPre', { name: pr.updatedPet.name }) + chalk.yellow('+' + pr.expGained));
+      console.log(t('bossUi.petExpPre', { name: getDisplayUnitName(pr.updatedPet) }) + chalk.yellow('+' + pr.expGained));
     }
   } else {
     console.log(t('bossUi.expSoloPre') + chalk.yellow('+' + settlement.expGained));

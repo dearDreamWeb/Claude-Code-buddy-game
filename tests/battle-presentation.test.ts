@@ -10,6 +10,8 @@ import { printSingleBattleBoard, printTeamBattleBoard, printTeamSettlementBoard 
 import type { BattlePreviewEnemy } from '../src/cli/battlePresentation/battleBoardPreview.js';
 import { showSettingsMenu } from '../src/cli/menus/settingsMenu.js';
 import { printBanner } from '../src/cli/display.js';
+import { printTeamCompact } from '../src/cli/menus/teamMenu.js';
+import { createWarpLaneDevSave } from '../src/utils/devProfileWarp.js';
 import { isMainMenuSignal } from '../src/cli/menuUtils.js';
 import { BattleService } from '../src/services/BattleService.js';
 import { startTeamBattle, runTeamBattle } from '../src/services/TeamBattleService.js';
@@ -174,6 +176,7 @@ test('单人与编队连战逐场透传战况快照，最终结算仍正常执�
 
 test('开战卡片和分隔线适配中英文 40、60、80、120 列终端', () => {
   const save = createSave();
+  const warpSave = createWarpLaneDevSave();
   const oldLog = console.log;
   const columns = Object.getOwnPropertyDescriptor(process.stdout, 'columns');
   const enemy: BattlePreviewEnemy = {
@@ -189,6 +192,7 @@ test('开战卡片和分隔线适配中英文 40、60、80、120 列终端', () 
         const output: string[] = [];
         console.log = (...args) => output.push(args.map(String).join(' '));
         printBanner();
+        printTeamCompact(warpSave);
         printSingleBattleBoard(save.pets[0], 1, enemy);
         printTeamBattleBoard(save.pets, [enemy, { ...enemy, name: 'Another long enemy with a lengthy description' }]);
         for (const line of output.join('\n').split('\n')) {
@@ -196,6 +200,7 @@ test('开战卡片和分隔线适配中英文 40、60、80、120 列终端', () 
         }
         if (lang === 'en' && width === 80) {
           assert.ok(output.join('\n').split('\n').some(line => line.includes('Jing Yuan') && line.includes('Limited')));
+          assert.match(output.join('\n'), /#4 Aventurine Lv\.45/);
         }
       }
     }

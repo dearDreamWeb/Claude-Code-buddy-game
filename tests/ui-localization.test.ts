@@ -5,20 +5,54 @@ import { setLang, t } from '../src/i18n/index.js';
 import { CHANGELOG_EN } from '../src/i18n/changelog.en.js';
 import { loadChangelogJson } from '../src/utils/package.js';
 import { PET_TEMPLATES } from '../src/config/pets.config.js';
-import { createPlayer, createPet, createSaveDataFromPets } from '../src/models/SaveData.js';
+import { createPlayer, createPet, createSaveDataFromPets, normalizeSaveData } from '../src/models/SaveData.js';
 import { renderStock } from '../src/services/UtilityService.js';
+import { renderNewsList } from '../src/services/NewsService.js';
+import { renderWeatherInfo } from '../src/services/LocationService.js';
+import type { WeatherInfo } from '../src/services/LocationService.js';
 import { CatchupService } from '../src/services/CatchupService.js';
 import { OfflineRewardService } from '../src/services/OfflineRewardService.js';
 import { printPetCard } from '../src/cli/display.js';
+import { printStatusPanel } from '../src/cli/menus/mainMenuUtils.js';
+import { calcLevelFromExpForPet, expToLevel } from '../src/core/experience.js';
 import { handleFeed } from '../src/cli/menus/petMenuActions.js';
 import { showGrowthBoostMenu } from '../src/cli/menus/growthBoostMenu.js';
 import { showPetListMenu } from '../src/cli/menus/petListMenu.js';
 import { showVersionMenu } from '../src/cli/menus/versionMenu.js';
+import { handleStocks } from '../src/cli/menus/stockMenu.js';
+import { DEFAULT_STOCKS } from '../src/config/stocks.config.js';
 import { getHelpTopics } from '../src/i18n/getHelpTopics.js';
 import { getElementLabel } from '../src/config/elements.config.js';
-import { mockPrompt } from './testHelpers.js';
+import { mockPrompt, assertPresent } from './testHelpers.js';
 
 const chinese = /\p{Script=Han}/u;
+
+test('晋阶上限显示储存经验，满级显示 MAX，两个界面均无零分母', () => {
+  const oldLog = console.log;
+  const output: string[] = [];
+  try {
+    console.log = (...args) => output.push(args.map(String).join(' '));
+    for (const lang of ['zh', 'en']) {
+      setLang(lang);
+      for (const level of [19, 20, 80]) {
+        const pet = { ...createPet(PET_TEMPLATES.rabbit, 'Rabbit', 'common', 'calm'), breakthroughStage: level === 80 ? 6 : 0, totalExp: expToLevel(level) + 10 };
+        const save = createSaveDataFromPets(createPlayer('Test'), [pet]);
+        const progress = calcLevelFromExpForPet(pet);
+        output.length = 0;
+        printPetCard(pet, { showAscii: false });
+        printStatusPanel(save, pet, progress.level, progress.currentExp, progress.neededExp, progress.progress, { consecutiveDays: 1 });
+        const expected = level === 80 ? /MAX/ : level === 20 ? (lang === 'zh' ? /晋阶上限（储存 10）/ : /Ascension cap \(10 banked\)/) : /10\/\d+/;
+        for (const card of output) {
+          assert.match(card, expected);
+          assert.doesNotMatch(card, /\b10\/0\b/);
+        }
+      }
+    }
+  } finally {
+    console.log = oldLog;
+    setLang('zh');
+  }
+});
 
 test('新手引导与帮助同步七属性、光锥等级及实际每日刷新规则', () => {
   try {
@@ -52,6 +86,48 @@ test('股票行情缺少数值或盘口字段时显示占位符并保留有效�
   assert.match(result, /—/);
   assert.doesNotMatch(result, /undefined|NaN|Infinity/);
   assert.doesNotThrow(() => renderStock([]));
+});
+
+test('外部新闻和天气接口返回空白或损坏行时仍显示有效行', () => {
+  const news = renderNewsList([{ title: 'Valid topic', index: 1 }, null, 7, { link: 'https://example.com/?q=Second' }], 'Test');
+  assert.match(news, /Valid topic/);
+  assert.match(news, /Second/);
+  assert.doesNotMatch(news, /undefined|NaN/);
+  assert.doesNotThrow(() => renderNewsList({ items: [] }, 'Malformed response'));
+  const weather = { status: 'ok', now: { tmp: 20 }, daily_forecast: [null, 'invalid', { date: '2026-12-27', tmp_max: 22 }] } as unknown as WeatherInfo;
+  const forecast = renderWeatherInfo(weather);
+  assert.match(forecast, /20°C/);
+  assert.match(forecast, /2026-12-27/);
+  assert.match(forecast, /22°C/);
+  assert.doesNotMatch(forecast, /undefined|NaN/);
+});
+
+test('自选股允许删除最后一只并持久化空列表，取消删除没有成功提示', async () => {
+  const oldPrompt = inquirer.prompt;
+  const oldLog = console.log;
+  const output: string[] = [];
+  try {
+    console.log = (...args) => output.push(args.map(String).join(' '));
+    const pet = createPet(PET_TEMPLATES.rabbit, 'Rabbit', 'common', 'calm');
+    const save = createSaveDataFromPets(createPlayer('Test'), [pet]);
+    assert.deepEqual(save.stocks, DEFAULT_STOCKS);
+    assert.deepEqual(assertPresent(normalizeSaveData({ ...save, stocks: undefined })).stocks, DEFAULT_STOCKS);
+    save.stocks = [DEFAULT_STOCKS[0]];
+    const answers = ['__remove__', '__cancel__', '__remove__', DEFAULT_STOCKS[0].code, 'back'];
+    inquirer.prompt = mockPrompt(([question]) => ({ [question.name]: answers.shift() }));
+    const result = await handleStocks(save, pet);
+    const normalized = assertPresent(normalizeSaveData(result));
+    assert.deepEqual(normalized.stocks, []);
+    assert.doesNotMatch(output.join('\n'), /已从自选列表移除：__cancel__/);
+    inquirer.prompt = mockPrompt(([question]) => {
+      assert.equal(question.choices.some(choice => choice.value === DEFAULT_STOCKS[0].code), false);
+      return { [question.name]: 'back' };
+    });
+    assert.deepEqual(assertPresent(normalizeSaveData(await handleStocks(normalized, pet))).stocks, []);
+  } finally {
+    inquirer.prompt = oldPrompt;
+    console.log = oldLog;
+  }
 });
 
 test('中文喂食反馈显示开心，存档心情仍为 happy', async () => {

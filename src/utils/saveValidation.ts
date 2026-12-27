@@ -11,7 +11,7 @@
  * 周重置基准：周一 4:00
  */
 
-import { getDailyResetStart } from './time.js';
+import { getDailyResetStart, todayStr, calendarDaysBetween } from './time.js';
 import { INITIAL_RESOURCES, MAX_LEVEL, MAX_STAMINA_OVERFLOW } from '../config/game.config.js';
 import { SYSTEM_MAILS } from '../services/mailCatalog.js';
 import type { Pet, ResourceAmounts, SaveData } from '../types/game.js';
@@ -57,7 +57,7 @@ function accountAgeDays(createdAt: number, nowTs: number): number {
   if (!createdAt || createdAt <= 0) return 1;
   const createdReset = getDailyResetStart(createdAt);
   const nowReset = getDailyResetStart(nowTs);
-  const days = Math.floor((nowReset - createdReset) / (24 * 60 * 60 * 1000)) + 1;
+  const days = calendarDaysBetween(todayStr(createdReset), todayStr(nowReset)) + 1;
   return Math.max(1, days);
 }
 

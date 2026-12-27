@@ -15,7 +15,8 @@ import { handleExit } from '../src/cli/menus/mainMenuUtils.js';
 import { showSaveMenu } from '../src/cli/menus/saveMenu.js';
 import { persistPromptSaveContext, pushPromptSaveContext, setPromptSaveStorage, consumeLastPromptSavedData } from '../src/cli/menuUtils.js';
 import { PET_TEMPLATES } from '../src/config/pets.config.js';
-import { setLang, t } from '../src/i18n/index.js';
+import { createRelic, createLightCone } from '../src/logic/Equipment.js';
+import { getLang, setLang, t } from '../src/i18n/index.js';
 import { createPet, createPlayer, createSaveDataFromPets } from '../src/models/SaveData.js';
 import { MailService } from '../src/services/MailService.js';
 import { LocalStorage } from '../src/storage/LocalStorage.js';
@@ -92,12 +93,15 @@ test('save management reports filesystem errors and keeps rapid backups distinct
 
     const current = assertPresent(await storage.load({ readOnly: true }));
     current.player.name = 'Changed Player';
+    current.settings.language = 'en';
+    setLang('en');
     assert.equal(await storage.save(current), true);
     const oldPrompt = inquirer.prompt;
     const answers = ['restore', first.backupPath, true, '', 'back'];
     setPromptSaveStorage(storage);
     inquirer.prompt = mockPrompt(async ([question]) => {
       if (question.name === '_') {
+        assert.equal(getLang(), 'zh');
         assert.equal(await persistPromptSaveContext(), true);
         assert.equal(assertPresent(await storage.load({ readOnly: true })).player.name, 'Test Player');
       }
@@ -108,6 +112,7 @@ test('save management reports filesystem errors and keeps rapid backups distinct
       assert.equal(answers.length, 0);
     } finally {
       inquirer.prompt = oldPrompt;
+      setLang('zh');
       setPromptSaveStorage(null);
       consumeLastPromptSavedData();
     }
@@ -268,6 +273,35 @@ test('non-numeric resource balances are rejected and recoverable from the previo
   fs.writeFileSync(savePath, encryptSave(broken));
   const recovered = assertPresent(await storage.load());
   assert.equal(recovered.player.resources.gold, original.player.resources.gold);
+});
+
+test('invalid pet templates and incomplete equipment trigger recovery before gameplay can crash', async context => {
+  const dir = temporaryDirectory(context);
+  const original = makeSave();
+  const relic = createRelic('head', 'grand_duke');
+  const cone = createLightCone('warp_lc_dawn');
+  original.inventory.relics.push(relic);
+  original.inventory.lightCones.push(cone);
+  const brokenSnapshots = [
+    { ...original, pets: [{ ...original.pets[0], speciesId: 'unknown_species' }] },
+    { ...original, inventory: { ...original.inventory, relics: [{ ...relic, mainStat: undefined }] } },
+    { ...original, inventory: { ...original.inventory, relics: [{ ...relic, subStats: null }] } },
+    { ...original, inventory: { ...original.inventory, lightCones: [{ ...cone, baseAtk: undefined }] } },
+  ];
+  for (const [index, broken] of brokenSnapshots.entries()) {
+    const filename = `save-${index}.json`;
+    const savePath = path.join(dir, filename);
+    const storage = new LocalStorage(savePath);
+    assert.equal(await storage.save(original), true);
+    const raw = encryptSave(broken);
+    fs.writeFileSync(savePath, raw);
+    assert.equal(await storage.load({ readOnly: true }), null);
+    const recovered = assertPresent(await storage.load());
+    assert.equal(recovered.pets[0].speciesId, original.pets[0].speciesId);
+    assert.deepEqual(recovered.inventory, original.inventory);
+    const backup = assertPresent(fs.readdirSync(dir).find(name => name.startsWith(`${filename}.broken-`)));
+    assert.equal(fs.readFileSync(path.join(dir, backup), 'utf8'), raw);
+  }
 });
 
 test('controlled exit reports failure when the final save cannot be written', async () => {

@@ -214,6 +214,7 @@ export const zhBase = {
   'display.rarity': '稀有度',
   'display.element': '元素',
   'display.level': '等级',
+  'display.expAtAscensionCap': '晋阶上限（储存 {exp}）',
   'display.mood': '心情',
   'display.personality': '性格',
   'display.intimacy': '亲密度',

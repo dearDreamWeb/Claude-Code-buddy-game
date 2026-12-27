@@ -33,10 +33,15 @@ import { PET_TEMPLATES } from '../config/pets.config.js';
 import { getPathForSpecies, PATH_META } from '../config/paths.config.js';
 import type { DailyData, EndgameState, GameSettings, LightConeRef, Pet, Player, RelicRef, RelicSlot, Resources, SaveData, SimUniverseState, Talent } from '../types/game.js';
 import { normalizeBattlePresentation } from '../config/battlePresentation.config.js';
+import { DEFAULT_STOCKS } from '../config/stocks.config.js';
 import type { SuRun } from '../types/simUniverse.js';
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return Boolean(isLegacyPlainObject(value));
+}
+
+function isFiniteStat(value: unknown): boolean {
+  return isPlainObject(value) && typeof value.key === 'string' && typeof value.value === 'number' && Number.isFinite(value.value);
 }
 
 const petTemplates: Record<string, { id: string; characterTemplateId?: string | null }> = PET_TEMPLATES;
@@ -157,7 +162,7 @@ function normalizePet(pet: unknown): Pet | null {
   if (!isPlainObject(pet)) return null;
   if (typeof pet.id !== 'string' || !pet.id) return null;
   if (typeof pet.name !== 'string' || !pet.name) return null;
-  if (typeof pet.speciesId !== 'string' || !pet.speciesId) return null;
+  if (typeof pet.speciesId !== 'string' || !Object.hasOwn(petTemplates, pet.speciesId)) return null;
   if (typeof pet.rarity !== 'string' || !pet.rarity) return null;
   if (typeof pet.personality !== 'string' || !pet.personality) return null;
   if (typeof pet.element !== 'string' || !pet.element) return null;
@@ -294,6 +299,11 @@ export function normalizeSaveData(data: unknown): SaveData | null {
   }
 
   const activePetId = pets.find(pet => pet.id === data.activePetId)?.id ?? pets[0].id;
+  const inventory = migrateInventory(data);
+  // 缺少数值词条或光锥基础属性会导致详情、强化和战斗崩溃或产生 NaN。
+  // 交给存档恢复机制处理，避免将损坏装备写回存档。
+  if (inventory.relics.some(relic => !isFiniteStat(relic.mainStat) || !Array.isArray(relic.subStats) || !relic.subStats.every(isFiniteStat)) ||
+      inventory.lightCones.some(cone => ![cone.baseHp, cone.baseAtk, cone.baseDef].every(Number.isFinite))) return null;
 
   const lastExitTime = normalizeNumber(data.lastExitTime, now());
 
@@ -304,7 +314,7 @@ export function normalizeSaveData(data: unknown): SaveData | null {
     playerName: player.name,
     pets,
     activePetId,
-    inventory: migrateInventory(data),
+    inventory,
     daily: normalizeDaily(data.daily),
     bossRecord: isPlainObject(data.bossRecord) ? {
       dailyBoss: isPlainObject(data.bossRecord.dailyBoss)
@@ -320,7 +330,7 @@ export function normalizeSaveData(data: unknown): SaveData | null {
     lastStaminaRegenTime: normalizeNumber(data.lastStaminaRegenTime, lastExitTime),
     offlineRewardPending: Boolean(data.offlineRewardPending),
     offlineRewardMillis: Math.max(0, normalizeNumber(data.offlineRewardMillis, 0)),
-    stocks: Array.isArray(data.stocks) ? data.stocks.filter((entry): entry is { code: string; name: string } => isPlainObject(entry) && typeof entry.code === 'string' && typeof entry.name === 'string') : [],
+    stocks: Array.isArray(data.stocks) ? data.stocks.filter((entry): entry is { code: string; name: string } => isPlainObject(entry) && typeof entry.code === 'string' && typeof entry.name === 'string') : [...DEFAULT_STOCKS],
     redeemedCodes: isPlainObject(data.redeemedCodes) ? data.redeemedCodes : {},
     shopStatus: isPlainObject(data.shopStatus) ? data.shopStatus : {},
     fortuneStatus: normalizeFortune(data.fortuneStatus),

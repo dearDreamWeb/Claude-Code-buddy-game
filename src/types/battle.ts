@@ -354,7 +354,7 @@ export interface SkillResult {
 export interface SkillEffect {
   stat?: string;
   target?: string;
-  statusName?: string;
+  burnType?: 'burn' | 'poison';
   damageReduction?: number;
   normalDmgBonus?: number;
   critBonus?: number;

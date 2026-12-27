@@ -18,9 +18,8 @@ export function ensureDotStacks(combatant: Combatant): DotStack[] {
 }
 
 /** 从 legacy 灼烧/中毒 同步到栈（applyDamageOverTime 后调用） */
-export function registerBurnLikeDot(defender: Combatant, attacker: Combatant | null | undefined): void {
+export function registerBurnLikeDot(defender: Combatant, attacker: Combatant | null | undefined, type: 'burn' | 'poison'): void {
   if (!defender.isBurning || (defender.burnDuration || 0) <= 0) return;
-  const type = (defender.burnLabel || '').includes('毒') ? 'poison' : 'burn';
   const stacks = ensureDotStacks(defender);
   const k = dotKey(type, attacker?.entityId);
   let row = stacks.find(s => s.key === k && s.type === type);

@@ -18,6 +18,7 @@ import { t, isZh } from '../../i18n/index.js';
 import { showTeamResonancePanel, showTeamPresetMenu } from './teamMenuExtras.js';
 import { getTeamDisplayName, promptTeamNameEdit } from './teamMenuName.js';
 import { getDisplayUnitName } from '../../i18n/displayUnits.js';
+import { packBattleEntries, writeBattleOutput } from '../battlePresentation/battleOutput.js';
 
 function localizeTeamName(name: string) {
   if (isZh()) return name;
@@ -102,7 +103,8 @@ export function printTeamCompact(saveData: SaveData) {
     const { level } = calcLevelFromExpForPet(pet);
     return `#${i + 1} ${getDisplayUnitName(pet)} Lv.${level}`;
   });
-  console.log(chalk.gray(t('team.compact', { title, parts: parts.join(' / ') })));
+  const label = t('team.compact', { title, parts: '' }).trimEnd();
+  writeBattleOutput(chalk.gray(packBattleEntries(label, parts).join('\n')));
 }
 
 async function handleAdd(saveData: SaveData) {

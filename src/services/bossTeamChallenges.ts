@@ -7,53 +7,28 @@ import {
   getWeeklyResetStart,
   now,
 } from '../utils/time.js';
-import {
-  DAILY_BOSS_POOL,
-  WEEKLY_BOSS_POOL,
-  LEVEL_BOSSES,
-} from '../config/boss.config.js';
+import { LEVEL_BOSSES } from '../config/boss.config.js';
+import { BossService } from './BossService.js';
 import { ResourceService } from './ResourceService.js';
 import { calcLevelFromExpForPet } from '../core/experience.js';
 import { startTeamBossBattle, runTeamBattle } from './TeamBattleService.js';
 import { settleTeamBossBattle } from './TeamBattleSettlement.js';
 import { snapshotParticipation } from './teamBattleCarry.js';
 import { t } from '../i18n/index.js';
-import type { BattleRenderer, BossTemplate } from '../types/battle.js';
+import type { BattleRenderer } from '../types/battle.js';
 import type { BossRecord, Inventory, Pet, Resources } from '../types/game.js';
 
 const DAILY_RESET_HOUR = 4;
 const WEEKLY_RESET_WEEKDAY = 1;
 const WEEKLY_RESET_HOUR = 4;
 
-function pickStableBoss(pool: BossTemplate[], seed: string): BossTemplate {
-  let hash = 0;
-  for (const char of seed) {
-    hash = ((hash * 31) + char.charCodeAt(0)) >>> 0;
-  }
-  return pool[hash % pool.length];
-}
-
-function getDailyBoss(bossRecord: BossRecord, ts = now()): BossTemplate {
-  const rec = bossRecord.dailyBoss;
-  const currentPeriodStart = getDailyResetStart(ts, DAILY_RESET_HOUR);
-  if (rec.periodStart === currentPeriodStart && rec.currentBossId) {
-    return DAILY_BOSS_POOL.find(b => b.id === rec.currentBossId) || pickStableBoss(DAILY_BOSS_POOL, `daily:${currentPeriodStart}`);
-  }
-  return pickStableBoss(DAILY_BOSS_POOL, `daily:${currentPeriodStart}`);
-}
-
-function getWeeklyBoss(bossRecord: BossRecord, ts = now()): BossTemplate {
-  const rec = bossRecord.weeklyBoss;
-  const currentPeriodStart = getWeeklyResetStart(ts, WEEKLY_RESET_WEEKDAY, WEEKLY_RESET_HOUR);
-  if (rec.periodStart === currentPeriodStart && rec.currentBossId) {
-    return WEEKLY_BOSS_POOL.find(b => b.id === rec.currentBossId) || pickStableBoss(WEEKLY_BOSS_POOL, `weekly:${currentPeriodStart}`);
-  }
-  return pickStableBoss(WEEKLY_BOSS_POOL, `weekly:${currentPeriodStart}`);
-}
-
 export async function challengeDailyBossTeam(teamPets: Pet[], resources: Resources, bossRecord: BossRecord, onTurn: BattleRenderer | null = null, inventory: Inventory | null = null, allPets: Pet[] | null = null, expectedBossId?: string) {
   const currentTime = now();
-  const boss = getDailyBoss(bossRecord, currentTime);
+  if (!BossService.canChallengeDailyBoss(bossRecord, currentTime)) {
+    const remaining = BossService.dailyBossCooldownRemaining(bossRecord, currentTime);
+    return { success: false as const, message: t('boss.msg.dailyBlock', { line: BossService.formatCooldown(remaining) }) };
+  }
+  const boss = BossService.getDailyBoss(bossRecord, currentTime);
   if (expectedBossId && boss.id !== expectedBossId) {
     return { success: false as const, message: t('boss.msg.refreshed') };
   }
@@ -93,7 +68,11 @@ export async function challengeDailyBossTeam(teamPets: Pet[], resources: Resourc
 
 export async function challengeWeeklyBossTeam(teamPets: Pet[], resources: Resources, bossRecord: BossRecord, onTurn: BattleRenderer | null = null, inventory: Inventory | null = null, allPets: Pet[] | null = null, expectedBossId?: string) {
   const currentTime = now();
-  const boss = getWeeklyBoss(bossRecord, currentTime);
+  if (!BossService.canChallengeWeeklyBoss(bossRecord, currentTime)) {
+    const remaining = BossService.weeklyBossCooldownRemaining(bossRecord, currentTime);
+    return { success: false as const, message: t('boss.msg.weeklyBlock', { line: BossService.formatCooldown(remaining) }) };
+  }
+  const boss = BossService.getWeeklyBoss(bossRecord, currentTime);
   if (expectedBossId && boss.id !== expectedBossId) {
     return { success: false as const, message: t('boss.msg.refreshed') };
   }

@@ -4,9 +4,16 @@
 
 import { ELITE_STAMINA_COST, BOSS_STAMINA_COST } from '../config/game.config.js';
 import { getMaxDungeonTierForPlayerLevel } from '../config/playerUnlocks.js';
+import { t } from '../i18n/index.js';
 
 export interface DungeonTier { enemyMult: number; staminaExtra: number; minLevel: number; desc: string }
 export interface DungeonConfig { id: string; name: string; icon: string; description: string; enemyName: string; staminaCost: number; isBoss: boolean; enemySkills: string[]; hasTiers: boolean }
+
+export function getDungeonDisplayText(dungeon: DungeonConfig, field: 'name' | 'description'): string {
+  const key = `dungeon.${dungeon.id}.${field}`;
+  const translated = t(key);
+  return translated === key ? dungeon[field] : translated;
+}
 
 export const DUNGEON_TIERS: Record<number, DungeonTier> = {
   1:  { enemyMult: 0.6,  staminaExtra: 0,  minLevel: 1,  desc: '入门  适合 Lv.1-7，掉落以3星为主' },

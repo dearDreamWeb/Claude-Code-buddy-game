@@ -25,7 +25,7 @@ export const ENEMY_SKILLS = {
     type: 'active',
     element: 'dark',
     damageMult: 1.2,
-    effect: { burnChance: 1.0, burnDmgRate: 0.06, burnDuration: 4, statusName: '中毒' },
+    effect: { burnChance: 1.0, burnDmgRate: 0.06, burnDuration: 4, burnType: 'poison' },
     mpCost: 20,
     cooldown: 3,
     unlockRarity: 'common',

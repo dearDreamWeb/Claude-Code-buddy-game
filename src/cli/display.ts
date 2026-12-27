@@ -13,7 +13,7 @@ import { PET_TEMPLATES } from '../config/pets.config.js';
 import { isWarpLanePet, getPetRarityDisplayName } from '../utils/petDisplayRarity.js';
 import { getPathForSpecies, getPathLabel } from '../config/paths.config.js';
 import { getPetAscii } from '../config/petAscii.config.js';
-import { calcLevelFromExpForPet } from '../core/experience.js';
+import { calcLevelFromExpForPet, PET_LC_MAX_LEVEL } from '../core/experience.js';
 import { calcAllStats } from '../core/stats.js';
 import { getUnitSubLabel, isCharacterTemplate } from '../utils/seriesLabel.js';
 import { t } from '../i18n/index.js';
@@ -111,6 +111,12 @@ export function printPetAscii(pet: Pet) {
 }
 
 // ===== 宠物信息卡片 =====
+export function formatPetExpProgress(level: number, currentExp: number, neededExp: number): string {
+  if (neededExp > 0 && Number.isFinite(neededExp)) return `${currentExp}/${neededExp}`;
+  if (level >= PET_LC_MAX_LEVEL) return 'MAX';
+  return t('display.expAtAscensionCap', { exp: currentExp });
+}
+
 export function printPetCard(pet: Pet, options: { showAscii?: boolean } = {}) {
   const { showAscii = true } = options;
   if (showAscii) {
@@ -128,7 +134,7 @@ export function printPetCard(pet: Pet, options: { showAscii?: boolean } = {}) {
     `${chalk.bold(t('display.name'))}: ${chalk.cyan(getDisplayUnitName(pet))}  ${chalk.gray(`(${getDisplayUnitName(template)})`)}`,
     `${chalk.bold(t('display.path'))}: ${chalk.magenta(getPathLabel(pathId))}`,
     `${chalk.bold(t('display.rarity'))}: ${colorPetRarity(pet)}  ${chalk.bold(t('display.element'))}: ${colorElement(pet.element)}`,
-    `${chalk.bold(t('display.level'))}: ${chalk.yellow(`Lv.${level}`)}  ${chalk.gray(`${currentExp}/${neededExp === Infinity ? 'MAX' : neededExp} EXP`)}`,
+    `${chalk.bold(t('display.level'))}: ${chalk.yellow(`Lv.${level}`)}  EXP ${chalk.gray(formatPetExpProgress(level, currentExp, neededExp))}`,
     `  ${progressBar}`,
     `${chalk.bold(t('display.mood'))}: ${colorMood(pet.mood)}  ${isCharacterTemplate(template) ? '' : `${chalk.bold(t('display.personality'))}: ${chalk.cyan(getUnitSubLabel(pet, template))}`}`,
     `${chalk.bold(t('display.intimacy'))}: ${chalk.magenta(pet.intimacy || 0)}  ${chalk.bold(t('display.loyalty'))}: ${chalk.blue(pet.loyalty || 0)}`,

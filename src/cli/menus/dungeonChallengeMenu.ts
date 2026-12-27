@@ -21,6 +21,7 @@ import {
   printChallengeSettlement, printExtraInventoryPreview,
 } from './dungeonUtils.js';
 import { t } from '../../i18n/index.js';
+import { getDisplayUnitName } from '../../i18n/displayUnits.js';
 
 export async function showRankingMenu(saveData: SaveData) {
   const summary = getRankingSummary(saveData.challengeRecords);
@@ -106,10 +107,10 @@ export async function showEndlessTowerMenu(saveData: SaveData, pet: Pet, createT
     const { printLevelUp } = await import('../display.js');
     if (result.settlement.petResults?.length) {
       for (const pr of result.settlement.petResults) {
-        if (pr.leveledUp) printLevelUp(pr.updatedPet.name, pr.oldLevel, pr.newLevel);
+        if (pr.leveledUp) printLevelUp(getDisplayUnitName(pr.updatedPet), pr.oldLevel, pr.newLevel);
       }
     } else if (result.settlement.leveledUp) {
-      printLevelUp(pet.name, result.settlement.oldLevel, result.settlement.newLevel);
+      printLevelUp(getDisplayUnitName(pet), result.settlement.oldLevel, result.settlement.newLevel);
     }
 
     stagedSaveData = applyChallengeResult(saveData, pet, result);
@@ -183,10 +184,10 @@ export async function showEventDungeonMenu(saveData: SaveData, pet: Pet, createT
     const { printLevelUp } = await import('../display.js');
     if (result.settlement.petResults?.length) {
       for (const pr of result.settlement.petResults) {
-        if (pr.leveledUp) printLevelUp(pr.updatedPet.name, pr.oldLevel, pr.newLevel);
+        if (pr.leveledUp) printLevelUp(getDisplayUnitName(pr.updatedPet), pr.oldLevel, pr.newLevel);
       }
     } else if (result.settlement.leveledUp) {
-      printLevelUp(pet.name, result.settlement.oldLevel, result.settlement.newLevel);
+      printLevelUp(getDisplayUnitName(pet), result.settlement.oldLevel, result.settlement.newLevel);
     }
 
     stagedSaveData = applyChallengeResult(saveData, pet, result);

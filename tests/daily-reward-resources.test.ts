@@ -8,12 +8,43 @@ import { PET_TEMPLATES } from '../src/config/pets.config.js';
 import { DAILY_BATTLE_TARGET } from '../src/config/game.config.js';
 import { createPlayer, createPet, createSaveDataFromPets, normalizeSaveData } from '../src/models/SaveData.js';
 import { DailyService } from '../src/services/DailyService.js';
+import { CatchupService } from '../src/services/CatchupService.js';
+import { isConsecutiveDay, todayStr } from '../src/utils/time.js';
 import { ResourceService } from '../src/services/ResourceService.js';
 import { showDailyMenu } from '../src/cli/menus/dailyMenu.js';
 import { isMainMenuSignal, ensureMenuPrompts, setPromptSaveStorage } from '../src/cli/menuUtils.js';
 import { runMainMenu } from '../src/cli/menus/mainMenu.js';
 import { LocalStorage } from '../src/storage/LocalStorage.js';
 import { assertPresent, mockPrompt } from './testHelpers.js';
+
+test('夏令时跨日签到和七日回流按日历天数正确结算', () => {
+  const previousTz = process.env.TZ;
+  const originalDate = Date;
+  try {
+    process.env.TZ = 'America/New_York';
+    let clock = new originalDate(2026, 2, 9, 12).getTime();
+    globalThis.Date = new Proxy(originalDate, {
+      construct(target, args, newTarget) { return Reflect.construct(target, args.length ? args : [clock], newTarget); },
+      get(target, key, receiver) { return key === 'now' ? () => clock : Reflect.get(target, key, receiver); },
+    });
+    const pet = createPet(PET_TEMPLATES.rabbit, 'Rabbit', 'common', 'calm');
+    const save = createSaveDataFromPets(createPlayer('Test'), [pet]);
+    for (const [month, day, previous, sevenDaysAgo] of [[2, 9, '2026-03-08', '2026-03-02'], [10, 2, '2026-11-01', '2026-10-26']] as const) {
+      clock = new originalDate(2026, month, day, 12).getTime();
+      assert.equal(isConsecutiveDay(previous, todayStr()), true);
+      save.daily.date = previous;
+      save.player.lastLoginDate = previous;
+      save.player.consecutiveLoginDays = 4;
+      assert.equal(DailyService.checkNewDay(save).updatedPlayer.consecutiveLoginDays, 5);
+      save.player.lastLoginDate = sevenDaysAgo;
+      assert.deepEqual(CatchupService.checkEligibility(save), { eligible: true, absentDays: 7 });
+    }
+  } finally {
+    globalThis.Date = originalDate;
+    if (previousTz === undefined) delete process.env.TZ;
+    else process.env.TZ = previousTz;
+  }
+});
 
 test('每日首次互动奖励只将数字资源写入存档', () => {
   const pet = createPet(PET_TEMPLATES.rabbit, 'Rabbit', 'common', 'calm');

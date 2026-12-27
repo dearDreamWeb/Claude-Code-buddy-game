@@ -7,6 +7,7 @@ import { PATH_IDS, getPathForSpecies, getPathLabel } from '../config/paths.confi
 import { createCombatant } from '../core/battle.js';
 import { getEquippedLightCone } from '../logic/EquipManager.js';
 import { detectArchetypeScores, pickPrimaryArchetype, ARCHETYPE_LABELS } from './archetypeDetect.js';
+import { getDisplayUnitName } from '../i18n/displayUnits.js';
 import type { Inventory, Pet } from '../types/game.js';
 
 type AnalysisPet = Pet & { atk?: number; spd?: number; crit?: number; inventory?: Inventory | null };
@@ -36,12 +37,12 @@ function assignRoles(teamPets: AnalysisPet[], inventory: Inventory | null | unde
     return pid === PATH_IDS.abundance || pid === PATH_IDS.preservation;
   });
   return {
-    mainC: mainC ? { name: mainC.name, path: getPathLabel(mainC.battlePath || getPathForSpecies(mainC.speciesId)) } : null,
+    mainC: mainC ? { name: getDisplayUnitName(mainC), path: getPathLabel(mainC.battlePath || getPathForSpecies(mainC.speciesId)) } : null,
     subC: subC && subC.id !== mainC?.id
-      ? { name: subC.name, path: getPathLabel(subC.battlePath || getPathForSpecies(subC.speciesId)) }
+      ? { name: getDisplayUnitName(subC), path: getPathLabel(subC.battlePath || getPathForSpecies(subC.speciesId)) }
       : null,
-    support: support ? { name: support.name, path: getPathLabel(support.battlePath || getPathForSpecies(support.speciesId)) } : null,
-    sustain: sustain ? { name: sustain.name, path: getPathLabel(sustain.battlePath || getPathForSpecies(sustain.speciesId)) } : null,
+    support: support ? { name: getDisplayUnitName(support), path: getPathLabel(support.battlePath || getPathForSpecies(support.speciesId)) } : null,
+    sustain: sustain ? { name: getDisplayUnitName(sustain), path: getPathLabel(sustain.battlePath || getPathForSpecies(sustain.speciesId)) } : null,
   };
 }
 

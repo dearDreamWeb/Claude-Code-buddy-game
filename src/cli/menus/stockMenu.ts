@@ -18,7 +18,7 @@ import { MAIN_MENU_SIGNAL, isMainMenuSignal, mainMenuChoice, promptActionMenu, w
 
 export async function handleStocks(saveData: SaveData, pet: Pet) {
   return withPromptSaveContext(() => saveData, async () => {
-    if (!saveData.stocks || (saveData.stocks || []).length === 0) {
+    if (!saveData.stocks) {
       saveData = { ...saveData, stocks: [...DEFAULT_STOCKS] };
     }
 
@@ -126,6 +126,7 @@ async function removeStock(saveData: SaveData) {
   }]);
 
   if (isMainMenuSignal(code)) return MAIN_MENU_SIGNAL;
+  if (code === '__cancel__') return saveData;
   if (code === '__cancel__') return saveData;
 
   const removed = (saveData.stocks || []).find(s => s.code === code);

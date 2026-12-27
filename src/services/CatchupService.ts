@@ -2,7 +2,7 @@
  * 回流补给服务
  */
 
-import { todayStr } from '../utils/time.js';
+import { todayStr, calendarDaysBetween } from '../utils/time.js';
 import { ResourceService } from './ResourceService.js';
 import { calcLevelFromExpForPet } from '../core/experience.js';
 import type { ResourceAmounts, SaveData } from '../types/game.js';
@@ -11,18 +11,11 @@ import { t } from '../i18n/index.js';
 const MIN_ABSENT_DAYS = 7;
 const MAX_ABSENT_DAYS = 30;
 
-function daysBetween(dateStrA: string | null | undefined, dateStrB: string | null | undefined): number {
-  if (!dateStrA || !dateStrB) return 0;
-  const a = new Date(dateStrA + 'T00:00:00');
-  const b = new Date(dateStrB + 'T00:00:00');
-  return Math.floor((b.getTime() - a.getTime()) / (1000 * 60 * 60 * 24));
-}
-
 export class CatchupService {
   static checkEligibility(saveData: SaveData) {
     const lastLogin = saveData.player?.lastLoginDate;
     const today = todayStr();
-    const absentDays = daysBetween(lastLogin, today);
+    const absentDays = calendarDaysBetween(lastLogin, today);
     const alreadyClaimed = saveData.lastCatchupDate === today;
 
     return {

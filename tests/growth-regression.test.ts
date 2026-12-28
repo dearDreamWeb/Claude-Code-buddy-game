@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import inquirer from 'inquirer';
 import { PET_TEMPLATES } from '../src/config/pets.config.js';
 import { SKILLS } from '../src/config/skills.config.js';
 import { expToPetLevel } from '../src/config/starRailLeveling.js';
-import { createPet, createPlayer } from '../src/models/SaveData.js';
+import { createPet, createPlayer, createSaveDataFromPets } from '../src/models/SaveData.js';
 import { applyPetGrowthMode } from '../src/services/BulkGrowthService.js';
 import { calcSkillUpgradeCost, getEffectiveSkill, upgradeSkill } from '../src/services/SkillGrowthService.js';
 import { EvolutionService } from '../src/services/EvolutionService.js';
@@ -13,6 +14,8 @@ import { settleBattle, settleBossBattle } from '../src/services/BattleSettlement
 import { settleTeamBattle, settleTeamBossBattle } from '../src/services/TeamBattleSettlement.js';
 import { createRelic, enhanceRelic } from '../src/logic/Equipment.js';
 import { recommendEquipment } from '../src/services/RelicService.js';
+import { handleBreakthrough } from '../src/cli/menus/petMenuAdvanced.js';
+import { mockPrompt } from './testHelpers.js';
 
 test('批量养成在等级上限进行晋阶并准确扣除材料', () => {
   const pet = createPet(PET_TEMPLATES.rabbit, 'Rabbit', 'common', 'calm');
@@ -29,6 +32,25 @@ test('批量养成在等级上限进行晋阶并准确扣除材料', () => {
   assert.equal(result.resources.characterMaterials, 0);
   assert.equal(pet.breakthroughStage, 0);
   assert.equal(resources.characterMaterials, 1);
+});
+
+test('突破与觉醒菜单只显示一个返回选项并保留未解锁条件', async () => {
+  const oldPrompt = inquirer.prompt;
+  const oldLog = console.log;
+  const pet = createPet(PET_TEMPLATES.rabbit, 'Rabbit', 'common', 'calm');
+  const save = createSaveDataFromPets(createPlayer('Player'), [pet]);
+  try {
+    console.log = () => {};
+    inquirer.prompt = mockPrompt(([question]) => {
+      assert.equal(question.choices.filter(choice => choice.value === 'back').length, 1);
+      assert.ok(question.choices.some(choice => choice.value === 'awaken' && choice.disabled));
+      return { [question.name]: 'back' };
+    });
+    assert.equal(await handleBreakthrough(save, pet), save);
+  } finally {
+    inquirer.prompt = oldPrompt;
+    console.log = oldLog;
+  }
 });
 
 test('技能成长扣除资源并计算独立的有效技能效果', () => {

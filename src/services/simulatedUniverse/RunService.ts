@@ -3,10 +3,11 @@
  * 负责创建/推进/结束一次宇宙探索
  */
 import { generateNodeMap, getCurrentNode, markNodeCompleted, getProgress } from '../../config/simulatedUniverse/nodeMap.js';
-import { aggregateBlessingEffects, countBlessingsByPath } from './BlessingService.js';
+import { aggregateBlessingEffects, countBlessingsByPath, getRandomBlessing } from './BlessingService.js';
 import { aggregateCurioEffects } from './CurioService.js';
 import { isResonanceUnlocked, isResonanceEnhanced } from '../../config/simulatedUniverse/resonance.js';
 import { DEFAULT_DIFFICULTY_ID, getDifficulty } from '../../config/simulatedUniverse/difficulty.js';
+import { chance } from '../../utils/random.js';
 
 import type { SuBlessing, SuCurio, SuEffects, SuNodeReward, SuRun, SuRunOptions } from '../../types/simUniverse.js';
 import type { TeamCarryState } from '../../types/battle.js';
@@ -83,7 +84,14 @@ export function aggregateRunBuffs(run: SuRun) {
 
 /** 添加祝福到 run */
 export function addBlessing(run: SuRun, blessing: SuBlessing): SuRun {
-  return { ...run, blessings: [...run.blessings, blessing] };
+  if (run.blessings.some(item => item.id === blessing.id)) return run;
+  const blessings = [...run.blessings, blessing];
+  const doubleChance = aggregateCurioEffects(run.curios).doubleBlessingChance || 0;
+  if (doubleChance > 0 && chance(doubleChance)) {
+    const extra = getRandomBlessing('path_normal', blessing.path || run.chosenPath, blessings.map(item => item.id));
+    if (extra) blessings.push(extra);
+  }
+  return { ...run, blessings };
 }
 
 /** 添加奇物到 run */
@@ -122,5 +130,10 @@ export function completeNode(run: SuRun, worldIndex: number, nodeIndex: number):
 
 /** 更新 carry state */
 export function updateCarry(run: SuRun, carry: TeamCarryState | null): SuRun {
-  return { ...run, carryState: carry };
+  return { ...run, carryState: carry, pendingCarryEffects: [] };
+}
+
+/** 休整、交易与事件效果在下一场战斗按真实最大生命与能量上限结算。 */
+export function addCarryEffect(run: SuRun, effect: NonNullable<SuRun['pendingCarryEffects']>[number]): SuRun {
+  return { ...run, pendingCarryEffects: [...(run.pendingCarryEffects || []), effect] };
 }

@@ -11,9 +11,10 @@ import { snapshotParticipation, snapshotTeamCarry } from '../teamBattleCarry.js'
 import { calcLevelFromExpForPet } from '../../core/experience.js';
 import { SU_REWARD_TABLES } from '../../config/simulatedUniverse/rewards.js';
 import { getDifficulty, DEFAULT_DIFFICULTY_ID } from '../../config/simulatedUniverse/difficulty.js';
+import { addEnergy } from '../../core/battleSpEnergy.js';
 
 import type { BaseStats, Pet, SaveData } from '../../types/game.js';
-import type { BattleContext, BattleEnemy, BattleRenderer, EnemyEncounterTemplate, TeamCarryState } from '../../types/battle.js';
+import type { BattleContext, BattleEnemy, BattleRenderer, Combatant, EnemyEncounterTemplate, TeamCarryState } from '../../types/battle.js';
 import type { SuEffects, SuRun } from '../../types/simUniverse.js';
 import type { SuDifficulty } from '../../config/simulatedUniverse/difficulty.js';
 
@@ -54,7 +55,7 @@ function makeEnemy(template: EnemyEncounterTemplate, level: number, idx: number,
 export function buildSuBattleOverrides(blessingEffects: SuEffects, curioEffects: SuEffects): Partial<BattleContext> {
   const overrides: Partial<BattleContext> = {};
   // 攻击加成
-  const atkBonus = (blessingEffects.atkPct || 0) + (curioEffects.atkPct || 0);
+  const atkBonus = (blessingEffects.atkPct || 0) + (blessingEffects.teamAtkPct || 0) + (curioEffects.atkPct || 0);
   if (atkBonus > 0) overrides.suAtkPct = atkBonus;
   // 防御加成
   const defBonus = (blessingEffects.teamDefPct || 0) + (curioEffects.teamDefPct || 0) + (blessingEffects.defPct || 0);
@@ -63,10 +64,10 @@ export function buildSuBattleOverrides(blessingEffects: SuEffects, curioEffects:
   const spdBonus = (blessingEffects.spdPct || 0) + (blessingEffects.teamSpdPct || 0) + (curioEffects.spdPct || 0);
   if (spdBonus > 0) overrides.suSpdPct = spdBonus;
   // 暴击
-  if (blessingEffects.critRate || curioEffects.critRate) overrides.suCritRate = (blessingEffects.critRate || 0) + (curioEffects.critRate || 0);
-  if (blessingEffects.critDmg || curioEffects.critDmg) overrides.suCritDmg = (blessingEffects.critDmg || 0) + (curioEffects.critDmg || 0);
+  overrides.suCritRate = (blessingEffects.critRate || 0) + (blessingEffects.teamCritRate || 0) + (curioEffects.critRate || 0);
+  overrides.suCritDmg = (blessingEffects.critDmg || 0) + (blessingEffects.teamCritDmg || 0) + (curioEffects.critDmg || 0);
   // HP
-  if (curioEffects.teamHpPct) overrides.suHpPct = curioEffects.teamHpPct;
+  overrides.suHpPct = (blessingEffects.teamHpPct || 0) + (curioEffects.teamHpPct || 0);
   // 回复
   if (blessingEffects.regenPct || curioEffects.regenPct) overrides.suRegenPct = (blessingEffects.regenPct || 0) + (curioEffects.regenPct || 0);
   // 伤害加成
@@ -78,10 +79,57 @@ export function buildSuBattleOverrides(blessingEffects: SuEffects, curioEffects:
   return overrides;
 }
 
+type RunBattleState = Pick<SuRun, 'difficultyId' | 'pendingCarryEffects'>;
+
+export function applySuBattleBonuses(combatants: Combatant[], context: BattleContext, carryState: TeamCarryState | null) {
+  const blessings = context.suBlessingEffects || {};
+  const curios = context.suCurioEffects || {};
+  for (const unit of combatants) {
+    unit.atk = Math.floor(unit.atk * (1 + (context.suAtkPct || 0)));
+    unit.def = Math.floor(unit.def * (1 + (context.suDefPct || 0)));
+    unit.spd = Math.max(1, Math.floor(unit.spd * (1 + (context.suSpdPct || 0))));
+    unit.crit = Math.min(100, unit.crit + (context.suCritRate || 0) * 100);
+    unit.critDmg += context.suCritDmg || 0;
+    unit.maxHp = Math.floor(unit.maxHp * (1 + (context.suHpPct || 0)));
+    const carriedHp = carryState?.[unit.entityId ?? '']?.currentHp;
+    unit.currentHp = Math.max(0, Math.min(unit.maxHp, carriedHp ?? unit.maxHp));
+    unit.breakDmg = (unit.breakDmg || 0) + (blessings.breakDmgBonus || 0) + (curios.breakDmgBonus || 0);
+    unit.effectHit = (unit.effectHit || 0) + (blessings.effectHit || 0) * 100;
+    unit._envOutgoingMult = (unit._envOutgoingMult ?? 1) * (1 + (context.suDmgBonus || 0));
+    unit.suRegenPct = context.suRegenPct || 0;
+    unit.suFireDmg = curios.fireDmg || 0;
+    unit.suLowHpReduce = curios.lowHpReduce || 0;
+    unit.suLowHpDmg = blessings.lowHpDmg || 0;
+    unit.suUltDmgBonus = (blessings.ultDmgBonus || 0) + (blessings.teamUltDmgBonus || 0);
+    unit.suSpDiscount = blessings.spDiscount || 0;
+    unit.suSkillEnergy = blessings.skillEnergy || 0;
+    unit.suSpPerTurn = blessings.spPerTurn || 0;
+    unit.suUltEnergy = blessings.teamUltEnergy || 0;
+    unit.suUltKillEnergy = blessings.ultKillEnergy || 0;
+    unit.suUltLifesteal = blessings.ultLifesteal || 0;
+    unit.suWeakDmg = blessings.weakDmg || 0;
+    unit.suKillAdvance = blessings.killAdvance || 0;
+    unit.shield += Math.floor(unit.maxHp * (blessings.startShieldPct || 0));
+    addEnergy(unit, (blessings.teamStartEnergy || 0) + (curios.startEnergy || 0));
+  }
+}
+
+export function applyRunCarryEffects(combatants: Combatant[], run?: RunBattleState | null) {
+  for (const effect of run?.pendingCarryEffects || []) {
+    for (const unit of combatants) {
+      if (effect.hpPct) {
+        const amount = Math.round(unit.maxHp * effect.hpPct);
+        unit.currentHp = Math.max(0, Math.min(unit.maxHp, unit.currentHp + amount));
+      }
+      if (effect.energy && unit.currentHp > 0) addEnergy(unit, effect.energy);
+    }
+  }
+}
+
 /**
  * 运行一场模拟宇宙战斗
  */
-export async function runSuBattle(teamPets: Pet[], saveData: SaveData, nodeType: string, overrides: Partial<BattleContext>, renderTurn: BattleRenderer, carryState: TeamCarryState | null, run?: Pick<SuRun, 'difficultyId'> | null) {
+export async function runSuBattle(teamPets: Pet[], saveData: SaveData, nodeType: string, overrides: Partial<BattleContext>, renderTurn: BattleRenderer, carryState: TeamCarryState | null, run?: RunBattleState | null) {
   const level = refLevel(teamPets);
   const difficulty = getDifficulty(run?.difficultyId || DEFAULT_DIFFICULTY_ID);
   const isElite = nodeType === 'elite';
@@ -105,6 +153,8 @@ export async function runSuBattle(teamPets: Pet[], saveData: SaveData, nodeType:
   };
   const start = startTeamBattle(teamPets, saveData.player.resources, 'wild', opts);
   if (!start.success) return { ok: false as const, message: start.message };
+  applySuBattleBonuses(start.playerCombatants, start.battleCtx, carryState);
+  applyRunCarryEffects(start.playerCombatants, run);
 
   if (start.startLogs?.length) await renderTurn(start.startLogs);
   const result = await runTeamBattle(start.playerCombatants, start.enemyFrontline, start.enemyReserve, renderTurn, { battleCtx: start.battleCtx, teamPets });
@@ -126,7 +176,7 @@ export async function runSuBattle(teamPets: Pet[], saveData: SaveData, nodeType:
 /**
  * 运行模拟宇宙 Boss 战
  */
-export async function runSuBossBattle(teamPets: Pet[], saveData: SaveData, overrides: Partial<BattleContext>, renderTurn: BattleRenderer, carryState: TeamCarryState | null, run?: Pick<SuRun, 'difficultyId'> | null) {
+export async function runSuBossBattle(teamPets: Pet[], saveData: SaveData, overrides: Partial<BattleContext>, renderTurn: BattleRenderer, carryState: TeamCarryState | null, run?: RunBattleState | null) {
   const level = refLevel(teamPets);
   const difficulty = getDifficulty(run?.difficultyId || DEFAULT_DIFFICULTY_ID);
   const rawBoss = pickRandom(DAILY_BOSS_POOL) ?? DAILY_BOSS_POOL[0];
@@ -145,6 +195,8 @@ export async function runSuBossBattle(teamPets: Pet[], saveData: SaveData, overr
   };
   const start = startTeamBossBattle(teamPets, saveData.player.resources, boss, saveData.player.playerLevel || 1, opts);
   if (!start.success) return { ok: false as const, message: start.message };
+  applySuBattleBonuses(start.playerCombatants, start.battleCtx, carryState);
+  applyRunCarryEffects(start.playerCombatants, run);
 
   if (start.startLogs?.length) await renderTurn(start.startLogs);
   const result = await runTeamBattle(start.playerCombatants, start.enemyFrontline, start.enemyReserve, renderTurn, { battleCtx: start.battleCtx, teamPets });

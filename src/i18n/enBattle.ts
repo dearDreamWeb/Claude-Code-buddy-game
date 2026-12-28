@@ -50,6 +50,7 @@ export const enBattle = {
   'battle.skill.cost.energy': 'Energy {cur}/{max} (full to cast)',
   'battle.skill.cost.sp': 'SP {n}',
   'battle.skill.cost.spFree': 'No cost (basic restores SP)',
+  'battle.skill.cost.spZero': 'No SP cost',
   'battle.skill.cd.none': 'No CD',
   'battle.skill.cd': 'CD{n}',
   'battle.skill.ultLowEnergy': '{name}: not enough energy for ultimate ({cur}/{max})',

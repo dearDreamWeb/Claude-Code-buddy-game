@@ -4,7 +4,9 @@
 
 import inquirer from 'inquirer';
 import chalk from 'chalk';
-import { RELIC_SLOTS, SLOT_NAMES, getRelicSetName } from '../logic/Equipment.js';
+import { t } from '../i18n/index.js';
+import { getDisplayUnitName } from '../i18n/displayUnits.js';
+import { RELIC_SLOTS, getRelicSetName } from '../logic/Equipment.js';
 import { enhanceRelic } from '../logic/Equipment.js';
 import { getRelicMaxLevel } from '../config/starRailLeveling.js';
 import { equipRelic, unequipRelic } from '../logic/EquipManager.js';
@@ -23,15 +25,15 @@ import type { MenuResult } from '../cli/menuUtils.js';
 
 export async function handleEquipRelic(saveData: SaveData, pet: Pet): Promise<MenuResult> {
   const { slot } = await inquirer.prompt<{ slot: RelicSlot | 'back' | typeof MAIN_MENU_SIGNAL }>([{
-    type: 'list', name: 'slot', message: '选择部位：',
+    type: 'list', name: 'slot', message: t('relicHandler.chooseSlot'),
     choices: [
       ...RELIC_SLOTS.map(s => {
         const curId = pet.equippedRelics?.[s];
         const cur = curId ? saveData.inventory.relics.find(r => r.id === curId) : null;
-        const curStr = cur ? chalk.gray(` (当前: ${getRelicSetName(cur.setId)} Lv.${cur.level})`) : chalk.gray(' (空)');
-        return { name: `${SLOT_NAMES[s]}${curStr}`, value: s };
+        const curStr = cur ? chalk.gray(t('relicHandler.currentSlot', { set: getRelicSetName(cur.setId), level: cur.level })) : chalk.gray(t('relicHandler.emptySlot'));
+        return { name: `${t(`slot.${s}`)}${curStr}`, value: s };
       }),
-      { name: '← 返回', value: 'back' },
+      { name: t('common.back'), value: 'back' },
       mainMenuChoice(),
     ],
   }]);
@@ -43,13 +45,13 @@ export async function handleEquipRelic(saveData: SaveData, pet: Pet): Promise<Me
   const candidates = sortRelicChoices(
     (saveData.inventory?.relics || []).filter(r => r.slot === slot), curId
   );
-  if (!candidates.length) { console.log(chalk.yellow('背包中没有该部位的遗器')); return saveData; }
+  if (!candidates.length) { console.log(chalk.yellow(t('relicHandler.noSlotRelic'))); return saveData; }
 
   const { relicId } = await inquirer.prompt([{
-    type: 'list', name: 'relicId', message: '选择遗器（↑↓ 预览）：',
+    type: 'list', name: 'relicId', message: t('relicHandler.chooseRelic'),
     choices: [
       ...buildEquipRelicChoices(candidates, curId, saveData.pets, pet.id),
-      { name: '← 取消', value: 'cancel' },
+      { name: t('common.cancel'), value: 'cancel' },
       mainMenuChoice(),
     ],
   }]);
@@ -62,10 +64,10 @@ export async function handleEquipRelic(saveData: SaveData, pet: Pet): Promise<Me
 
   const occupant = findRelicOccupant(saveData.pets, relicId, pet.id);
   if (occupant) {
-    console.log(chalk.yellow(`\n⚠️  该遗器已装备在「${occupant.name}」身上`));
+    console.log(chalk.yellow(`\n⚠️  ${t('relicHandler.occupiedWarn', { name: getDisplayUnitName(occupant) })}`));
     const { forceEquip } = await inquirer.prompt([{
       type: 'confirm', name: 'forceEquip',
-      message: `从「${occupant.name}」身上卸下并装备给当前宠物？`,
+      message: t('relicHandler.forceEquip', { name: getDisplayUnitName(occupant) }),
       default: false,
     }]);
     if (!forceEquip) return saveData;
@@ -82,7 +84,7 @@ export async function handleEquipRelic(saveData: SaveData, pet: Pet): Promise<Me
     };
   }
 
-  const { confirm } = await inquirer.prompt([{ type:'confirm', name:'confirm', message:'确认装备？', default:true }]);
+  const { confirm } = await inquirer.prompt([{ type:'confirm', name:'confirm', message:t('relicHandler.confirmEquip'), default:true }]);
   if (!confirm) return saveData;
 
   const result = equipRelic(pet, relicId, saveData.inventory);
@@ -93,15 +95,15 @@ export async function handleEquipRelic(saveData: SaveData, pet: Pet): Promise<Me
 export async function handleEnhanceRelic(saveData: SaveData, pet: Pet): Promise<MenuResult> {
   const equippedRelics = getEnhanceableEquippedRelics(pet, saveData.inventory);
   if (!equippedRelics.length) {
-    console.log(chalk.yellow('当前宠物没有可强化的已装备遗器'));
+    console.log(chalk.yellow(t('relicHandler.noEnhanceable')));
     return saveData;
   }
 
   const { relicId } = await inquirer.prompt([{
-    type: 'list', name: 'relicId', message: '选择要强化的遗器：',
+    type: 'list', name: 'relicId', message: t('relicHandler.chooseEnhance'),
     choices: [
       ...equippedRelics.map(r => ({ name: fmtRelic(r, true), value: r.id })),
-      { name: '← 取消', value: 'cancel' },
+      { name: t('common.cancel'), value: 'cancel' },
       mainMenuChoice(),
     ],
   }]);
@@ -114,24 +116,24 @@ export async function handleEnhanceRelic(saveData: SaveData, pet: Pet): Promise<
   printRelicDetail(relic, petRole);
   const targets = [];
   for (let lv = Math.floor(relic.level / 3) * 3 + 3; lv <= getRelicMaxLevel(relic.stars); lv += 3) targets.push(lv);
-  if (!targets.length) { console.log(chalk.yellow('已达最高等级')); return saveData; }
+  if (!targets.length) { console.log(chalk.yellow(t('relicHandler.maxLevel'))); return saveData; }
 
   const resources = saveData.player.resources;
   const dust = resources.relicDust || 0;
   const gold = resources.gold || 0;
 
   const { targetLevel } = await inquirer.prompt([{
-    type: 'list', name: 'targetLevel', message: `强化到几级？（当前 ${relic.level}）`,
+    type: 'list', name: 'targetLevel', message: t('relicHandler.chooseTargetLevel', { level: relic.level }),
     choices: [
       ...targets.map(lv => {
         const cost = calcEnhanceCost(relic, lv);
         const canAfford = dust >= cost.relicDust && gold >= cost.gold;
         const costStr = canAfford
-          ? chalk.gray(`消耗 尘埃×${cost.relicDust} 金币×${cost.gold}`)
-          : chalk.red(`需要 尘埃×${cost.relicDust}(有${dust}) 金币×${cost.gold}(有${gold})`);
+          ? chalk.gray(t('relicHandler.costOk', { dust: cost.relicDust, gold: cost.gold }))
+          : chalk.red(t('relicHandler.costNeed', { dust: cost.relicDust, haveDust: dust, gold: cost.gold, haveGold: gold }));
         return { name: `+${lv}  ${costStr}`, value: lv };
       }),
-      { name: '← 取消', value: 0 },
+      { name: t('common.cancel'), value: 0 },
       mainMenuChoice(),
     ],
   }]);
@@ -140,16 +142,16 @@ export async function handleEnhanceRelic(saveData: SaveData, pet: Pet): Promise<
 
   const { cost, hasEnough } = checkEnhanceCost(relic, targetLevel, resources);
   if (!hasEnough) {
-    console.log(chalk.red(`资源不足！需要 遗器尘埃 ×${cost.relicDust}，金币 ×${cost.gold}`));
-    console.log(chalk.gray('提示：分解遗器可获得遗器尘埃'));
+    console.log(chalk.red(t('relicHandler.insufficient', { dust: cost.relicDust, gold: cost.gold })));
+    console.log(chalk.gray(t('relicHandler.insufficientHint')));
     return saveData;
   }
 
   const enhanced = enhanceRelic(relic, targetLevel);
   if (enhanced === relic) return saveData;
   const newResources = { ...resources, relicDust: dust - cost.relicDust, gold: gold - cost.gold };
-  console.log(chalk.green(`\n强化完成！Lv.${relic.level} → Lv.${enhanced.level}`));
-  console.log(chalk.gray(`消耗：遗器尘埃 ×${cost.relicDust}，金币 ×${cost.gold}`));
+  console.log(chalk.green(`\n${t('relicHandler.enhanceDone', { from: relic.level, to: enhanced.level })}`));
+  console.log(chalk.gray(t('relicHandler.costSpent', { dust: cost.relicDust, gold: cost.gold })));
   printRelicDetail(enhanced);
 
   return {
@@ -161,13 +163,13 @@ export async function handleEnhanceRelic(saveData: SaveData, pet: Pet): Promise<
 
 export async function handleLockRelic(saveData: SaveData): Promise<MenuResult> {
   const relics = saveData.inventory?.relics || [];
-  if (!relics.length) { console.log(chalk.yellow('背包中没有遗器')); return saveData; }
+  if (!relics.length) { console.log(chalk.yellow(t('relicHandler.noRelic'))); return saveData; }
 
   const { relicId } = await inquirer.prompt([{
-    type: 'list', name: 'relicId', message: '选择遗器：',
+    type: 'list', name: 'relicId', message: t('relicHandler.chooseGeneric'),
     choices: [
       ...relics.map(r => ({ name: fmtRelic(r), value: r.id })),
-      { name: '← 取消', value: 'cancel' },
+      { name: t('common.cancel'), value: 'cancel' },
       mainMenuChoice(),
     ],
   }]);
@@ -189,18 +191,18 @@ export async function handleDecomposeRelic(saveData: SaveData, pet: Pet): Promis
     return !saveData.pets.some(p => Object.values(p.equippedRelics || {}).includes(r.id));
   });
   if (!relics.length) {
-    console.log(chalk.yellow('没有可分解的遗器（已锁定或已装备的遗器不可分解）'));
+    console.log(chalk.yellow(t('relicHandler.noDecomposeable')));
     return saveData;
   }
 
   const { relicId } = await inquirer.prompt([{
-    type: 'list', name: 'relicId', message: '选择要分解的遗器：',
+    type: 'list', name: 'relicId', message: t('relicHandler.chooseDecompose'),
     choices: [
       ...relics.map(r => {
         const { relicDust, gold } = previewDecomposeReward(r);
-        return { name: `${fmtRelic(r)}  ${chalk.gray(`→ 尘埃×${relicDust} 金币×${gold}`)}`, value: r.id };
+        return { name: `${fmtRelic(r)}  ${chalk.gray(t('relicHandler.decomposeYield', { dust: relicDust, gold }))}`, value: r.id };
       }),
-      { name: '← 取消', value: 'cancel' },
+      { name: t('common.cancel'), value: 'cancel' },
       mainMenuChoice(),
     ],
     pageSize: 12,
@@ -214,7 +216,7 @@ export async function handleDecomposeRelic(saveData: SaveData, pet: Pet): Promis
 
   const { confirm } = await inquirer.prompt([{
     type: 'confirm', name: 'confirm',
-    message: chalk.yellow('确认分解？此操作不可撤销'),
+    message: chalk.yellow(t('relicHandler.confirmDecompose')),
     default: false,
   }]);
   if (!confirm) return saveData;
@@ -232,31 +234,31 @@ export async function handleDecomposeRelic(saveData: SaveData, pet: Pet): Promis
 
 export async function handleRecommendEquip(saveData: SaveData, pet: Pet): Promise<MenuResult> {
   const { recommendations, role } = recommendEquipment(pet, saveData.inventory);
-  const roleLabel = { atk: '攻击型', tank: '坦克型', spd: '速度型', support: '辅助型' }[role] || '通用';
+  const roleLabel = t(`relicHandler.role.${role}`);
   const otherPetsEquipped = new Set(
     saveData.pets
       .filter(p => p.id !== pet.id)
       .flatMap(p => Object.values(p.equippedRelics || {}).filter(Boolean))
   );
 
-  console.log(chalk.bold.cyan(`\n── 推荐穿戴  ${chalk.gray(`宠物定位：${roleLabel}`)} ──`));
-  if (!recommendations.length) { console.log(chalk.gray('背包中没有遗器可推荐')); return saveData; }
+  console.log(chalk.bold.cyan(`\n${t('relicHandler.recommendTitle', { role: roleLabel })}`));
+  if (!recommendations.length) { console.log(chalk.gray(t('relicHandler.noRecommend'))); return saveData; }
 
   const upgrades = recommendations.filter(r => r.isUpgrade);
   if (upgrades.length > 0) {
-    console.log(chalk.green(`\n可提升 ${upgrades.length} 个部位：`));
+    console.log(chalk.green(`\n${t('relicHandler.upgradeCount', { count: upgrades.length })}`));
     for (const rec of upgrades) {
       const curId = pet.equippedRelics?.[rec.slot];
       const curRelic = curId ? saveData.inventory.relics.find(r => r.id === curId) : null;
       let note = '';
-      if (curRelic?.locked) note = chalk.red(' [当前装备已锁定，跳过]');
-      else if (rec.isLocked) note = chalk.red(' [候选遗器已锁定，跳过]');
-      else if (otherPetsEquipped.has(rec.relic.id)) note = chalk.yellow(' [已被其他宠物穿戴，跳过]');
-      console.log(`  ${chalk.cyan(SLOT_NAMES[rec.slot])}  ${fmtRelic(rec.relic)}${note}`);
+      if (curRelic?.locked) note = chalk.red(t('relicHandler.noteCurrentLocked'));
+      else if (rec.isLocked) note = chalk.red(t('relicHandler.noteCandidateLocked'));
+      else if (otherPetsEquipped.has(rec.relic.id)) note = chalk.yellow(t('relicHandler.noteOtherEquipped'));
+      console.log(`  ${chalk.cyan(t(`slot.${rec.slot}`))}  ${fmtRelic(rec.relic)}${note}`);
       console.log(chalk.gray(`    ${rec.reason}`));
     }
   } else {
-    console.log(chalk.gray('\n当前装备已是背包中最优配置'));
+    console.log(chalk.gray(`\n${t('relicHandler.alreadyBest')}`));
     return saveData;
   }
 
@@ -270,13 +272,13 @@ export async function handleRecommendEquip(saveData: SaveData, pet: Pet): Promis
   });
 
   if (!applyable.length) {
-    console.log(chalk.gray('所有推荐部位均被跳过（当前装备已锁定 / 候选遗器已锁定 / 已被其他宠物穿戴）'));
+    console.log(chalk.gray(t('relicHandler.allSkipped')));
     return saveData;
   }
 
   const { confirm } = await inquirer.prompt([{
     type: 'confirm', name: 'confirm',
-    message: `一键应用推荐穿戴（${applyable.length} 个部位）？`,
+    message: t('relicHandler.applyRecommend', { count: applyable.length }),
     default: true,
   }]);
   if (!confirm) return saveData;
@@ -287,6 +289,6 @@ export async function handleRecommendEquip(saveData: SaveData, pet: Pet): Promis
     if (result.success) updatedPet = result.updatedPet;
   }
 
-  console.log(chalk.green('推荐穿戴已应用！'));
+  console.log(chalk.green(t('relicHandler.applyRecommendDone')));
   return { ...saveData, pets: saveData.pets.map(p => p.id === pet.id ? updatedPet : p) };
 }

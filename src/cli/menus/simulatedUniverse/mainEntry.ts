@@ -13,6 +13,8 @@ import { addExpForPet } from '../../../core/experience.js';
 import { addPlayerExp, calcPlayerBattleExp } from '../../../services/PlayerProgressionService.js';
 import { buildPetExpFractions } from '../../../services/petExpShare.js';
 import { t } from '../../../i18n/index.js';
+import { getPathLabel } from '../../../config/paths.config.js';
+import { getRelicSetName } from '../../../logic/Equipment.js';
 import {
   ensureSuPeriod, addWeeklyScore, recordRunComplete,
   setActiveRun, clearActiveRun, claimMilestone,
@@ -102,6 +104,7 @@ async function handleExploration(data: SaveData & { simUniverseState: SimUnivers
 
   // 进入 run 循环
   const result = await runLoop(run, teamPets, data);
+  data = { ...data, player: { ...data.player, resources: result.resources } };
   if (result.signal === MAIN_MENU_SIGNAL) {
     // 保存进度
     su = setActiveRun(su, result.run);
@@ -125,7 +128,7 @@ async function handleExploration(data: SaveData & { simUniverseState: SimUnivers
   const runSummary = getRunSummary(result.run);
   console.log(chalk.bold.hex('#FFD700')(`\n${t('su.settleTitle')}`));
   console.log(
-    `${t('su.label.diff')}${chalk.hex('#FF7F50')(runSummary.difficultyLabel)}  ${t('su.label.path')}${chalk.cyan(result.run.chosenPath)}`,
+    `${t('su.label.diff')}${chalk.hex('#FF7F50')(runSummary.difficultyLabel)}  ${t('su.label.path')}${chalk.cyan(getPathLabel(result.run.chosenPath))}`,
   );
   console.log(t('su.settleLine2', {
     w: worldsCleared,
@@ -137,7 +140,7 @@ async function handleExploration(data: SaveData & { simUniverseState: SimUnivers
   })));
   if (clearReward.items.length > 0) {
     for (const item of clearReward.items) {
-      console.log(chalk.hex('#FF69B4')(t('su.planarLine', { name: item.planarSetName || t('su.unknown'), slot: item.slot })));
+      console.log(chalk.hex('#FF69B4')(t('su.planarLine', { name: getRelicSetName(item.setId), slot: t(`slot.${item.slot}`) })));
     }
   }
 

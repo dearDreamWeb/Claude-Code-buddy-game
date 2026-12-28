@@ -13,10 +13,11 @@ import type { SuEffects, SuNodeReward, SuRunOptions } from '../../types/simUnive
  * 生成位面饰品（orb 或 rope 槽位的遗器）
  * @param {number} worldIndex - 世界索引（影响星级）
  */
-export function generatePlanarOrnament(worldIndex = 0): Relic {
+export function generatePlanarOrnament(worldIndex = 0, qualityUp = 0): Relic {
   const set = pickRandom(PLANAR_ORNAMENT_SETS) ?? PLANAR_ORNAMENT_SETS[0];
   const slot = chance(0.5) ? 'orb' : 'rope';
-  const stars = worldIndex >= 2 ? (chance(0.6) ? 5 : 4) : worldIndex >= 1 ? (chance(0.4) ? 5 : 4) : (chance(0.15) ? 5 : chance(0.5) ? 4 : 3);
+  const baseStars = worldIndex >= 2 ? (chance(0.6) ? 5 : 4) : worldIndex >= 1 ? (chance(0.4) ? 5 : 4) : (chance(0.15) ? 5 : chance(0.5) ? 4 : 3);
+  const stars = Math.min(5, baseStars + Math.max(0, Math.floor(qualityUp)));
   const relic = createRelic(slot, set.id, stars);
   relic.isPlanar = true;
   relic.planarSetName = set.name;
@@ -44,7 +45,8 @@ export function calculateNodeReward(nodeType: string, curioEffects: SuEffects = 
   const items = [];
 
   if (planarChance > 0 && chance(planarChance)) {
-    items.push(generatePlanarOrnament(worldIndex));
+    const qualityUp = nodeType === 'elite' || nodeType === 'boss' ? curioEffects.dropQualityUp || 0 : 0;
+    items.push(generatePlanarOrnament(worldIndex, qualityUp));
   }
 
   return { gold, exp, suPoints, items };

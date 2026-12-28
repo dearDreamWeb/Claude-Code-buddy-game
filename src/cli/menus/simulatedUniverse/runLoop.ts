@@ -26,6 +26,8 @@ import { getDifficulty, DEFAULT_DIFFICULTY_ID } from '../../../config/simulatedU
 import { countBlessingsByPath } from '../../../services/simulatedUniverse/BlessingService.js';
 import { printWarpVictoryVoices } from '../battleVoiceUtils.js';
 import { t } from '../../../i18n/index.js';
+import { MAX_STAMINA_OVERFLOW } from '../../../config/game.config.js';
+import { getRelicSetName } from '../../../logic/Equipment.js';
 
 /**
  * 主 run 循环
@@ -42,7 +44,7 @@ export async function runLoop(run: SuRun, teamPets: Pet[], saveData: SaveData) {
 
         if (!current) {
           // 全部节点完成
-          return { run, completed: true };
+          return { run, completed: true, resources: saveData.player.resources };
         }
 
         printRunStatus(summary);
@@ -59,25 +61,32 @@ export async function runLoop(run: SuRun, teamPets: Pet[], saveData: SaveData) {
           { name: chalk.red(t('su.run.abort')), value: 'abort' },
         ]);
 
-        if (isMainMenuSignal(action)) return { run, signal: MAIN_MENU_SIGNAL };
+        if (isMainMenuSignal(action)) return { run, signal: MAIN_MENU_SIGNAL, resources: saveData.player.resources };
         if (action === 'back') continue;
 
         if (action === 'blessings') { printBlessingList(run.blessings); await pressEnterToContinue(); continue; }
         if (action === 'curios') { printCurioList(run.curios); await pressEnterToContinue(); continue; }
         if (action === 'resonance') { printResonanceStatus(run); await pressEnterToContinue(); continue; }
-        if (action === 'abort') return { run, aborted: true };
+        if (action === 'abort') return { run, aborted: true, resources: saveData.player.resources };
 
         // 进入节点
         const result = await processNode(run, node, teamPets, saveData, renderTurn, async nextRun => {
           run = nextRun;
           await persistPromptSaveContext();
         });
-        if (result.signal === MAIN_MENU_SIGNAL) return { run: result.run, signal: MAIN_MENU_SIGNAL };
+        if (result.signal === MAIN_MENU_SIGNAL) return { run: result.run, signal: MAIN_MENU_SIGNAL, resources: saveData.player.resources };
         run = result.run;
-        if (result.signal === 'failed') return { run, completed: false, failed: true };
+        if (result.signal === 'failed') return { run, completed: false, failed: true, resources: saveData.player.resources };
 
         // 标记完成
         run = completeNode(run, node.worldIndex, node.index);
+        const restore = Math.max(0, aggregateRunBuffs(run).curioEffects.staminaPerNode || 0);
+        const resources = saveData.player.resources;
+        const gained = Math.min(restore, Math.max(0, MAX_STAMINA_OVERFLOW - resources.stamina));
+        if (gained > 0) {
+          saveData = { ...saveData, player: { ...saveData.player, resources: { ...resources, stamina: resources.stamina + gained } } };
+          console.log(chalk.green(t('su.nodeStaminaRestored', { n: gained })));
+        }
         await persistPromptSaveContext();
         if (node.type !== NODE_TYPES.TRADE) await pressEnterToContinue();
       }
@@ -158,7 +167,7 @@ function grantNodeReward(run: SuRun, nodeType: SuNodeType, worldIndex: number) {
   const reward = calculateNodeReward(nodeType, aggregateRunBuffs(run).curioEffects, worldIndex, { difficultyId: run.difficultyId });
   console.log(chalk.yellow(t('su.nodeReward', { g: reward.gold, e: reward.exp, p: reward.suPoints })));
   for (const item of reward.items) {
-    console.log(chalk.hex('#FF69B4')(t('su.planarLine', { name: item.planarSetName || t('su.unknown'), slot: item.slot })));
+    console.log(chalk.hex('#FF69B4')(t('su.planarLine', { name: getRelicSetName(item.setId), slot: t(`slot.${item.slot}`) })));
   }
   return recordNodeReward(run, reward);
 }

@@ -8,7 +8,7 @@ import { promptActionMenu, isMainMenuSignal, MAIN_MENU_SIGNAL } from '../../menu
 import { pressEnterToContinue } from '../battleMenuUtils.js';
 import { generateBlessingChoices } from '../../../services/simulatedUniverse/BlessingService.js';
 import { generateShopCurios } from '../../../services/simulatedUniverse/CurioService.js';
-import { addBlessing, addCurio, adjustRunGold } from '../../../services/simulatedUniverse/RunService.js';
+import { addBlessing, addCurio, adjustRunGold, addCarryEffect } from '../../../services/simulatedUniverse/RunService.js';
 import { promptBlessingPick } from './blessingPicker.js';
 import { formatBlessing, formatCurio } from './displayHelpers.js';
 
@@ -142,7 +142,7 @@ export async function handleTradeNodeLoop(run: SuRun, checkpoint: (run: SuRun) =
         continue;
       }
       run = adjustRunGold(run, -offer.healPrice);
-      run = { ...run, carryState: null };
+      run = addCarryEffect(run, { hpPct: 0.3 });
       offer.healSold = true;
       console.log(chalk.green('全队 HP 已恢复 30%！'));
       await checkpoint(run);

@@ -87,6 +87,18 @@ test('save management reports filesystem errors and keeps rapid backups distinct
     fs.mkdirSync(invalidBackup);
     fs.mkdirSync(path.join(dataDir, 'save-export.json'));
     assert.equal(SaveManagementService.listBackups().length, 2);
+    const fixedBackup = path.join(dataDir, 'save.backup-2026-12-27T14-20-26-123Z.json');
+    fs.copyFileSync(first.backupPath, fixedBackup);
+    const oldTimezone = process.env.TZ;
+    try {
+      process.env.TZ = 'Asia/Shanghai';
+      const backup = assertPresent(SaveManagementService.listBackups().find(item => item.path === fixedBackup));
+      assert.equal(backup.timestamp, '2026-12-27 22:20:26');
+    } finally {
+      if (oldTimezone === undefined) delete process.env.TZ;
+      else process.env.TZ = oldTimezone;
+      fs.unlinkSync(fixedBackup);
+    }
     assert.equal(SaveManagementService.restoreBackup(invalidBackup, storage.getPath()).success, false);
     assert.equal(SaveManagementService.exportSave(storage.getPath()).success, false);
     assert.equal(fs.readFileSync(storage.getPath(), 'utf8'), original);

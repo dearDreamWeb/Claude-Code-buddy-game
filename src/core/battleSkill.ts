@@ -27,6 +27,7 @@ import {
   grantEnergyFromAction,
   grantEnergyOnKill,
   ensureCombatantEnergy,
+  addEnergy,
 } from './battleSpEnergy.js';
 import { getSp, getMaxSp } from './battleResourceContext.js';
 import { PATH_IDS } from '../config/paths.config.js';
@@ -41,6 +42,8 @@ import {
 import { runSkillScriptBefore, runSkillScriptAfter } from './skillScriptRuntime.js';
 import { applyEnvOutgoingDamage } from './battleEnvironment.js';
 import { computeWarpCrit, computeWarpHitCount } from './battleSkillWarp.js';
+import { migrateElement } from './elementRegistry.js';
+import { applyActionForward } from './battleActionTimeline.js';
 import type { AvailableSkill, BattleContext, Combatant, SkillDefinition, SkillResult } from '../types/battle.js';
 
 const skillCatalog: Record<string, SkillDefinition> = SKILLS;
@@ -170,17 +173,23 @@ export function executeSkill(
       for (let i = 0; i < hits; i++) {
         if (aoeFromLord && enemyPoolForAoe && enemyPoolForAoe.length) {
           const alive = enemyPoolForAoe.filter(u => u.currentHp > 0);
-          if (alive.length) {
-            defender = i === 0 ? (alive.includes(defender) ? defender : alive[0]) : alive[Math.floor(Math.random() * alive.length)];
-          }
+          if (alive.length === 0) break;
+          defender = i === 0 ? (alive.includes(defender) ? defender : alive[0]) : alive[Math.floor(Math.random() * alive.length)];
         }
+        if (defender.currentHp <= 0) break;
         const toughBeforeHit = defender.toughness;
         const curDefenderStats = aoeFromLord ? getCombatStats(defender) : defenderStats;
         const curElementMult = aoeFromLord && skill.element
           ? getElementMultiplier(skill.element, defender.element)
           : elementMult;
+        const skillElement = skill.element || attacker.element;
+        const weaknessBonus = attacker.suWeakDmg && defender.weaknesses?.includes(migrateElement(skillElement)) ? attacker.suWeakDmg : 0;
         const damageBoost = 1
           + (skill.element ? attacker.elementDamageBonus || 0 : 0)
+          + (skill.element === 'fire' ? attacker.suFireDmg || 0 : 0)
+          + (attacker.currentHp < attacker.maxHp * 0.5 ? attacker.suLowHpDmg || 0 : 0)
+          + (skill.type === 'ultimate' ? attacker.suUltDmgBonus || 0 : 0)
+          + weaknessBonus
           + (defender.isBoss ? attacker.bossDamageBonus || 0 : 0);
         let dmgMult = skill.damageMult * (1 + normalDamageBonus);
         if ((skill.type === 'active' || skill.type === 'ultimate') && attacker.warpSkillUltMult) {
@@ -347,6 +356,32 @@ export function executeSkill(
     playerSummons: battleCtx?._playerSummons,
   });
   if (scriptExtra.length) logs.push(...scriptExtra);
+
+  if (battleCtx && attacker.isPlayer && !attacker.isSummon) {
+    if (attacker.suKillAdvance && defender.currentHp <= 0 && totalDamage > 0) {
+      applyActionForward(attacker, attacker.suKillAdvance, logs);
+    }
+    let extraEnergy = 0;
+    if (!skipEnergyGain && !['normal', 'ultimate', 'passive'].includes(skill.type)) {
+      extraEnergy += attacker.suSkillEnergy || 0;
+    }
+    if (skill.type === 'ultimate') {
+      extraEnergy += attacker.suUltEnergy || 0;
+      if (defender.currentHp <= 0 && totalDamage > 0) extraEnergy += attacker.suUltKillEnergy || 0;
+      if (attacker.suUltLifesteal && attacker.currentHp > 0 && totalDamage > 0) {
+        const healing = Math.min(attacker.maxHp - attacker.currentHp, Math.floor(totalDamage * attacker.suUltLifesteal));
+        if (healing > 0) {
+          attacker.currentHp += healing;
+          logs.push(t('battle.heal.generic', { name: attacker.name, n: healing }));
+        }
+      }
+    }
+    if (extraEnergy > 0) {
+      const beforeEnergy = attacker.currentEnergy;
+      addEnergy(attacker, Math.floor(extraEnergy));
+      if (attacker.currentEnergy > beforeEnergy) logs.push(t('su.battleEnergy', { name: attacker.name, n: attacker.currentEnergy - beforeEnergy }));
+    }
+  }
 
   if (battleCtx?.trackFictionDamage && attacker.isPlayer && !defender.isPlayer) {
     battleCtx.fictionDamageTotal = (battleCtx.fictionDamageTotal || 0) + totalDamage;

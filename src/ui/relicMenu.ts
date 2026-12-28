@@ -4,7 +4,9 @@
 
 import inquirer from 'inquirer';
 import chalk from 'chalk';
-import { SLOT_NAMES } from '../logic/Equipment.js';
+import { t } from '../i18n/index.js';
+import { getRelicSetName, getRelicSetBonusDescription } from '../logic/Equipment.js';
+import { getDisplayUnitName } from '../i18n/displayUnits.js';
 import { getEquippedRelics, calcSetBonuses } from '../logic/EquipManager.js';
 import { saveLoadout, applyLoadout, deleteLoadout } from '../services/LoadoutService.js';
 import { MAIN_MENU_SIGNAL, isMainMenuSignal, mainMenuChoice, promptActionMenu, withPromptSaveContext } from '../cli/menuUtils.js';
@@ -35,21 +37,21 @@ export async function showRelicMenu(saveData: SaveData, options: { targetPetId?:
       const equipped = getEquippedRelics(pet, saveData.inventory);
       const { bonuses } = calcSetBonuses(equipped);
 
-      console.log(chalk.bold.cyan('\n── 遗器管理 ──'));
-      console.log(chalk.yellow(`目标宠物：${pet.name}`));
-      console.log(`已装备 ${chalk.yellow(equipped.length)}/6 件`);
+      console.log(chalk.bold.cyan('\n' + t('relic.title')));
+      console.log(chalk.yellow(t('relic.target', { name: getDisplayUnitName(pet) })));
+      console.log(t('relic.equippedCount', { count: chalk.yellow(equipped.length) }));
       if (bonuses.length) {
-        for (const b of bonuses) console.log(chalk.green(`  ✦ ${b.setName} ${b.pieces}件：${b.desc}`));
+        for (const b of bonuses) console.log(chalk.green(`  ✦ ${t('relicSet.bonusLine', { name: getRelicSetName(b.setId), pieces: b.pieces, desc: getRelicSetBonusDescription(b.setId, b.pieces, b) })}`));
       }
 
-      const action = await promptActionMenu('选择操作：', [
-        { name: '🔄 更换遗器', value: 'equip' },
-        { name: '⬆️  强化遗器', value: 'enhance' },
-        { name: '🔒 锁定/解锁', value: 'lock' },
-        { name: '🗑️  分解遗器', value: 'decompose' },
-        { name: '🤖 推荐穿戴', value: 'recommend' },
-        { name: '💾 装备方案', value: 'loadout' },
-        { name: '📊 属性总览', value: 'stats' },
+      const action = await promptActionMenu(t('common.selectAction'), [
+        { name: t('relic.change'), value: 'equip' },
+        { name: t('relic.enhance'), value: 'enhance' },
+        { name: t('relic.lock'), value: 'lock' },
+        { name: t('relic.decompose'), value: 'decompose' },
+        { name: t('relic.recommend'), value: 'recommend' },
+        { name: t('relic.loadout'), value: 'loadout' },
+        { name: t('relic.stats'), value: 'stats' },
       ]);
 
       if (isMainMenuSignal(action)) return MAIN_MENU_SIGNAL;
@@ -78,13 +80,13 @@ async function handleLoadoutMenu(saveData: SaveData, pet: Pet): Promise<MenuResu
     while (true) {
       const loadouts = saveData.equipmentLoadouts || [];
       const petLoadouts = loadouts.filter(l => l.petId === pet.id);
-      console.log(chalk.bold.cyan('\n── 装备方案 ──'));
-      console.log(chalk.gray(`当前宠物：${pet.name}  已保存 ${petLoadouts.length} 个方案`));
+      console.log(chalk.bold.cyan(`\n${t('relic.loadoutTitle')}`));
+      console.log(chalk.gray(t('relic.loadoutCurrent', { name: getDisplayUnitName(pet), count: petLoadouts.length })));
 
-      const action = await promptActionMenu('选择操作：', [
-        { name: '💾 保存当前方案', value: 'save' },
-        ...(petLoadouts.length > 0 ? [{ name: `📂 查看/应用方案  ${chalk.gray(`${petLoadouts.length} 个`)}`, value: 'apply' }] : []),
-        ...(petLoadouts.length > 0 ? [{ name: '🗑️  删除方案', value: 'delete' }] : []),
+      const action = await promptActionMenu(t('common.selectAction'), [
+        { name: t('relic.loadoutSave'), value: 'save' },
+        ...(petLoadouts.length > 0 ? [{ name: `${t('relic.loadoutApply')}  ${chalk.gray(petLoadouts.length)}`, value: 'apply' }] : []),
+        ...(petLoadouts.length > 0 ? [{ name: t('relic.loadoutDelete'), value: 'delete' }] : []),
       ]);
 
       if (isMainMenuSignal(action)) return MAIN_MENU_SIGNAL;
@@ -93,7 +95,7 @@ async function handleLoadoutMenu(saveData: SaveData, pet: Pet): Promise<MenuResu
       if (action === 'save') {
         const { name } = await inquirer.prompt([{
           type: 'input', name: 'name',
-          message: '方案名称（留空自动命名）：',
+          message: t('relic.loadoutName'),
           default: '',
         }]);
         const result = saveLoadout(pet, saveData.inventory, loadouts, name.trim() || undefined);
@@ -104,15 +106,15 @@ async function handleLoadoutMenu(saveData: SaveData, pet: Pet): Promise<MenuResu
 
       if (action === 'apply') {
         const { loadoutId } = await inquirer.prompt([{
-          type: 'list', name: 'loadoutId', message: '选择要应用的方案：',
+          type: 'list', name: 'loadoutId', message: t('relic.loadoutChooseApply'),
           choices: [
             ...petLoadouts.map(l => {
               const relicCount = Object.values(l.relics).filter(Boolean).length;
-              const lcStr = l.lightConeId ? ' + 光锥' : '';
-              const dateStr = new Date(l.savedAt).toLocaleDateString('zh-CN');
-              return { name: `${l.name}  ${chalk.gray(`${relicCount}件遗器${lcStr}  ${dateStr}`)}`, value: l.id };
+              const lcStr = l.lightConeId ? t('relic.loadoutPlusLc') : '';
+              const dateStr = new Date(l.savedAt).toLocaleDateString();
+              return { name: `${l.name}  ${chalk.gray(`${t('relic.loadoutRelicCount', { count: relicCount })}${lcStr}  ${dateStr}`)}`, value: l.id };
             }),
-            { name: '← 取消', value: 'cancel' },
+            { name: t('common.cancel'), value: 'cancel' },
             mainMenuChoice(),
           ],
         }]);
@@ -125,7 +127,7 @@ async function handleLoadoutMenu(saveData: SaveData, pet: Pet): Promise<MenuResu
         console.log(chalk.green(result.message));
         if (result.skipped.length > 0) {
           for (const s of result.skipped) {
-            console.log(chalk.yellow(`  跳过 ${s.slot === 'lightCone' ? s.slot : SLOT_NAMES[s.slot]}：${s.reason}`));
+            console.log(chalk.yellow(t('relic.loadoutSkip', { slot: s.slot === 'lightCone' ? t('equip.lcManage') : t(`slot.${s.slot}`), reason: s.reason })));
           }
         }
         saveData = { ...saveData, pets: saveData.pets.map(p => p.id === pet.id ? result.updatedPet : p) };
@@ -135,10 +137,10 @@ async function handleLoadoutMenu(saveData: SaveData, pet: Pet): Promise<MenuResu
 
       if (action === 'delete') {
         const { loadoutId } = await inquirer.prompt([{
-          type: 'list', name: 'loadoutId', message: '选择要删除的方案：',
+          type: 'list', name: 'loadoutId', message: t('relic.loadoutChooseDelete'),
           choices: [
             ...petLoadouts.map(l => ({ name: l.name, value: l.id })),
-            { name: '← 取消', value: 'cancel' },
+            { name: t('common.cancel'), value: 'cancel' },
             mainMenuChoice(),
           ],
         }]);

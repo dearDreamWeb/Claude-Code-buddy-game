@@ -10,6 +10,7 @@ export const DEFAULT_START_SP = 3;
 
 export function createBattleResourceContext(overrides: Partial<BattleContext> = {}): BattleContext {
   return {
+    ...overrides,
     playerSp: overrides.playerSp ?? DEFAULT_START_SP,
     maxPlayerSp: overrides.maxPlayerSp ?? DEFAULT_MAX_SP,
     enemySp: overrides.enemySp ?? DEFAULT_START_SP,

@@ -11,7 +11,7 @@ import { buildSkillDeclaration, buildBattleRenderFrame } from './BattleLogger.js
 import { advanceTimelineAndPickActor, formatTimelineSnapshot } from '../core/battleActionTimeline.js';
 import { formatUpcomingActors } from '../core/battleTimelinePreview.js';
 import { runFollowUpChain } from '../core/battleFollowUp.js';
-import { createBattleResourceContext } from '../core/battleResourceContext.js';
+import { addSp, createBattleResourceContext } from '../core/battleResourceContext.js';
 import { flushUltimateInterrupts } from '../core/battleUltimateInterrupt.js';
 import { spawnInitialSummons } from '../core/battleSummonSpawn.js';
 import {
@@ -106,6 +106,19 @@ export async function runTeamBattle(
 
   const allLogs: string[] = [];
   let actionIdx = 0;
+  const defeatedLogged = new Set(
+    [...playerCombatants, ...enemyFrontline, ...enemyReserve].filter(unit => unit.currentHp <= 0),
+  );
+
+  const collectDefeatedLogs = () => {
+    const logs: string[] = [];
+    for (const unit of [...playerCombatants, ...playerSummons, ...enemyFrontline, ...enemySummons]) {
+      if (unit.currentHp > 0 || defeatedLogged.has(unit)) continue;
+      defeatedLogged.add(unit);
+      logs.push(t('battle.faintedMark', { name: unit.name }));
+    }
+    return logs;
+  };
 
   const refillEnemies = (frontline: Combatant[], reserve: Combatant[], logs: string[]) => {
     while (frontline.length < maxFrontEnemies && reserve.length > 0) {
@@ -125,6 +138,14 @@ export async function runTeamBattle(
   };
   const emitLogs = (...items: (string | string[] | null | undefined)[]) => emitFrame(undefined, ...items);
 
+  const refreshFrontline = async () => {
+    const logs = collectDefeatedLogs();
+    enemyFrontline = pruneFrontline(enemyFrontline);
+    refillEnemies(enemyFrontline, enemyReserve, logs);
+    battleCtx._enemyFrontline = enemyFrontline;
+    await emitLogs(logs);
+  };
+
   await emitLogs(...spawnInitialSummons({
     teamPets: battleCtx.teamPets,
     playerCombatants,
@@ -136,7 +157,7 @@ export async function runTeamBattle(
     attachEnvironmentToCombatants(
       battleCtx.environment,
       playerCombatants,
-      enemyFrontline,
+      [...enemyFrontline, ...enemyReserve],
       playerSummons,
       enemySummons,
     );
@@ -158,9 +179,12 @@ export async function runTeamBattle(
     && (getLiving(enemyFrontline).length + getLiving(enemySummons).length > 0 || enemyReserve.length > 0)
     && actionIdx < MAX_ACTIONS) {
     removeDefeatedOwnerLord();
-    enemyFrontline = pruneFrontline(enemyFrontline);
-    refillEnemies(enemyFrontline, enemyReserve, []);
-    battleCtx._enemyFrontline = enemyFrontline;
+    await refreshFrontline();
+
+    await emitLogs(...flushUltimateInterrupts({ playerCombatants, enemyFrontline, battleCtx }));
+    await refreshFrontline();
+    removeDefeatedOwnerLord();
+    if (livingPlayerUnits().length === 0 || getLiving(enemyFrontline).length + getLiving(enemySummons).length === 0) break;
 
     const pool = [
       ...getLiving(playerCombatants),
@@ -170,14 +194,18 @@ export async function runTeamBattle(
     ];
     if (pool.length === 0) break;
 
-    await emitLogs(...flushUltimateInterrupts({ playerCombatants, enemyFrontline, battleCtx }));
-
     const { actor, logs: tl } = advanceTimelineAndPickActor(pool);
     if (!actor) break;
     actionIdx += 1;
     if (battleCtx.environment) {
       registerTurbulenceTargets(battleCtx, playerCombatants, enemyFrontline);
       await emitLogs(...getTurbulenceLogsAndApply(battleCtx, actionIdx));
+      await emitLogs(collectDefeatedLogs());
+    }
+    if (actor.isPlayer && !actor.isSummon && actor.currentHp > 0 && actor.suSpPerTurn) {
+      const beforeSp = battleCtx.playerSp;
+      addSp(actor, battleCtx, Math.floor(actor.suSpPerTurn));
+      if (battleCtx.playerSp > beforeSp) await emitLogs(t('su.battleSp', { n: battleCtx.playerSp - beforeSp }));
     }
 
     await emitFrame('start',
@@ -201,6 +229,7 @@ export async function runTeamBattle(
 
     await emitLogs(...processActorTurnStart(actor));
     if (actor.currentHp <= 0) {
+      await emitLogs(collectDefeatedLogs());
       await emitLogs(...processActorTurnEnd(actor));
       continue;
     }
@@ -255,15 +284,7 @@ export async function runTeamBattle(
 
     if (target.isBoss) await emitLogs(checkBossPhaseTransition(target));
 
-    const extraLogs = [];
-    if (target.currentHp <= 0) {
-      extraLogs.push(t('battle.faintedMark', { name: target.name }));
-      target._defeatedLogged = true;
-    }
-    enemyFrontline = pruneFrontline(enemyFrontline);
-    refillEnemies(enemyFrontline, enemyReserve, extraLogs);
-    battleCtx._enemyFrontline = enemyFrontline;
-    await emitLogs(extraLogs);
+    await refreshFrontline();
     await emitLogs(...processActorTurnEnd(actor));
     removeDefeatedOwnerLord();
     await emitFrame('end',
@@ -279,6 +300,7 @@ export async function runTeamBattle(
   }
 
   removeDefeatedOwnerLord();
+  await emitLogs(collectDefeatedLogs());
   const playerAlive = livingPlayerUnits().length;
   const enemyAlive = getLiving(enemyFrontline).length + getLiving(enemySummons).length + enemyReserve.length;
   const winner = playerAlive > 0 && enemyAlive === 0

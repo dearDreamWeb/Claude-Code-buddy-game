@@ -119,10 +119,10 @@ export function buildSkillDeclaration(actor: Combatant, target: Combatant, skill
     ensureCombatantEnergy(actor);
     if (skill.type === 'ultimate') {
       costText = t('battle.skill.cost.energy', { cur: actor.currentEnergy, max: actor.maxEnergy });
-    } else if (getSpCost(skill) > 0) {
-      costText = t('battle.skill.cost.sp', { n: getSpCost(skill) });
+    } else if (getSpCost(skill, actor) > 0) {
+      costText = t('battle.skill.cost.sp', { n: getSpCost(skill, actor) });
     } else {
-      costText = t('battle.skill.cost.spFree');
+      costText = t(skill.type === 'normal' ? 'battle.skill.cost.spFree' : 'battle.skill.cost.spZero');
     }
   }
 

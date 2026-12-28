@@ -17,6 +17,7 @@ interface ActingUnit extends EnergyUnit {
   currentHp: number;
   isSummon?: boolean;
   warpEnergyRegenMult?: number;
+  suSpDiscount?: number;
 }
 
 interface SkillCost {
@@ -36,10 +37,10 @@ export const ENERGY_ON_KILL = 10;
 export const ENERGY_ON_HIT_ATTACK = 20;
 export const ENERGY_ON_HIT_TAKEN = 10;
 
-export function getSpCost(skill: SkillCost | null | undefined): number {
+export function getSpCost(skill: SkillCost | null | undefined, actor?: Pick<ActingUnit, 'suSpDiscount'>): number {
   if (!skill) return 0;
   if (skill.type === 'normal' || skill.type === 'passive' || skill.type === 'ultimate') return 0;
-  return skill.spCost != null ? skill.spCost : 1;
+  return Math.max(0, (skill.spCost ?? 1) - Math.floor(actor?.suSpDiscount || 0));
 }
 
 export function ensureCombatantEnergy<T extends EnergyUnit>(unit: T): asserts unit is T & Required<EnergyUnit> {
@@ -57,7 +58,7 @@ export function canAffordSkill(attacker: ActingUnit, skill: SkillCost, battleCtx
   if (skill.type === 'ultimate') {
     return attacker.currentEnergy >= attacker.maxEnergy;
   }
-  const cost = getSpCost(skill);
+  const cost = getSpCost(skill, attacker);
   if (cost <= 0) return true;
   return getSp(attacker, battleCtx) >= cost;
 }
@@ -72,7 +73,7 @@ export function commitSkillCost(attacker: ActingUnit, skill: SkillCost, battleCt
     attacker.currentEnergy = 0;
     return true;
   }
-  const cost = getSpCost(skill);
+  const cost = getSpCost(skill, attacker);
   if (cost <= 0) return true;
   return consumeSp(attacker, battleCtx, cost);
 }

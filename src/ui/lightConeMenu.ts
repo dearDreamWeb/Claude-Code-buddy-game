@@ -18,6 +18,7 @@ import { colorStars } from './equipUtils.js';
 import { findLightConeOccupantName, formatEquipmentOccupantLabel } from '../utils/equipmentOccupant.js';
 import { promptTargetPetForBuild } from '../cli/petTargetPicker.js';
 import { t } from '../i18n/index.js';
+import { getDisplayUnitName } from '../i18n/displayUnits.js';
 
 import type { SaveData, Pet } from '../types/game.js';
 import type { MenuResult } from '../cli/menuUtils.js';
@@ -40,7 +41,7 @@ export async function showLightConeMenu(saveData: SaveData, options: { targetPet
       const curLc = curLcId ? saveData.inventory?.lightCones?.find(l => l.id === curLcId) : null;
 
       console.log(chalk.bold.cyan(`\n${t('lc.title')}`));
-      console.log(chalk.yellow(t('lc.target', { name: pet.name })));
+      console.log(chalk.yellow(t('lc.target', { name: getDisplayUnitName(pet) })));
       if (curLc) {
         const enhanced = calcLCEnhancedStats(curLc);
         const enhLv = curLc.level ?? curLc.enhanceLevel ?? 1;
@@ -106,7 +107,7 @@ async function handleEquipLC(saveData: SaveData, pet: Pet): Promise<MenuResult> 
 
   const occupants = saveData.pets.filter(p => p.id !== pet.id && p.equippedLightCone === lcId);
   const message = occupants.length
-    ? t('lc.confirmTransfer', { names: occupants.map(p => p.name).join(', ') })
+    ? t('lc.confirmTransfer', { names: occupants.map(p => getDisplayUnitName(p)).join(', ') })
     : t('lc.confirmEquip');
   const { confirm } = await inquirer.prompt([{ type:'confirm', name:'confirm', message, default:occupants.length === 0 }]);
   if (!confirm) return saveData;

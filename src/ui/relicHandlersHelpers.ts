@@ -5,6 +5,7 @@
 import { getRelicMaxLevel } from '../config/starRailLeveling.js';
 import { getEquippedRelics } from '../logic/EquipManager.js';
 import { fmtRelic } from './equipUtils.js';
+import { getDisplayUnitName } from '../i18n/displayUnits.js';
 
 import type { Inventory, Pet, Relic } from '../types/game.js';
 
@@ -17,7 +18,7 @@ export function buildEquipRelicChoices(candidates: Relic[], currentId: string | 
   return candidates.map(relic => {
     const occupant = findRelicOccupant(pets, relic.id, currentPetId);
     return {
-      name: fmtRelic(relic, { equipped: relic.id === currentId, occupantName: occupant?.name }),
+      name: fmtRelic(relic, { equipped: relic.id === currentId, occupantName: occupant ? getDisplayUnitName(occupant) : undefined }),
       value: relic.id,
     };
   });

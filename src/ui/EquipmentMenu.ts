@@ -11,6 +11,7 @@ import { showLightConeMenu } from './lightConeMenu.js';
 import { showBuildMenu } from '../cli/menus/buildMenu.js';
 import { colorStars, printEquipStats } from './equipUtils.js';
 import { t } from '../i18n/index.js';
+import { getDisplayUnitName } from '../i18n/displayUnits.js';
 
 export { colorStars };
 
@@ -28,7 +29,7 @@ export async function showEquipmentMenu(saveData: SaveData): Promise<MenuResult>
       if (!pet) return saveData;
 
       console.log(chalk.bold.cyan(`\n${t('equip.title')}`));
-      console.log(chalk.yellow(t('equip.currentTarget', { name: pet.name })));
+      console.log(chalk.yellow(t('equip.currentTarget', { name: getDisplayUnitName(pet) })));
       const action = await promptActionMenu(t('common.selectAction'), [
         { name: t('equip.relicManage'), value: 'relic' },
         { name: t('equip.lcManage'), value: 'lc' },

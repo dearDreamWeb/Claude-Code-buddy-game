@@ -1,5 +1,6 @@
 import type { BaseStats, Inventory, LightConeEffect, Pet, PetTemplate, ResourceAmounts, Resources } from './game.js';
 import type { SpecializationBonuses } from '../services/skillGrowthData.js';
+import type { SuEffects } from './simUniverse.js';
 
 export interface BattleEnvironment {
   playerAtkPct?: number;
@@ -341,6 +342,19 @@ export interface Combatant extends TimelineUnit {
   ignoreDamage?: boolean;
   _envIncomingMult?: number;
   _envDamageTakenMult?: number;
+  suRegenPct?: number;
+  suFireDmg?: number;
+  suLowHpReduce?: number;
+  suLowHpDmg?: number;
+  suUltDmgBonus?: number;
+  suSpDiscount?: number;
+  suSkillEnergy?: number;
+  suSpPerTurn?: number;
+  suUltEnergy?: number;
+  suUltKillEnergy?: number;
+  suUltLifesteal?: number;
+  suWeakDmg?: number;
+  suKillAdvance?: number;
   _skipFollowUpChain?: boolean;
   [key: string]: unknown;
 }
@@ -480,6 +494,16 @@ export interface BattleContext {
   trackFictionDamage?: boolean;
   fictionDamageTotal?: number;
   environment?: BattleEnvironment;
+  suAtkPct?: number;
+  suDefPct?: number;
+  suSpdPct?: number;
+  suCritRate?: number;
+  suCritDmg?: number;
+  suHpPct?: number;
+  suRegenPct?: number;
+  suDmgBonus?: number;
+  suBlessingEffects?: SuEffects;
+  suCurioEffects?: SuEffects;
   [key: string]: unknown;
 }
 

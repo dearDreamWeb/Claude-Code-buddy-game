@@ -2,7 +2,8 @@
  * 遗器评分系统：按宠物定位对主副词条加权打分
  */
 
-import { RELIC_SETS, STAT_NAMES } from '../logic/Equipment.js';
+import { getRelicSetName } from '../logic/Equipment.js';
+import { t } from '../i18n/index.js';
 import type { Relic } from '../types/game.js';
 
 export type PetRole = 'atk' | 'tank' | 'spd' | 'support';
@@ -33,7 +34,7 @@ const TIER_THRESHOLDS = [
 ];
 
 function calcTier(score: number): string {
-  return TIER_THRESHOLDS.find(t => score >= t.min)?.tier || 'D';
+  return TIER_THRESHOLDS.find(threshold => score >= threshold.min)?.tier || 'D';
 }
 
 export function scoreRelicDetailed(relic: Relic, petRole: string) {
@@ -60,11 +61,14 @@ export function scoreRelic(relic: Relic, petRole: string): number {
 }
 
 export function buildRecommendReason(relic: Relic, role: string, improvement: number): string {
-  const set = RELIC_SETS[relic.setId];
-  const mainName = STAT_NAMES[relic.mainStat.key] || relic.mainStat.key;
-  const roleLabels: Record<string, string> = { atk: '攻击型', tank: '坦克型', spd: '速度型', support: '辅助型' };
-  const roleLabel = roleLabels[role] || '通用';
   const { tier } = scoreRelicDetailed(relic, role);
-  const impStr = improvement > 0 ? `评分 +${improvement}` : improvement < 0 ? `评分 ${improvement}` : '评分持平';
-  return `${roleLabel}定位 · ${set?.name || relic.setId} · 主属性 ${mainName} · ${tier}档 · ${impStr}`;
+  const value = improvement > 0 ? `+${improvement}` : String(improvement);
+  const improvementText = improvement === 0 ? t('relicHandler.scoreSame') : t('relicHandler.scoreChange', { value });
+  return t('relicHandler.reason', {
+    role: t(`relicHandler.role.${role}`),
+    set: getRelicSetName(relic.setId),
+    stat: t(`stat.${relic.mainStat.key}`),
+    tier,
+    improvement: improvementText,
+  });
 }

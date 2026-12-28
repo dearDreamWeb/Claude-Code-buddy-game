@@ -46,11 +46,14 @@ export class SaveManagementService {
       .map(f => {
         const fullPath = path.join(dir, f);
         const stat = fs.statSync(fullPath);
-        const match = f.match(/save\.backup-(.+)\.json/);
+        const match = f.match(/^save\.backup-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z/);
+        const createdAt = match
+          ? new Date(`${match[1]}T${match[2]}:${match[3]}:${match[4]}.${match[5]}Z`)
+          : stat.mtime;
         return {
           filename: f,
           path: fullPath,
-          timestamp: match ? match[1].replace(/-/g, ':').replace('T', ' ').slice(0, 19) : f,
+          timestamp: (Number.isNaN(createdAt.getTime()) ? stat.mtime : createdAt).toLocaleString('sv-SE', { hour12: false }),
           size: Math.round(stat.size / 1024) + ' KB',
         };
       });

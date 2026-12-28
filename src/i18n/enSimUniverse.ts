@@ -1,5 +1,11 @@
 /** Simulated Universe */
 export const enSimUniverse = {
+  'su.nodeStaminaRestored': 'Curio restored {n} stamina',
+  'su.battleRegen': '{name} recovered {n} HP from a blessing or curio',
+  'su.battleEnergy': '{name} gained {n} energy from a blessing',
+  'su.battleSp': 'Blessing restored {n} SP for the team',
+  'su.event.goldShort': 'Not enough gold',
+  'su.event.skip': 'Leave the event',
   'su.periodLine': 'Period: {period}  Week pts: {ws}  Runs: {tr}  Best world: {bw}',
   'su.continue': '▶ Resume',
   'su.new': '🌌 New run',

@@ -2,6 +2,8 @@
  * 遗器 / 位面饰品套装定义
  */
 
+import { isZh, t } from '../i18n/index.js';
+
 export interface RelicSetBonus {
   type: string;
   value: number;
@@ -44,5 +46,17 @@ const PLANAR_SET_NAMES: Record<string, string> = {
 };
 
 export function getRelicSetName(setId: string): string {
-  return RELIC_SETS[setId]?.name || PLANAR_SET_NAMES[setId] || setId;
+  const key = `relicSet.${setId}`;
+  const translated = t(key);
+  return translated === key ? RELIC_SETS[setId]?.name || PLANAR_SET_NAMES[setId] || setId : translated;
+}
+
+export function getRelicSetBonusDescription(setId: string, pieces: number, bonus: RelicSetBonus): string {
+  if (isZh()) return bonus.desc;
+  const key = `relicSet.bonus.${setId}.${pieces}`;
+  const translated = t(key);
+  if (translated !== key) return translated;
+  const stat = t(`stat.${bonus.type}`);
+  const amount = bonus.type === 'spd' ? `${bonus.value}` : `${Math.round(bonus.value * 100)}%`;
+  return `${stat} +${amount}`;
 }

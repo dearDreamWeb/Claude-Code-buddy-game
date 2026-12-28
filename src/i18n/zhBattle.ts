@@ -50,6 +50,7 @@ export const zhBattle = {
   'battle.skill.cost.energy': '能量 {cur}/{max}（满能施放）',
   'battle.skill.cost.sp': '战技点 {n}',
   'battle.skill.cost.spFree': '无消耗（普攻回点）',
+  'battle.skill.cost.spZero': '无战技点消耗',
   'battle.skill.cd.none': '无冷却',
   'battle.skill.cd': 'CD{n}',
   'battle.skill.ultLowEnergy': '{name} 能量不足，无法施放终结技（{cur}/{max}）',
@@ -253,5 +254,5 @@ export const zhBattle = {
   'battle.hook.avenShield': '【坚岩筹码】全队护盾合计 +{total}，效果抵抗 +50%（判定）3 回合',
   'battle.hook.avenMark': '【命运·轮盘勋爵】{name} 被标记命运（易伤 12%，2 回合）',
   'battle.hook.avenFollowShield': '【追击叠盾】我方护盾合计 +{total}',
-  'battle.hook.lordStrike': '【神君】释放 {used} 段斩击，段数清零（0/{max}）',
+  'battle.hook.lordStrike': '【神君】消耗 {used} 段蓄力，段数清零（0/{max}）',
 };

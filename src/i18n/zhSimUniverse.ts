@@ -1,5 +1,11 @@
 /** 模拟宇宙 — 主流程与周常/记录 */
 export const zhSimUniverse = {
+  'su.nodeStaminaRestored': '奇物恢复了 {n} 点体力',
+  'su.battleRegen': '{name} 受祝福或奇物影响，恢复 {n} 点生命',
+  'su.battleEnergy': '{name} 受祝福影响，额外获得 {n} 点能量',
+  'su.battleSp': '祝福恢复我方 {n} 点战技点',
+  'su.event.goldShort': '金币不足',
+  'su.event.skip': '离开事件',
   'su.periodLine': '周期：{period}  本周积分：{ws}  总探索：{tr}  最远世界：{bw}',
   'su.continue': '▶ 继续探索',
   'su.new': '🌌 开始新探索',

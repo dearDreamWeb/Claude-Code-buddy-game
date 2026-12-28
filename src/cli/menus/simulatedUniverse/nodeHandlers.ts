@@ -10,11 +10,12 @@ import { promptActionMenu, isMainMenuSignal, MAIN_MENU_SIGNAL } from '../../menu
 import { pickRandomEvent } from '../../../config/simulatedUniverse/events.js';
 import { generateBlessingChoices, getRandomBlessing } from '../../../services/simulatedUniverse/BlessingService.js';
 import { rollCurio } from '../../../services/simulatedUniverse/CurioService.js';
-import { addBlessing, addCurio, adjustRunGold, addTempBuff } from '../../../services/simulatedUniverse/RunService.js';
+import { addBlessing, addCurio, adjustRunGold, addTempBuff, addCarryEffect } from '../../../services/simulatedUniverse/RunService.js';
 import { promptBlessingPick } from './blessingPicker.js';
 import { formatBlessing } from './displayHelpers.js';
 import { handleTradeNodeLoop } from './tradeNodeHandler.js';
 import { chance } from '../../../utils/random.js';
+import { t } from '../../../i18n/index.js';
 
 /**
  * 处理事件节点
@@ -27,21 +28,24 @@ export async function handleEventNode(run: SuRun) {
 
   const choices = evt.choices.map((c, i) => {
     const costStr = c.cost ? chalk.red(` [${formatCost(c.cost)}]`) : '';
-    return { name: `${c.label}${costStr}`, value: i };
+    const disabled = (c.cost?.gold || 0) > run.gold ? t('su.event.goldShort') : false;
+    return { name: `${c.label}${costStr}`, value: i, disabled };
   });
+  if (choices.every(choice => choice.disabled)) choices.push({ name: t('su.event.skip'), value: -1, disabled: false });
 
   const pick = await promptActionMenu('做出选择', choices, { includeBack: false });
   if (isMainMenuSignal(pick) || pick === 'back') return { run, signal: MAIN_MENU_SIGNAL };
+  if (pick === -1) return { run: { ...run, eventsSeen: [...run.eventsSeen, evt.id] } };
 
   const choice = evt.choices[pick];
-  if (!choice) return { run, signal: MAIN_MENU_SIGNAL };
+  if (!choice || (choice.cost?.gold || 0) > run.gold) return { run, signal: MAIN_MENU_SIGNAL };
   run = { ...run, eventsSeen: [...run.eventsSeen, evt.id] };
   console.log(chalk.cyan(`\n${choice.text}`));
 
   // 扣除代价
   if (choice.cost) {
     if (choice.cost.gold) run = adjustRunGold(run, -choice.cost.gold);
-    // hpPct 代价在战斗中处理，这里只记录
+    if (choice.cost.hpPct) run = addCarryEffect(run, { hpPct: -choice.cost.hpPct });
   }
 
   // 发放奖励
@@ -63,29 +67,33 @@ export async function handleRestNode(run: SuRun) {
     { name: '查看当前奇物', value: 'view_curios' },
   ];
 
-  const pick = await promptActionMenu('选择操作', choices, { includeBack: false });
-  if (isMainMenuSignal(pick) || pick === 'back') return { run, signal: MAIN_MENU_SIGNAL };
+  while (true) {
+    const pick = await promptActionMenu('选择操作', choices, { includeBack: false });
+    if (isMainMenuSignal(pick) || pick === 'back') return { run, signal: MAIN_MENU_SIGNAL };
 
-  if (pick === 'heal') {
-    console.log(chalk.green('全队 HP 已恢复 50%！'));
-    run = { ...run, carryState: null }; // 清除 carry = 满血重开
-  } else if (pick === 'blessing') {
-    const ownedIds = run.blessings.map(b => b.id);
-    const bChoices = generateBlessingChoices(run.chosenPath, ownedIds);
-    const { blessing, signal } = await promptBlessingPick(bChoices);
-    if (signal) return { run, signal };
-    if (blessing) {
-      run = addBlessing(run, blessing);
-      console.log(chalk.green(`获得祝福：${blessing.name}`));
+    if (pick === 'heal') {
+      console.log(chalk.green('全队 HP 已恢复 50%！'));
+      return { run: addCarryEffect(run, { hpPct: 0.5 }) };
     }
-  } else if (pick === 'view_blessings') {
-    const { printBlessingList } = await import('./displayHelpers.js');
-    printBlessingList(run.blessings);
-  } else if (pick === 'view_curios') {
-    const { printCurioList } = await import('./displayHelpers.js');
-    printCurioList(run.curios);
+    if (pick === 'blessing') {
+      const ownedIds = run.blessings.map(b => b.id);
+      const bChoices = generateBlessingChoices(run.chosenPath, ownedIds);
+      const { blessing, signal } = await promptBlessingPick(bChoices);
+      if (signal) return { run, signal };
+      if (blessing) {
+        run = addBlessing(run, blessing);
+        console.log(chalk.green(`获得祝福：${blessing.name}`));
+      }
+      return { run };
+    }
+    if (pick === 'view_blessings') {
+      const { printBlessingList } = await import('./displayHelpers.js');
+      printBlessingList(run.blessings);
+    } else if (pick === 'view_curios') {
+      const { printCurioList } = await import('./displayHelpers.js');
+      printCurioList(run.curios);
+    }
   }
-  return { run };
 }
 
 /**
@@ -105,6 +113,7 @@ function formatCost(cost: { gold?: number; hpPct?: number }) {
 function applyEventReward(run: SuRun, reward: EventReward | null) {
   if (!reward) return run;
   if (reward.gold) run = adjustRunGold(run, reward.gold);
+  if (reward.energy) run = addCarryEffect(run, { energy: reward.energy });
   if (reward.blessing) {
     const ownedIds = run.blessings.map(b => b.id);
     const b = getRandomBlessing(reward.blessing, run.chosenPath, ownedIds);

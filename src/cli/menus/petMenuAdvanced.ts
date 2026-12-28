@@ -99,9 +99,7 @@ export async function handleBreakthrough(saveData: SaveData, pet: Pet) {
     choices.push({ name: chalk.gray(t('petAdv.awaked')), value: 'none2', disabled: true });
   }
 
-  choices.push({ name: '← 返回', value: 'back' });
-
-  const action = await promptActionMenu(t('common.selectAction'), choices.filter(c => !c.disabled));
+  const action = await promptActionMenu(t('common.selectAction'), choices);
   if (isMainMenuSignal(action)) return MAIN_MENU_SIGNAL;
   if (action === 'back' || action === 'none' || action === 'none2') return saveData;
 

@@ -3,14 +3,14 @@ import { test } from 'node:test';
 import inquirer from 'inquirer';
 import { PET_TEMPLATES } from '../src/config/pets.config.js';
 import { createPet, createPlayer, createSaveDataFromPets } from '../src/models/SaveData.js';
-import { createRun, recordNodeReward } from '../src/services/simulatedUniverse/RunService.js';
+import { addBlessing, createRun, recordNodeReward, updateCarry } from '../src/services/simulatedUniverse/RunService.js';
 import { createSimUniverseState, currentSuPeriodKey } from '../src/services/simulatedUniverse/StateService.js';
 import { getProgress } from '../src/config/simulatedUniverse/nodeMap.js';
 import { runLoop } from '../src/cli/menus/simulatedUniverse/runLoop.js';
 import { showSimUniverseMenu } from '../src/cli/menus/simulatedUniverse/mainEntry.js';
 import { handleEventNode, handleRestNode } from '../src/cli/menus/simulatedUniverse/nodeHandlers.js';
 import { promptBlessingPick } from '../src/cli/menus/simulatedUniverse/blessingPicker.js';
-import { generatePlanarOrnament } from '../src/services/simulatedUniverse/RewardService.js';
+import { calculateNodeReward, generatePlanarOrnament } from '../src/services/simulatedUniverse/RewardService.js';
 import { countBlessingsByPath, getRandomBlessing } from '../src/services/simulatedUniverse/BlessingService.js';
 import { isMainMenuSignal, MAIN_MENU_SIGNAL, persistPromptSaveContext, setPromptSaveStorage, consumeLastPromptSavedData } from '../src/cli/menuUtils.js';
 import { mockPrompt, immediateTimeout, assertPresent } from './testHelpers.js';
@@ -19,6 +19,16 @@ import type { SuNodeType, SuRun } from '../src/types/simUniverse.js';
 import { expToLevel } from '../src/core/experience.js';
 import { createWarpLaneDevSave } from '../src/utils/devProfileWarp.js';
 import { enhanceRelic, enhanceLightCone } from '../src/logic/Equipment.js';
+import { getCurioById } from '../src/config/simulatedUniverse/curios.js';
+import { SU_EVENTS } from '../src/config/simulatedUniverse/events.js';
+import { MAX_STAMINA_OVERFLOW } from '../src/config/game.config.js';
+import { createCombatant } from '../src/core/battleCombatant.js';
+import { applyRunCarryEffects, applySuBattleBonuses, buildSuBattleOverrides } from '../src/services/simulatedUniverse/BattleAdapter.js';
+import { createBattleResourceContext } from '../src/core/battleResourceContext.js';
+import { applyIncomingDamage, executeSkill, getAvailableSkills, processActorTurnStart } from '../src/core/battle.js';
+import { TIER1_ENEMIES } from '../src/config/enemies/tier1.js';
+import { buildSkillDeclaration } from '../src/services/BattleLogger.js';
+import { t } from '../src/i18n/index.js';
 
 test('模拟宇宙命途专属祝福保留命途并计入回响进度', () => {
   const blessing = getRandomBlessing('path_normal', 'hunt');
@@ -97,6 +107,7 @@ test('模拟宇宙完成战斗和休整后等待回车时退出，保存已结�
     setPromptSaveStorage({ save: data => { saved = structuredClone(data); return true; } });
     for (const type of ['battle', 'rest'] as const) {
       const run = runWithOnlyNode(type);
+      run.curios.push(assertPresent(getCurioById('curio_stamina_drink')));
       if (type === 'rest') run.carryState = { [pet.id]: { currentHp: 1, currentMp: 0 } };
       inquirer.prompt = mockPrompt(async ([question]) => {
         if (question.name === '_') {
@@ -109,12 +120,14 @@ test('模拟宇宙完成战斗和休整后等待回车时退出，保存已结�
       });
       await assert.rejects(runLoop(run, save.pets, save), error => error === interrupted);
       const storedRun: SuRun = assertPresent(assertPresent(saved as SaveData | null).simUniverseState?.activeRun);
+      assert.equal(assertPresent(saved as SaveData | null).player.resources.stamina, save.player.resources.stamina + 5);
       assert.equal(getProgress(storedRun.nodeMap).done, getProgress(storedRun.nodeMap).total);
       if (type === 'battle') {
         assert.ok(storedRun.totalSuPoints > 0);
         assert.ok(storedRun.blessings.length > 0);
       } else {
-        assert.equal(storedRun.carryState, null);
+        assert.deepEqual(storedRun.carryState, run.carryState);
+        assert.deepEqual(storedRun.pendingCarryEffects, [{ hpPct: 0.5 }]);
       }
     }
   } finally {
@@ -123,6 +136,138 @@ test('模拟宇宙完成战斗和休整后等待回车时退出，保存已结�
     globalThis.setTimeout = oldTimeout;
     setPromptSaveStorage(null);
     consumeLastPromptSavedData();
+  }
+});
+
+test('模拟宇宙休整与事件按实际生命和能量上限依次生效，不额外恢复 MP', async () => {
+  const save = makeSave();
+  const pet = save.pets[0];
+  const unit = createCombatant({ ...pet, template: PET_TEMPLATES.rabbit }, true);
+  unit.maxHp = 100;
+  unit.currentHp = 20;
+  unit.currentMp = 3;
+  unit.currentEnergy = 0;
+  const oldPrompt = inquirer.prompt;
+  const oldLog = console.log;
+  try {
+    console.log = () => {};
+    let run = createRun('hunt');
+    inquirer.prompt = mockPrompt(([question]) => ({ [question.name]: 'heal' }));
+    run = (await handleRestNode(run)).run;
+    run.eventsSeen = SU_EVENTS.filter(event => event.id !== 'evt_treasure').map(event => event.id);
+    inquirer.prompt = mockPrompt(([question]) => ({ [question.name]: 2 }));
+    run = (await handleEventNode(run)).run;
+    run.eventsSeen = SU_EVENTS.filter(event => event.id !== 'evt_anomaly').map(event => event.id);
+    inquirer.prompt = mockPrompt(([question]) => ({ [question.name]: 0 }));
+    run = (await handleEventNode(run)).run;
+    applyRunCarryEffects([unit], run);
+    assert.equal(unit.currentHp, 55);
+    assert.equal(unit.currentMp, 3);
+    assert.equal(unit.currentEnergy, 30);
+    assert.deepEqual(updateCarry(run, null).pendingCarryEffects, []);
+  } finally {
+    inquirer.prompt = oldPrompt;
+    console.log = oldLog;
+  }
+});
+
+test('模拟宇宙数值祝福和奇物真正改变战斗属性、回复和低血量减伤', () => {
+  const pet = makeSave().pets[0];
+  const unit = createCombatant({ ...pet, template: PET_TEMPLATES.rabbit }, true);
+  Object.assign(unit, { entityId: pet.id, maxHp: 100, currentHp: 20, atk: 100, def: 100, spd: 100, crit: 20, critDmg: 100, breakDmg: 0 });
+  const context = createBattleResourceContext(buildSuBattleOverrides(
+    { atkPct: 0.12, teamAtkPct: 0.1, teamDefPct: 0.15, spdPct: 0.1, teamSpdPct: 0.08, teamHpPct: 0.1, regenPct: 0.03, critRate: 0.08, teamCritRate: 0.06, teamCritDmg: 12, breakDmgBonus: 0.15 },
+    { teamDefPct: 0.12, teamHpPct: 0.15, regenPct: 0.02, allDmg: 0.08, lowHpReduce: 0.3, breakDmgBonus: 0.25 },
+  ));
+  applySuBattleBonuses([unit], context, { [pet.id]: { currentHp: 20 } });
+  assert.equal(unit.atk, 122);
+  assert.equal(unit.def, 127);
+  assert.equal(unit.spd, 118);
+  assert.equal(unit.maxHp, 125);
+  assert.equal(unit.currentHp, 20);
+  assert.equal(unit.crit, 34);
+  assert.equal(unit.critDmg, 112);
+  assert.equal(unit.breakDmg, 0.4);
+  assert.equal(unit._envOutgoingMult, 1.08);
+  assert.equal(applyIncomingDamage(unit, 10).hpDamage, 7);
+  processActorTurnStart(unit);
+  assert.equal(unit.currentHp, 19);
+});
+
+test('模拟宇宙幸运硬币提升精英掉落星级，双重祝福奖励同命途且不重复', () => {
+  const oldRandom = Math.random;
+  try {
+    const draws = [0.1, 0.1, 0.1, 0.1, 0.1, 0.9, 0.9];
+    Math.random = () => draws.shift() ?? oldRandom();
+    const drops = calculateNodeReward('elite', { dropQualityUp: 1 }, 0).items;
+    assert.equal(drops.length, 1);
+    assert.equal(drops[0].stars, 4);
+
+    Math.random = () => 0;
+    const run = createRun('hunt');
+    run.curios.push(assertPresent(getCurioById('curio_double_blessing')));
+    const blessing = assertPresent(getRandomBlessing('path_normal', 'hunt'));
+    const updated = addBlessing(run, blessing);
+    assert.equal(updated.blessings.length, 2);
+    assert.ok(updated.blessings.every(item => item.path === 'hunt' && item.tier === 'normal'));
+    assert.notEqual(updated.blessings[0].id, updated.blessings[1].id);
+    assert.equal(addBlessing(updated, blessing), updated);
+  } finally {
+    Math.random = oldRandom;
+  }
+});
+
+test('模拟宇宙战技减耗与额外回能在零战技点时仍能正常结算', () => {
+  const pet = makeSave().pets[0];
+  const unit = createCombatant({ ...pet, template: PET_TEMPLATES.rabbit }, true);
+  unit.skills = ['wind_slash'];
+  const enemy = createCombatant({ ...TIER1_ENEMIES[0], level: 1 });
+  enemy.currentHp = 1;
+  enemy.weaknesses = ['wind'];
+  const context = createBattleResourceContext({ ...buildSuBattleOverrides({ spDiscount: 1, skillEnergy: 8, weakDmg: 0.2, killAdvance: 0.5 }, {}), playerSp: 0 });
+  applySuBattleBonuses([unit], context, null);
+  assert.ok(getAvailableSkills(unit, context).some(skill => skill.id === 'wind_slash'));
+  assert.ok(buildSkillDeclaration(unit, enemy, 'wind_slash', context).some(line => line.includes(t('battle.skill.cost.spZero'))));
+  const result = executeSkill(unit, enemy, 'wind_slash', context);
+  assert.ok(result.damage > 0);
+  assert.equal(context.playerSp, 0);
+  assert.equal(unit.currentEnergy, 38);
+  assert.equal(unit.actionGauge, 5000);
+});
+
+test('模拟宇宙休整查看不消耗节点，金币不足的事件可以离开且不领取付费奖励', async () => {
+  const oldPrompt = inquirer.prompt;
+  const oldLog = console.log;
+  try {
+    console.log = () => {};
+    const run = runWithOnlyNode('rest');
+    const picks = ['view_blessings', 'view_curios', MAIN_MENU_SIGNAL];
+    inquirer.prompt = mockPrompt(([question]) => ({ [question.name]: picks.shift() }));
+    const rest = await handleRestNode(run);
+    assert.equal(rest.signal, MAIN_MENU_SIGNAL);
+    assert.deepEqual(rest.run, run);
+    assert.equal(picks.length, 0);
+
+    const poorRun = { ...run, gold: 0, eventsSeen: SU_EVENTS.filter(event => event.id !== 'evt_forge').map(event => event.id) };
+    inquirer.prompt = mockPrompt(([question]) => {
+      assert.ok(question.choices.filter(choice => typeof choice.value === 'number' && [0, 1, 2].includes(choice.value)).every(choice => choice.disabled));
+      assert.ok(question.choices.some(choice => choice.value === -1));
+      return { [question.name]: -1 };
+    });
+    const event = await handleEventNode(poorRun);
+    assert.equal(event.run.gold, 0);
+    assert.deepEqual(event.run.tempBuffs, poorRun.tempBuffs);
+    assert.ok(event.run.eventsSeen.includes('evt_forge'));
+
+    const save = makeSave();
+    save.player.resources.stamina = MAX_STAMINA_OVERFLOW - 2;
+    run.curios.push(assertPresent(getCurioById('curio_stamina_drink')));
+    inquirer.prompt = mockPrompt(([question]) => ({ [question.name]: question.choices?.some(choice => choice.value === 'enter') ? 'enter' : question.choices?.some(choice => choice.value === 'heal') ? 'heal' : '' }));
+    const finished = await runLoop(run, save.pets, save);
+    assert.equal(finished.resources.stamina, MAX_STAMINA_OVERFLOW);
+  } finally {
+    inquirer.prompt = oldPrompt;
+    console.log = oldLog;
   }
 });
 

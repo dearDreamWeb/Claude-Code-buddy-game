@@ -5,11 +5,13 @@
 interface DamageTarget {
   isPlayer: boolean;
   currentHp: number;
+  maxHp?: number;
   shield: number;
   ignoreDamage?: boolean;
   untargetable?: boolean;
   _envIncomingMult?: number;
   _envDamageTakenMult?: number;
+  suLowHpReduce?: number;
 }
 
 export function applyIncomingDamage(defender: DamageTarget, amount: number): { hpDamage: number; absorbed: number; shieldBroken: boolean } {
@@ -19,7 +21,10 @@ export function applyIncomingDamage(defender: DamageTarget, amount: number): { h
   const mult = defender.isPlayer
     ? (defender._envIncomingMult ?? 1)
     : (defender._envDamageTakenMult ?? 1);
-  let remaining = Math.max(0, Math.floor(amount * mult));
+  const lowHpReduction = defender.maxHp && defender.currentHp < defender.maxHp * 0.2
+    ? Math.min(1, Math.max(0, defender.suLowHpReduce || 0))
+    : 0;
+  let remaining = Math.max(0, Math.floor(amount * mult * (1 - lowHpReduction)));
   let absorbed = 0;
   let shieldBroken = false;
 

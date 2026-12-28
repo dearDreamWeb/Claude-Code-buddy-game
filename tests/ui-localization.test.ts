@@ -24,6 +24,8 @@ import { DEFAULT_STOCKS } from '../src/config/stocks.config.js';
 import { getHelpTopics } from '../src/i18n/getHelpTopics.js';
 import { getElementLabel } from '../src/config/elements.config.js';
 import { mockPrompt, assertPresent } from './testHelpers.js';
+import { showEquipmentMenu } from '../src/ui/EquipmentMenu.js';
+import { createRelic } from '../src/logic/Equipment.js';
 
 const chinese = /\p{Script=Han}/u;
 
@@ -185,6 +187,39 @@ test('英文模式下宠物选择、天赋、养成加速和回流挂机奖励�
     assert.match(rendered, /EXP Bonus/);
     assert.match(rendered, /Condensed Aether/);
     assert.match(rendered, /Offline time/);
+    assert.doesNotMatch(rendered, chinese);
+  } finally {
+    inquirer.prompt = oldPrompt;
+    console.log = oldLog;
+    setLang('zh');
+  }
+});
+
+test('英文装备菜单使用本地化目标名、遗器操作和部位标签', async () => {
+  const oldLog = console.log;
+  const oldPrompt = inquirer.prompt;
+  const output: string[] = [];
+  try {
+    setLang('en');
+    console.log = (...args) => output.push(args.map(String).join(' '));
+    const pet = createPet(PET_TEMPLATES.rabbit, PET_TEMPLATES.rabbit.name, 'common', 'calm');
+    const save = createSaveDataFromPets(createPlayer('Test'), [pet]);
+    const relic = createRelic('head', 'crit_set', 3);
+    save.inventory.relics.push(relic);
+    const answers = [pet.id, 'relic', 'equip', 'head', relic.id, true, 'enhance', relic.id, 0, 'back', 'back'];
+    inquirer.prompt = mockPrompt(questions => {
+      output.push(JSON.stringify(questions));
+      assert.ok(answers.length, 'Unexpected prompt');
+      return { [questions[0].name]: answers.shift() };
+    });
+    await showEquipmentMenu(save);
+    assert.equal(answers.length, 0);
+    const rendered = output.join('\n');
+    assert.match(rendered, /Target: Rabbit/);
+    assert.match(rendered, /Change Relics/);
+    assert.match(rendered, /Choose slot/);
+    assert.match(rendered, /Heart of CRIT/);
+    assert.match(rendered, /Main Stat/);
     assert.doesNotMatch(rendered, chinese);
   } finally {
     inquirer.prompt = oldPrompt;

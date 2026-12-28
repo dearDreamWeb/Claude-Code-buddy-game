@@ -24,6 +24,11 @@ export function processActorTurnStart(combatant: Combatant): string[] {
   if (combatant.currentHp <= 0) return logs;
   processElementalStatuses(combatant, logs, applyIncomingDamage);
   if (combatant.currentHp <= 0) return logs;
+  if (combatant.suRegenPct && combatant.currentHp < combatant.maxHp) {
+    const heal = Math.min(combatant.maxHp - combatant.currentHp, Math.max(1, Math.floor(combatant.maxHp * combatant.suRegenPct)));
+    combatant.currentHp += heal;
+    logs.push(t('su.battleRegen', { name: combatant.name, n: heal }));
+  }
   if (combatant.speciesId === 'warp_jingyuan') {
     ensureCombatantEnergy(combatant);
     if (combatant.currentEnergy > combatant.maxEnergy * 0.5) {

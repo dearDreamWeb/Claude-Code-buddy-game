@@ -15,8 +15,9 @@ import { createSummonCombatant } from '../src/core/battleSummon.js';
 import { applyElementalAnomaly } from '../src/core/battleElemental.js';
 import { applyToughnessOnHit } from '../src/core/battleToughness.js';
 import { addBleedDot } from '../src/core/battleDotSystem.js';
-import { processActorTurnStart } from '../src/core/battle.js';
+import { executeSkill, processActorTurnStart } from '../src/core/battle.js';
 import { applyIncomingDamage } from '../src/core/battleIncoming.js';
+import { createBattleResourceContext } from '../src/core/battleResourceContext.js';
 import { INITIAL_RESOURCES } from '../src/config/game.config.js';
 import type { Combatant } from '../src/types/battle.js';
 
@@ -32,6 +33,7 @@ async function checkFollowUp(team: Combatant[], attacker: Combatant, messageKey:
   const crab = TIER1_ENEMIES.find(enemy => enemy.id === 'mud_crab');
   assert.ok(crab);
   const enemies = [3, 4].map(level => createCombatant({ ...crab, level }));
+  enemies.forEach((enemy, index) => { enemy.name = `${enemy.name} #${index + 1}`; });
   team[0].spd = 200;
 
   // 强制暴击与追击，让首击击倒第一只，追加普攻击倒第二只。
@@ -47,6 +49,9 @@ async function checkFollowUp(team: Combatant[], attacker: Combatant, messageKey:
   assert.equal(result.winner, 'player');
   assert.equal(result.turns, 1);
   assert.ok(result.logs.includes(t(messageKey, { name: attacker.name })));
+  for (const enemy of enemies) {
+    assert.equal(result.logs.filter(line => line === t('battle.faintedMark', { name: enemy.name })).length, 1);
+  }
   const followUps = result.battleCtx.events.getHistory()
     .filter(event => event.type === BATTLE_EVENT_TYPES.FOLLOW_UP);
   assert.deepEqual(followUps.map(event => event.payload), [
@@ -62,6 +67,51 @@ test('巡猎队友在主攻目标倒下后追击下一只敌人', async () => {
 test('毁灭角色暴击后再动并正常结算战斗', async () => {
   const tiger = player('tiger');
   await checkFollowUp([tiger], tiger, 'battle.fu.dest');
+});
+
+test('插队终结技清空前排后，后备敌人补位并继续战斗', async () => {
+  const jingyuan = player('warp_jingyuan');
+  jingyuan.atk = 100000;
+  jingyuan.currentEnergy = jingyuan.maxEnergy;
+  const crab = TIER1_ENEMIES.find(enemy => enemy.id === 'mud_crab');
+  assert.ok(crab);
+  const enemies = ['前排', '后备'].map(name => {
+    const enemy = createCombatant({ ...crab, level: 3 });
+    enemy.name = name;
+    enemy.currentHp = 1;
+    return enemy;
+  });
+  const battleCtx = createBattleResourceContext();
+  battleCtx.environment = { enemyAtkPct: 0.04, enemyDamageTakenPct: -0.06 };
+  const result = await runTeamBattle([jingyuan], [enemies[0]], [enemies[1]], null, { maxFrontEnemies: 1, battleCtx });
+  assert.equal(result.winner, 'player');
+  assert.equal(result.enemyReserve.length, 0);
+  assert.equal(enemies[1].currentHp, 0);
+  assert.ok(result.logs.includes(t('battle.summon.reinforce', { name: enemies[1].name })));
+  for (const enemy of enemies) {
+    assert.equal(enemy._envOutgoingMult, 1.04);
+    assert.equal(enemy._envDamageTakenMult, 0.94);
+  }
+});
+
+test('神君清场后停止剩余段数的伤害结算，不攻击已倒下的目标', () => {
+  const pet = createPet(PET_TEMPLATES.warp_jingyuan, '景元', 'mythic', 'calm');
+  const owner = createCombatant({ ...pet, template: PET_TEMPLATES.warp_jingyuan }, true);
+  const lord = createSummonCombatant(owner, pet, 'lightning_lord', true);
+  lord.atk = 100000;
+  const crab = TIER1_ENEMIES.find(enemy => enemy.id === 'mud_crab');
+  assert.ok(crab);
+  const target = createCombatant({ ...crab, level: 3 });
+  target.currentHp = 1;
+  const battleCtx = createBattleResourceContext();
+  battleCtx._enemyFrontline = [target];
+  battleCtx.jingLord = { ownerCombatant: owner, segments: 5 };
+  battleCtx.trackFictionDamage = true;
+  const result = executeSkill(lord, target, 'warp_lord_strike', battleCtx);
+  assert.equal(target.currentHp, 0);
+  assert.equal(result.logs.filter(line => /神君斩.*造成/.test(line)).length, 1);
+  assert.equal(battleCtx.jingLord.segments, 0);
+  assert.equal(battleCtx.fictionDamageTotal, result.damage);
 });
 
 test('两种毒伤技能在中英文模式均保留 poison 类型和对应本地化战报', () => {

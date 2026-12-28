@@ -6,7 +6,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { now } from '../utils/time.js';
 import { getRelicMaxLevel, PET_LC_MAX_LEVEL, calcLcLevelUpCost } from '../config/starRailLeveling.js';
 import type { LightCone, LightConeEffect, Relic, RelicSlot } from '../types/game.js';
-export { RELIC_SETS, getRelicSetName } from './relicSetCatalog.js';
+export { RELIC_SETS, getRelicSetName, getRelicSetBonusDescription } from './relicSetCatalog.js';
 
 // ── 属性键名 ──────────────────────────────────────────────────────────────────
 

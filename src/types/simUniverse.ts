@@ -33,6 +33,43 @@ export interface SuEffects {
   ultLifesteal?: number;
   weakDmg?: number;
   killAdvance?: number;
+  dotDmgBonus?: number;
+  burnDmgBonus?: number;
+  shieldBonus?: number;
+  presReduceDmg?: number;
+  followUpDmg?: number;
+  followUpCritRate?: number;
+  followUpCritDmg?: number;
+  singleTargetDmg?: number;
+  aoeDmg?: number;
+  summonAtkPct?: number;
+  summonHpPct?: number;
+  summonEnergy?: number;
+  freezeExtend?: number;
+  shieldToAtk?: number;
+  dotVuln?: number;
+  dotVulnCap?: number;
+  healBonus?: number;
+  healToShield?: number;
+  cleanseChance?: number;
+  overhealShield?: number;
+  reviveOnce?: boolean;
+  reviveHpPct?: number;
+  reviveEnergy?: number;
+  counterPct?: number;
+  extraAtkChance?: number;
+  splashOnKill?: number;
+  followUpExtraCount?: number;
+  ultAoe?: boolean;
+  harmonyAdvance?: number;
+  bleedOnHit?: number;
+  dotDetonate?: number;
+  dotStackCap?: number;
+  shieldReflect?: number;
+  shatterDmg?: number;
+  summonFollowUpChance?: number;
+  startFreezeChance?: number;
+  extraEventChoice?: number;
   goldBonus?: number;
   expBonus?: number;
   staminaPerNode?: number;
@@ -101,6 +138,7 @@ export interface SuRun extends Record<string, unknown> {
   resonanceUsedThisBattle: boolean;
   startedAt: number;
   tradeOffer?: SuTradeOffer;
+  mapFragmentApplied?: boolean;
 }
 
 export interface SuNodeReward { gold: number; exp: number; suPoints: number; items: Relic[] }

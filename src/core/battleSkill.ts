@@ -20,6 +20,7 @@ import { triggerLastStand } from './battleBoss.js';
 import { applyElementalAnomaly, processElementalStatuses } from './battleElemental.js';
 import { applyToughnessOnHit, recoverEnemyToughnessAfterBreak } from './battleToughness.js';
 import { applyIncomingDamage } from './battleIncoming.js';
+import { healCombatant } from './battleHealing.js';
 import {
   canAffordSkill,
   commitSkillCost,
@@ -93,7 +94,7 @@ export function getAvailableSkills(combatant: Combatant, battleCtx: BattleContex
  */
 export function executeSkill(
   attacker: Combatant, defender: Combatant, skillId: string,
-  battleCtx: BattleContext | null = null, execOpts: { skipEnergyGain?: boolean } | null = null,
+  battleCtx: BattleContext | null = null, execOpts: { skipEnergyGain?: boolean; followUp?: boolean } | null = null,
 ): SkillResult {
   const skill: SkillDefinition | undefined = getEffectiveSkill(skillId, attacker) || skillCatalog[skillId];
   if (!skill) return { logs: [t('battle.skill.unknown')], damage: 0, hadCrit: false };
@@ -101,7 +102,24 @@ export function executeSkill(
   const skipEnergyGain = Boolean(execOpts?.skipEnergyGain);
   const logs: string[] = [];
   let totalDamage = 0;
+  let actualDamage = 0;
   let hadCrit = false;
+  const originalTarget = defender;
+  const hitTargets = new Set<Combatant>();
+  const killedTargets = new Map<Combatant, number>();
+  const shieldDamage = new Map<Combatant, number>();
+  const recordDamage: typeof applyIncomingDamage = (unit, amount) => {
+    const target = unit as Combatant;
+    const wasAlive = target.currentHp > 0;
+    const wasShielded = target.shield > 0;
+    const result = applyIncomingDamage(target, amount);
+    if (target.isPlayer !== attacker.isPlayer) {
+      actualDamage += result.actualHpDamage;
+      if (wasAlive && target.currentHp <= 0) killedTargets.set(target, result.hpDamage);
+      if (wasShielded) shieldDamage.set(target, (shieldDamage.get(target) || 0) + result.absorbed + result.actualHpDamage);
+    }
+    return result;
+  };
 
   if (defender && !defender.isPlayer) defender.breakJustApplied = false;
 
@@ -155,10 +173,16 @@ export function executeSkill(
   const defPenetration = skill.effect?.defPenetration || 0;
   const hits = computeWarpHitCount(skill, battleCtx);
   const normalDamageBonus = skill.type === 'normal' ? (attacker.passiveEffects?.normalDmgBonus || 0) : 0;
-  const damageReduction = defender.passiveEffects?.damageReduction || 0;
   const { critDmgUse, critRateUse } = computeWarpCrit(attacker, attackerStats, battleCtx);
   const aoeFromLord = !!skill.effect?.aoeFromLord;
-  const enemyPoolForAoe = aoeFromLord
+  const suBlessings = attacker.isPlayer ? battleCtx?.suBlessingEffects : undefined;
+  const followUp = Boolean(execOpts?.followUp || attacker.summonTemplateId === 'lightning_lord');
+  const followUpDmg = followUp ? suBlessings?.followUpDmg || 0 : 0;
+  const followUpCritRate = followUp ? (suBlessings?.followUpCritRate || 0) * 100 : 0;
+  const followUpCritDmg = followUp ? suBlessings?.followUpCritDmg || 0 : 0;
+  const fullAoe = Boolean(attacker.isPlayer && battleCtx?.isSimUniverse && skill.damageMult > 0 && (skill.effect?.targetShape === 'all' || (skill.type === 'ultimate' && suBlessings?.ultAoe)));
+  const targetShapeDmg = aoeFromLord || fullAoe ? suBlessings?.aoeDmg || 0 : suBlessings?.singleTargetDmg || 0;
+  const enemyPoolForAoe = aoeFromLord || fullAoe
     ? [
       ...((battleCtx?._enemyFrontline || []).filter(u => u?.currentHp > 0 && !u.untargetable)),
       ...((battleCtx?._enemySummons || []).filter(u => u?.currentHp > 0 && !u.untargetable)),
@@ -170,16 +194,22 @@ export function executeSkill(
     case 'active':
     case 'ultimate': {
       let energyHits = 0;
-      for (let i = 0; i < hits; i++) {
-        if (aoeFromLord && enemyPoolForAoe && enemyPoolForAoe.length) {
+      const areaTargets = fullAoe && enemyPoolForAoe?.length ? enemyPoolForAoe : [defender];
+      const hitCount = fullAoe ? hits * areaTargets.length : hits;
+      for (let i = 0; i < hitCount; i++) {
+        if (fullAoe) {
+          defender = areaTargets[Math.floor(i / hits)];
+          if (defender.currentHp <= 0) continue;
+        } else if (aoeFromLord && enemyPoolForAoe && enemyPoolForAoe.length) {
           const alive = enemyPoolForAoe.filter(u => u.currentHp > 0);
           if (alive.length === 0) break;
           defender = i === 0 ? (alive.includes(defender) ? defender : alive[0]) : alive[Math.floor(Math.random() * alive.length)];
         }
         if (defender.currentHp <= 0) break;
+        hitTargets.add(defender);
         const toughBeforeHit = defender.toughness;
-        const curDefenderStats = aoeFromLord ? getCombatStats(defender) : defenderStats;
-        const curElementMult = aoeFromLord && skill.element
+        const curDefenderStats = aoeFromLord || fullAoe ? getCombatStats(defender) : defenderStats;
+        const curElementMult = (aoeFromLord || fullAoe) && skill.element
           ? getElementMultiplier(skill.element, defender.element)
           : elementMult;
         const skillElement = skill.element || attacker.element;
@@ -190,6 +220,8 @@ export function executeSkill(
           + (attacker.currentHp < attacker.maxHp * 0.5 ? attacker.suLowHpDmg || 0 : 0)
           + (skill.type === 'ultimate' ? attacker.suUltDmgBonus || 0 : 0)
           + weaknessBonus
+          + followUpDmg
+          + targetShapeDmg
           + (defender.isBoss ? attacker.bossDamageBonus || 0 : 0);
         let dmgMult = skill.damageMult * (1 + normalDamageBonus);
         if ((skill.type === 'active' || skill.type === 'ultimate') && attacker.warpSkillUltMult) {
@@ -201,21 +233,21 @@ export function executeSkill(
         const { damage, isCrit } = calcDamage(
           attackerStats.atk, curDefenderStats.def,
           dmgMult,
-          critRateUse, critDmgUse,
+          Math.min(100, critRateUse + followUpCritRate), critDmgUse + followUpCritDmg,
           curElementMult * damageBoost, defPenetration
         );
         if (isCrit) hadCrit = true;
-        let finalDamage = Math.max(1, Math.floor(damage * (1 - damageReduction)));
+        let finalDamage = Math.max(1, Math.floor(damage * (1 - (defender.passiveEffects?.damageReduction || 0))));
         finalDamage = applyEnvOutgoingDamage(attacker, defender, finalDamage, battleCtx);
-        const result = applyIncomingDamage(defender, finalDamage);
+        const result = recordDamage(defender, finalDamage);
         totalDamage += result.hpDamage;
         if (result.hpDamage > 0) energyHits++;
         const critText = isCrit ? t('battle.tag.crit') : '';
         const elemText = curElementMult > 1 ? t('battle.tag.advantage') : curElementMult < 1 ? t('battle.tag.disadvantage') : '';
         const shieldText = result.absorbed > 0 ? t('battle.shieldAbsorb', { n: result.absorbed }) : '';
         const lordTag = skill.id === 'warp_lord_strike' ? t('battle.lord.follow') : '';
-        const tgtTag = aoeFromLord ? `→${defender.name}` : '';
-        const seg = hits > 1
+        const tgtTag = aoeFromLord || fullAoe ? `→${defender.name}` : '';
+        const seg = hitCount > 1
           ? t('battle.hit.seg', { i: i + 1, tag: tgtTag })
           : '';
         logs.push(t('battle.hit.line', {
@@ -230,12 +262,12 @@ export function executeSkill(
         }));
         if (result.shieldBroken) logs.push(t('battle.shield.broken', { name: defender.name }));
         if (isCrit && attacker.awakeningPassive === 'crit_lifesteal' && result.hpDamage > 0) {
-          const lifeSteal = Math.max(1, Math.floor(result.hpDamage * 0.08));
-          attacker.currentHp = Math.min(attacker.maxHp, attacker.currentHp + lifeSteal);
-          logs.push(t('battle.awaken.critLifesteal', { name: attacker.name, n: lifeSteal }));
+          const lifeSteal = Math.floor(result.actualHpDamage * 0.08);
+          const healed = healCombatant(attacker, lifeSteal);
+          logs.push(t('battle.awaken.critLifesteal', { name: attacker.name, n: healed }));
         }
         triggerLastStand(defender, logs);
-        applyToughnessOnHit(attacker, defender, skill, logs, applyIncomingDamage, {}, battleCtx);
+        if (!battleCtx?.isSimUniverse || defender.currentHp > 0) applyToughnessOnHit(attacker, defender, skill, logs, recordDamage, {}, battleCtx);
         const brokeNow = !defender.isPlayer && (defender.maxToughness || 0) > 0
           && (toughBeforeHit ?? 0) > 0 && defender.toughness === 0;
         if (!defender.isPlayer && defender.isBroken && (defender.maxToughness || 0) > 0
@@ -244,7 +276,7 @@ export function executeSkill(
             + (attacker.toughnessEff || 0) * SUPER_BREAK_TOUGH_EFF_COEFF);
           if (sbMult > 0) {
             const ex = Math.max(1, Math.floor(finalDamage * sbMult));
-            const r2 = applyIncomingDamage(defender, ex);
+            const r2 = recordDamage(defender, ex);
             totalDamage += r2.hpDamage;
             if (battleCtx?.events) {
               const line = battleCtx.events.emit(BATTLE_EVENT_TYPES.SUPER_BREAK, { attacker: attacker.name, extra: r2.hpDamage });
@@ -255,12 +287,13 @@ export function executeSkill(
         if (battleCtx?.events && attacker.battlePath === PATH_IDS.remembrance && skill.type === 'active'
           && !defender.isPlayer && i === 0 && finalDamage > 0) {
           const syn = Math.max(1, Math.floor(finalDamage * SUMMON_SYNERGY_RATIO));
-          const r3 = applyIncomingDamage(defender, syn);
+          const r3 = recordDamage(defender, syn);
           totalDamage += r3.hpDamage;
           const ev = battleCtx.events.emit(BATTLE_EVENT_TYPES.SUMMON_SYNERGY, { name: attacker.name, bonus: r3.hpDamage });
           if (ev) logs.push(ev);
         }
       }
+      if (fullAoe) defender = originalTarget;
       if (battleCtx?.events && defender.isPlayer && !attacker.isPlayer && defender.currentHp > 0) {
         const path = defender.battlePath;
         const chance = path === PATH_IDS.preservation
@@ -281,26 +314,31 @@ export function executeSkill(
       }
       if (skill.effect?.healPercent) {
         const healAmt = Math.floor(attacker.maxHp * skill.effect.healPercent);
-        attacker.currentHp = Math.min(attacker.maxHp, attacker.currentHp + healAmt);
-        logs.push(t('battle.heal.generic', { name: attacker.name, n: healAmt }));
+        const healed = healCombatant(attacker, healAmt);
+        logs.push(t('battle.heal.generic', { name: attacker.name, n: healed }));
       }
-      applyDamageOverTime(attacker, defender, skill, logs);
-      applyStun(attacker, defender, skill, logs);
+      const affectedTargets = (fullAoe ? [...hitTargets] : [defender]).filter(affected => !battleCtx?.isSimUniverse || affected.currentHp > 0);
+      for (const affected of affectedTargets) {
+        applyDamageOverTime(attacker, affected, skill, logs);
+        applyStun(attacker, affected, skill, logs);
+      }
       applyPrimaryModifier(attacker, defender, skill.effect, logs);
       applySecondaryModifiers(attacker, defender, skill.effect, logs);
-      applyElementalAnomaly(attacker, defender, skill, logs, applyIncomingDamage);
-      applySkillMpRegen(attacker, skill, logs);
-      if (skill.effect?.bleedChance && Math.random() < resolveStatusChance(skill.effect.bleedChance, attacker, defender)) {
-        addBleedDot(defender, attacker, skill.effect.bleedRatio || 0.04, skill.effect.bleedDuration || 3);
-        logs.push(t('battle.tag.dotBleed', { name: defender.name }));
+      for (const affected of affectedTargets) {
+        applyElementalAnomaly(attacker, affected, skill, logs, recordDamage);
       }
-      if (skill.effect?.detonateDots) {
-        detonateDotsOnTarget(defender, attacker, skill.effect.detonateMult ?? 0.45, applyIncomingDamage, logs, battleCtx);
+      applySkillMpRegen(attacker, skill, logs);
+      for (const affected of affectedTargets) {
+        if (skill.effect?.bleedChance && Math.random() < resolveStatusChance(skill.effect.bleedChance, attacker, affected)) {
+          addBleedDot(affected, attacker, skill.effect.bleedRatio || 0.04, skill.effect.bleedDuration || 3);
+          logs.push(t('battle.tag.dotBleed', { name: affected.name }));
+        }
+        if (skill.effect?.detonateDots) detonateDotsOnTarget(affected, attacker, skill.effect.detonateMult ?? 0.45, recordDamage, logs, battleCtx);
       }
       if (battleCtx && skill.type === 'normal' && !skipEnergyGain) {
         grantSpOnNormal(attacker, battleCtx, logs);
       }
-      if (battleCtx && defender.currentHp <= 0 && totalDamage > 0 && !skipEnergyGain && skill.type === 'ultimate') {
+      if (battleCtx && (fullAoe ? killedTargets.size > 0 : defender.currentHp <= 0) && totalDamage > 0 && !skipEnergyGain && skill.type === 'ultimate') {
         grantEnergyOnKill(attacker, battleCtx, logs);
       }
       if (skipEnergyGain && skill.type === 'ultimate') {
@@ -315,8 +353,8 @@ export function executeSkill(
       applyElementalAnomaly(attacker, defender, skill, logs, applyIncomingDamage);
       if (skill.effect?.healPercent) {
         const healAmt = Math.floor(attacker.maxHp * skill.effect.healPercent);
-        attacker.currentHp = Math.min(attacker.maxHp, attacker.currentHp + healAmt);
-        logs.push(t('battle.heal.generic', { name: attacker.name, n: healAmt }));
+        const healed = healCombatant(attacker, healAmt);
+        logs.push(t('battle.heal.generic', { name: attacker.name, n: healed }));
       }
       applySkillMpRegen(attacker, skill, logs);
       break;
@@ -331,8 +369,8 @@ export function executeSkill(
     }
     case 'heal': {
       const healAmt = Math.floor(attacker.maxHp * (skill.effect?.healPercent || 0.2));
-      attacker.currentHp = Math.min(attacker.maxHp, attacker.currentHp + healAmt);
-      logs.push(t('battle.useSkillHeal', { name: attacker.name, skill: skill.name, n: healAmt }));
+      const healed = healCombatant(attacker, healAmt);
+      logs.push(t('battle.useSkillHeal', { name: attacker.name, skill: skill.name, n: healed }));
       applyPrimaryModifier(attacker, defender, skill.effect, logs);
       applySecondaryModifiers(attacker, defender, skill.effect, logs);
       applyElementalAnomaly(attacker, defender, skill, logs, applyIncomingDamage);
@@ -357,8 +395,42 @@ export function executeSkill(
   });
   if (scriptExtra.length) logs.push(...scriptExtra);
 
+  if (battleCtx?.isSimUniverse && !execOpts?.followUp && !attacker._skipFollowUpChain) {
+    const blessings = battleCtx.suBlessingEffects || {};
+    if (attacker.isPlayer && hitTargets.size > 0) {
+      const survivor = [...hitTargets].find(unit => unit.currentHp > 0);
+      if (survivor && blessings.bleedOnHit && Math.random() < blessings.bleedOnHit) addBleedDot(survivor, attacker);
+      const killed = [...killedTargets.entries()][0];
+      if (killed && blessings.splashOnKill) {
+        const enemies = battleCtx._enemyFrontline || [];
+        const index = enemies.indexOf(killed[0]);
+        if (index >= 0) for (const adjacent of [enemies[index - 1], enemies[index + 1]]) {
+          if (!adjacent || adjacent.currentHp <= 0) continue;
+          const splash = recordDamage(adjacent, killed[1] * blessings.splashOnKill);
+          totalDamage += splash.hpDamage;
+          logs.push(t('su.effect.splash', { name: adjacent.name, n: splash.hpDamage }));
+        }
+      }
+    }
+    if (!attacker.isPlayer && originalTarget.isPlayer && hitTargets.size > 0) {
+      const received = shieldDamage.get(originalTarget) || 0;
+      if (received > 0 && blessings.shieldReflect) {
+        const reflected = applyIncomingDamage(attacker, received * blessings.shieldReflect * (1 + (originalTarget.suAllDmg || 0)));
+        logs.push(t('su.effect.reflect', { name: originalTarget.name, n: reflected.hpDamage }));
+      }
+      if (blessings.counterPct && originalTarget.currentHp > 0 && attacker.currentHp > 0) {
+        const counter = applyIncomingDamage(attacker, getCombatStats(originalTarget).atk * blessings.counterPct * (1 + (originalTarget.suAllDmg || 0)));
+        logs.push(t('su.effect.counter', { name: originalTarget.name, n: counter.hpDamage }));
+      }
+    }
+    if (attacker.isPlayer && attacker.battlePath === PATH_IDS.harmony && !['normal', 'ultimate', 'passive'].includes(skill.type) && blessings.harmonyAdvance) {
+      const allies = [...(battleCtx._playerCombatants || []), ...(battleCtx._playerSummons || [])].filter(unit => unit !== attacker && unit.currentHp > 0);
+      if (allies.length) applyActionForward(allies[Math.floor(Math.random() * allies.length)], blessings.harmonyAdvance, logs);
+    }
+  }
+
   if (battleCtx && attacker.isPlayer && !attacker.isSummon) {
-    if (attacker.suKillAdvance && defender.currentHp <= 0 && totalDamage > 0) {
+    if (attacker.suKillAdvance && killedTargets.size > 0) {
       applyActionForward(attacker, attacker.suKillAdvance, logs);
     }
     let extraEnergy = 0;
@@ -367,11 +439,10 @@ export function executeSkill(
     }
     if (skill.type === 'ultimate') {
       extraEnergy += attacker.suUltEnergy || 0;
-      if (defender.currentHp <= 0 && totalDamage > 0) extraEnergy += attacker.suUltKillEnergy || 0;
-      if (attacker.suUltLifesteal && attacker.currentHp > 0 && totalDamage > 0) {
-        const healing = Math.min(attacker.maxHp - attacker.currentHp, Math.floor(totalDamage * attacker.suUltLifesteal));
+      if (killedTargets.size > 0) extraEnergy += attacker.suUltKillEnergy || 0;
+      if (attacker.suUltLifesteal && attacker.currentHp > 0 && actualDamage > 0) {
+        const healing = healCombatant(attacker, Math.floor(actualDamage * attacker.suUltLifesteal));
         if (healing > 0) {
-          attacker.currentHp += healing;
           logs.push(t('battle.heal.generic', { name: attacker.name, n: healing }));
         }
       }
@@ -387,5 +458,5 @@ export function executeSkill(
     battleCtx.fictionDamageTotal = (battleCtx.fictionDamageTotal || 0) + totalDamage;
   }
 
-  return { logs, damage: totalDamage, hadCrit };
+  return { logs, damage: totalDamage, hadCrit, didAttack: hitTargets.size > 0 };
 }

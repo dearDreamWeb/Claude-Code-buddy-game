@@ -12,6 +12,10 @@ import { calcLevelFromExpForPet } from '../../core/experience.js';
 import { SU_REWARD_TABLES } from '../../config/simulatedUniverse/rewards.js';
 import { getDifficulty, DEFAULT_DIFFICULTY_ID } from '../../config/simulatedUniverse/difficulty.js';
 import { addEnergy } from '../../core/battleSpEnergy.js';
+import { grantCombatantShield } from '../../core/battleIncoming.js';
+import { PATH_IDS } from '../../config/paths.config.js';
+import { countBlessingsByPath } from './BlessingService.js';
+import { isResonanceEnhanced, isResonanceUnlocked } from '../../config/simulatedUniverse/resonance.js';
 
 import type { BaseStats, Pet, SaveData } from '../../types/game.js';
 import type { BattleContext, BattleEnemy, BattleRenderer, Combatant, EnemyEncounterTemplate, TeamCarryState } from '../../types/battle.js';
@@ -35,18 +39,23 @@ function makeEnemy(template: EnemyEncounterTemplate, level: number, idx: number,
   const bonus = difficulty.enemyLevelBonus || 0;
   const lv = Math.min(maxLv + bonus, Math.max(minLv, level + bonus + randInt(-2, 4)));
   const scaledBase = scaleStats(template.baseStats, difficulty, bossMult);
-  const maxT = template.maxToughness
-    ? Math.round(template.maxToughness * difficulty.enemyToughnessMult)
-    : template.maxToughness;
   return {
     ...template,
     id: `${template.id}_su_${idx}_${Date.now()}`,
     level: lv,
     rarity: 'common',
     baseStats: scaledBase || template.baseStats,
-    ...(maxT ? { maxToughness: maxT } : {}),
     _suDifficultyId: difficulty.id,
   };
+}
+
+function scaleEnemyToughness(enemies: Combatant[], difficulty: SuDifficulty) {
+  for (const enemy of enemies) {
+    if (!enemy.maxToughness) continue;
+    const initialToughness = enemy.toughness ?? enemy.maxToughness;
+    enemy.maxToughness = Math.round(enemy.maxToughness * difficulty.enemyToughnessMult);
+    enemy.toughness = Math.min(enemy.maxToughness, Math.round(initialToughness * difficulty.enemyToughnessMult));
+  }
 }
 
 /**
@@ -79,18 +88,24 @@ export function buildSuBattleOverrides(blessingEffects: SuEffects, curioEffects:
   return overrides;
 }
 
-type RunBattleState = Pick<SuRun, 'difficultyId' | 'pendingCarryEffects'>;
+type RunBattleState = Pick<SuRun, 'difficultyId' | 'pendingCarryEffects'> & Partial<Pick<SuRun, 'chosenPath' | 'blessings'>>;
+
+function configureResonance(context: BattleContext, run?: RunBattleState | null) {
+  if (!run?.chosenPath || !run.blessings) return;
+  const count = countBlessingsByPath(run.blessings)[run.chosenPath] || 0;
+  if (isResonanceUnlocked(count)) context.suResonance = { path: run.chosenPath, enhanced: isResonanceEnhanced(count), used: false };
+}
 
 export function applySuBattleBonuses(combatants: Combatant[], context: BattleContext, carryState: TeamCarryState | null) {
   const blessings = context.suBlessingEffects || {};
   const curios = context.suCurioEffects || {};
   for (const unit of combatants) {
-    unit.atk = Math.floor(unit.atk * (1 + (context.suAtkPct || 0)));
-    unit.def = Math.floor(unit.def * (1 + (context.suDefPct || 0)));
-    unit.spd = Math.max(1, Math.floor(unit.spd * (1 + (context.suSpdPct || 0))));
+    unit.atk = Math.floor(unit.atk * (1 + (context.suAtkPct || 0)) + 1e-9);
+    unit.def = Math.floor(unit.def * (1 + (context.suDefPct || 0)) + 1e-9);
+    unit.spd = Math.max(1, Math.floor(unit.spd * (1 + (context.suSpdPct || 0)) + 1e-9));
     unit.crit = Math.min(100, unit.crit + (context.suCritRate || 0) * 100);
     unit.critDmg += context.suCritDmg || 0;
-    unit.maxHp = Math.floor(unit.maxHp * (1 + (context.suHpPct || 0)));
+    unit.maxHp = Math.floor(unit.maxHp * (1 + (context.suHpPct || 0)) + 1e-9);
     const carriedHp = carryState?.[unit.entityId ?? '']?.currentHp;
     unit.currentHp = Math.max(0, Math.min(unit.maxHp, carriedHp ?? unit.maxHp));
     unit.breakDmg = (unit.breakDmg || 0) + (blessings.breakDmgBonus || 0) + (curios.breakDmgBonus || 0);
@@ -109,8 +124,33 @@ export function applySuBattleBonuses(combatants: Combatant[], context: BattleCon
     unit.suUltLifesteal = blessings.ultLifesteal || 0;
     unit.suWeakDmg = blessings.weakDmg || 0;
     unit.suKillAdvance = blessings.killAdvance || 0;
-    unit.shield += Math.floor(unit.maxHp * (blessings.startShieldPct || 0));
-    addEnergy(unit, (blessings.teamStartEnergy || 0) + (curios.startEnergy || 0));
+    unit.suDotDmgBonus = blessings.dotDmgBonus || 0;
+    unit.suBurnDmgBonus = blessings.burnDmgBonus || 0;
+    unit.suDamageReduce = unit.battlePath === PATH_IDS.preservation ? blessings.presReduceDmg || 0 : 0;
+    unit.suShieldBonus = blessings.shieldBonus || 0;
+    unit.suShieldToAtk = blessings.shieldToAtk || 0;
+    unit.suHealBonus = blessings.healBonus || 0;
+    unit.suHealToShield = blessings.healToShield || 0;
+    unit.suCleanseChance = blessings.cleanseChance || 0;
+    unit.suOverhealShield = blessings.overhealShield || 0;
+    unit.suReviveOnce = blessings.reviveOnce || false;
+    unit.suReviveHpPct = blessings.reviveHpPct || 0;
+    unit.suReviveEnergy = blessings.reviveEnergy || 0;
+    unit.suDotDetonate = blessings.dotDetonate || 0;
+    unit.suDotStackCap = blessings.dotStackCap || 0;
+    unit.suAllDmg = context.suDmgBonus || 0;
+    unit.suShatterDmg = blessings.shatterDmg || 0;
+    const openingShield = unit.shield;
+    unit.shield = 0;
+    grantCombatantShield(unit, openingShield + Math.floor(unit.maxHp * (blessings.startShieldPct || 0)));
+    addEnergy(unit, Math.floor((blessings.teamStartEnergy || 0) + (curios.startEnergy || 0) + 1e-9));
+  }
+}
+
+export function applyEnemyBlessings(enemies: Combatant[], context: BattleContext) {
+  for (const enemy of enemies) {
+    enemy.suDotVuln = context.suBlessingEffects?.dotVuln || 0;
+    enemy.suDotVulnCap = context.suBlessingEffects?.dotVulnCap || 0;
   }
 }
 
@@ -149,10 +189,13 @@ export async function runSuBattle(teamPets: Pet[], saveData: SaveData, nodeType:
     teamBondPets: teamPets,
     skipStaminaCheck: true,
     carryState,
-    battleContextOverrides: overrides,
+    battleContextOverrides: { ...overrides, isSimUniverse: true },
   };
   const start = startTeamBattle(teamPets, saveData.player.resources, 'wild', opts);
   if (!start.success) return { ok: false as const, message: start.message };
+  scaleEnemyToughness([...start.enemyFrontline, ...start.enemyReserve], difficulty);
+  applyEnemyBlessings([...start.enemyFrontline, ...start.enemyReserve], start.battleCtx);
+  configureResonance(start.battleCtx, run);
   applySuBattleBonuses(start.playerCombatants, start.battleCtx, carryState);
   applyRunCarryEffects(start.playerCombatants, run);
 
@@ -191,10 +234,13 @@ export async function runSuBossBattle(teamPets: Pet[], saveData: SaveData, overr
     teamBondPets: teamPets,
     skipStaminaCheck: true,
     carryState,
-    battleContextOverrides: overrides,
+    battleContextOverrides: { ...overrides, isSimUniverse: true },
   };
   const start = startTeamBossBattle(teamPets, saveData.player.resources, boss, saveData.player.playerLevel || 1, opts);
   if (!start.success) return { ok: false as const, message: start.message };
+  scaleEnemyToughness(start.enemyFrontline, difficulty);
+  applyEnemyBlessings(start.enemyFrontline, start.battleCtx);
+  configureResonance(start.battleCtx, run);
   applySuBattleBonuses(start.playerCombatants, start.battleCtx, carryState);
   applyRunCarryEffects(start.playerCombatants, run);
 

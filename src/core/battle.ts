@@ -8,6 +8,7 @@ import { processElementalStatuses } from './battleElemental.js';
 import { recoverEnemyToughnessAfterBreak } from './battleToughness.js';
 import { applyIncomingDamage } from './battleIncoming.js';
 import { ensureCombatantEnergy } from './battleSpEnergy.js';
+import { healCombatant } from './battleHealing.js';
 import type { Combatant } from '../types/battle.js';
 
 export { executeSkill, getAvailableSkills } from './battleSkill.js';
@@ -24,9 +25,8 @@ export function processActorTurnStart(combatant: Combatant): string[] {
   if (combatant.currentHp <= 0) return logs;
   processElementalStatuses(combatant, logs, applyIncomingDamage);
   if (combatant.currentHp <= 0) return logs;
-  if (combatant.suRegenPct && combatant.currentHp < combatant.maxHp) {
-    const heal = Math.min(combatant.maxHp - combatant.currentHp, Math.max(1, Math.floor(combatant.maxHp * combatant.suRegenPct)));
-    combatant.currentHp += heal;
+  if (combatant.suRegenPct && (combatant.currentHp < combatant.maxHp || combatant.suOverhealShield)) {
+    const heal = healCombatant(combatant, Math.max(1, Math.floor(combatant.maxHp * combatant.suRegenPct)));
     logs.push(t('su.battleRegen', { name: combatant.name, n: heal }));
   }
   if (combatant.speciesId === 'warp_jingyuan') {
@@ -59,6 +59,21 @@ export function processActorTurnEnd(combatant: Combatant): string[] {
     if (combatant.stunDuration <= 0) {
       combatant.isStunned = false;
       logs.push(t('battle.recover.stun', { name: combatant.name }));
+      if (combatant.suFrozenSourceAtk && combatant.suShatterDmg) {
+        const result = applyIncomingDamage(combatant, combatant.suFrozenSourceAtk * combatant.suShatterDmg);
+        logs.push(t('su.effect.shatter', { name: combatant.name, n: result.hpDamage }));
+        combatant.suFrozenSourceAtk = undefined;
+        combatant.suShatterDmg = undefined;
+      }
+    }
+  }
+
+  if (combatant.suResonanceShieldTurns) {
+    combatant.suResonanceShieldTurns--;
+    if (combatant.suResonanceShieldTurns <= 0) {
+      combatant.shield = Math.max(0, combatant.shield - (combatant.suResonanceShieldCurrent || 0));
+      combatant.suResonanceShieldCurrent = 0;
+      combatant.suResonanceShieldReduce = 0;
     }
   }
 

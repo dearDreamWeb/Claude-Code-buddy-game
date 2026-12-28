@@ -31,6 +31,8 @@ export interface DotStack {
   maxHpRatio: number;
   duration: number;
   stacks: number;
+  damageMult?: number;
+  detonateBonus?: number;
 }
 
 export interface BattleEntity extends Partial<Pick<Pet,
@@ -222,7 +224,7 @@ export interface SkillScriptContext {
   skill: SkillDefinition;
   skillId?: string;
   battleCtx?: BattleContext | null;
-  execOpts?: { skipEnergyGain?: boolean } | null;
+  execOpts?: { skipEnergyGain?: boolean; followUp?: boolean } | null;
   totalDamage?: number;
   hadCrit?: boolean;
   logs?: string[];
@@ -355,6 +357,33 @@ export interface Combatant extends TimelineUnit {
   suUltLifesteal?: number;
   suWeakDmg?: number;
   suKillAdvance?: number;
+  suDotDmgBonus?: number;
+  suBurnDmgBonus?: number;
+  suShieldBonus?: number;
+  suDamageReduce?: number;
+  suShieldToAtk?: number;
+  suDotVuln?: number;
+  suDotVulnCap?: number;
+  suHealBonus?: number;
+  suHealToShield?: number;
+  suCleanseChance?: number;
+  suOverhealShield?: number;
+  suOverhealShieldCurrent?: number;
+  suReviveOnce?: boolean;
+  suReviveHpPct?: number;
+  suReviveEnergy?: number;
+  suReviveUsed?: boolean;
+  suDotDetonate?: number;
+  suDotStackCap?: number;
+  suAllDmg?: number;
+  suFrozenSourceAtk?: number;
+  suShatterDmg?: number;
+  suShockDamageMult?: number;
+  suShockDetonate?: number;
+  suResonanceShieldCurrent?: number;
+  suResonanceShieldTurns?: number;
+  suResonanceShieldReduce?: number;
+  pendingBattleLogs?: string[];
   _skipFollowUpChain?: boolean;
   [key: string]: unknown;
 }
@@ -363,6 +392,7 @@ export interface SkillResult {
   logs: string[];
   damage: number;
   hadCrit: boolean;
+  didAttack?: boolean;
 }
 
 export interface SkillEffect {
@@ -388,6 +418,7 @@ export interface SkillEffect {
   burnDuration?: number;
   defPenetration?: number;
   aoeFromLord?: boolean;
+  targetShape?: 'all';
   hits?: number;
   hitsFromLord?: boolean;
   healPercent?: number;
@@ -504,6 +535,9 @@ export interface BattleContext {
   suDmgBonus?: number;
   suBlessingEffects?: SuEffects;
   suCurioEffects?: SuEffects;
+  isSimUniverse?: boolean;
+  suResonance?: { path: string; enhanced: boolean; used: boolean };
+  suOpeningEffectsUsed?: boolean;
   [key: string]: unknown;
 }
 

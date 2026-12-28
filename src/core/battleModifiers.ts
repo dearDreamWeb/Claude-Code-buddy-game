@@ -54,6 +54,10 @@ export function getCombatStats(combatant: Combatant) {
     result.crit += 5;
   }
 
+  if (combatant.suShieldToAtk && combatant.shield > 0) {
+    result.atk += Math.floor(combatant.shield * combatant.suShieldToAtk);
+  }
+
   result.crit = Math.max(0, Math.min(100, result.crit));
   return result;
 }
@@ -142,7 +146,7 @@ export function applyStun(attacker: Combatant, defender: Combatant, skill: Skill
   const chance = resolveStatusChance(skill.effect.stunChance, attacker, defender);
   if (Math.random() >= chance) return;
   defender.isStunned = true;
-  defender.stunDuration = skill.effect.stunDuration || 1;
+  defender.stunDuration = Math.max(defender.stunDuration || 0, skill.effect.stunDuration || 1);
   logs.push(t('battle.status.stunApply', { name: defender.name, n: defender.stunDuration }));
 }
 

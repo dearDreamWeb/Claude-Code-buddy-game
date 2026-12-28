@@ -12,6 +12,10 @@ function dotKey(type: DotStack['type'], sourceId?: string): string {
   return `${type}::${sourceId || 'env'}`;
 }
 
+function dotDamageMultiplier(attacker: Combatant | null | undefined, type: DotStack['type']): number {
+  return (1 + (attacker?.suDotDmgBonus || 0) + (type === 'burn' ? (attacker?.suBurnDmgBonus || 0) + (attacker?.suFireDmg || 0) : 0)) * (1 + (attacker?.suAllDmg || 0));
+}
+
 export function ensureDotStacks(combatant: Combatant): DotStack[] {
   if (!combatant.dotStacks) combatant.dotStacks = [];
   return combatant.dotStacks;
@@ -33,10 +37,19 @@ export function refreshElementalBurn(defender: Combatant, attacker: Combatant, d
   if (existing) {
     existing.duration = Math.max(existing.duration, duration);
     existing.maxHpRatio = Math.max(existing.maxHpRatio, rate);
+    existing.damageMult = Math.max(existing.damageMult ?? 1, dotDamageMultiplier(attacker, 'burn'));
+    existing.detonateBonus = Math.max(existing.detonateBonus || 0, attacker.suDotDetonate || 0);
   } else {
-    stacks.push({ key: dotKey('burn', attacker.entityId), type: 'burn', sourceId: attacker.entityId, sourceName: attacker.name, duration, maxHpRatio: rate, stacks: 1 });
+    stacks.push({ key: dotKey('burn', attacker.entityId), type: 'burn', sourceId: attacker.entityId, sourceName: attacker.name, duration, maxHpRatio: rate, stacks: 1, damageMult: dotDamageMultiplier(attacker, 'burn'), detonateBonus: attacker.suDotDetonate });
   }
   syncBurnLikeStatus(defender);
+}
+
+export function setElementalShock(defender: Combatant, attacker: Combatant, duration = 2): void {
+  defender.elementalStatuses ??= {};
+  defender.elementalStatuses.shocked = Math.max(defender.elementalStatuses.shocked || 0, duration);
+  defender.suShockDamageMult = dotDamageMultiplier(attacker, 'shock');
+  defender.suShockDetonate = attacker.suDotDetonate || 0;
 }
 
 /** 从 legacy 灼烧/中毒 同步到栈（applyDamageOverTime 后调用） */
@@ -46,7 +59,7 @@ export function registerBurnLikeDot(defender: Combatant, attacker: Combatant | n
   const k = dotKey(type, attacker?.entityId);
   let row = stacks.find(s => s.key === k && s.type === type);
   if (!row) {
-    row = { key: k, type, sourceId: attacker?.entityId, sourceName: attacker?.name, maxHpRatio: defender.burnDamageRate || 0.05, duration: defender.burnDuration || 1, stacks: 1 };
+    row = { key: k, type, sourceId: attacker?.entityId, sourceName: attacker?.name, maxHpRatio: defender.burnDamageRate || 0.05, duration: defender.burnDuration || 1, stacks: 1, damageMult: dotDamageMultiplier(attacker, type), detonateBonus: attacker?.suDotDetonate };
     stacks.push(row);
   } else {
     row.maxHpRatio = Math.max(row.maxHpRatio, defender.burnDamageRate || 0.05);
@@ -61,7 +74,7 @@ export function addShockDot(defender: Combatant, attacker: Combatant | null | un
   const k = dotKey('shock', attacker?.entityId);
   let row = stacks.find(s => s.key === k && s.type === 'shock');
   if (!row) {
-    row = { key: k, type: 'shock', sourceId: attacker?.entityId, sourceName: attacker?.name, maxHpRatio: 0.03, duration, stacks: 1 };
+    row = { key: k, type: 'shock', sourceId: attacker?.entityId, sourceName: attacker?.name, maxHpRatio: 0.03, duration, stacks: 1, damageMult: dotDamageMultiplier(attacker, 'shock'), detonateBonus: attacker?.suDotDetonate };
     stacks.push(row);
   } else {
     row.duration = Math.max(row.duration, duration);
@@ -72,7 +85,12 @@ export function addShockDot(defender: Combatant, attacker: Combatant | null | un
 export function addBleedDot(defender: Combatant, attacker: Combatant | null | undefined, ratio = 0.04, duration = 3): void {
   const stacks = ensureDotStacks(defender);
   const k = dotKey('bleed', attacker?.entityId);
-  stacks.push({ key: k, type: 'bleed', sourceId: attacker?.entityId, sourceName: attacker?.name, maxHpRatio: ratio, duration, stacks: 1 });
+  if (attacker?.suDotStackCap !== undefined) {
+    const cap = 5 + Math.floor(attacker.suDotStackCap);
+    const same = stacks.filter(row => row.key === k && row.duration > 0);
+    if (same.length >= cap) stacks.splice(stacks.indexOf(same.reduce((a, b) => a.duration <= b.duration ? a : b)), 1);
+  }
+  stacks.push({ key: k, type: 'bleed', sourceId: attacker?.entityId, sourceName: attacker?.name, maxHpRatio: ratio, duration, stacks: 1, damageMult: dotDamageMultiplier(attacker, 'bleed'), detonateBonus: attacker?.suDotDetonate });
 }
 
 export function tickDotsAtTurnStart(combatant: Combatant, applyIncomingDamage: typeof IncomingDamage, logs: string[]): void {
@@ -93,8 +111,8 @@ export function tickDotsAtTurnStart(combatant: Combatant, applyIncomingDamage: t
   for (const row of ensureDotStacks(combatant)) {
     if (row.duration <= 0) continue;
     const windshearBonus = (combatant.elementalStatuses?.windshear || 0) > 0 ? 1.25 : 1;
-    const mult = row.maxHpRatio * (row.stacks || 1) * bonus * windshearBonus;
-    const raw = Math.max(1, Math.floor(combatant.maxHp * mult));
+    const mult = row.maxHpRatio * (row.stacks || 1) * bonus * windshearBonus * (row.damageMult ?? 1);
+    const raw = Math.max(1, Math.floor(combatant.maxHp * mult + 1e-9));
     const result = applyIncomingDamage(combatant, raw);
     logs.push(t('battle.dot.line', {
       label: labelDot(row.type),
@@ -104,6 +122,10 @@ export function tickDotsAtTurnStart(combatant: Combatant, applyIncomingDamage: t
       abs: result.absorbed ? t('battle.shieldAbsorb', { n: result.absorbed }) : '',
     }));
     triggerLastStand(combatant, logs);
+    if (row.detonateBonus && combatant.currentHp > 0) {
+      const extra = applyIncomingDamage(combatant, raw * row.detonateBonus);
+      logs.push(t('su.effect.detonate', { name: combatant.name, n: extra.hpDamage }));
+    }
     row.duration -= 1;
     if (row.duration > 0) next.push(row);
   }
@@ -124,8 +146,9 @@ export function detonateDotsOnTarget(defender: Combatant, attacker: Combatant, m
   const stacks = ensureDotStacks(defender);
   let sum = 0;
   for (const row of stacks) {
-    sum += defender.maxHp * (row.maxHpRatio || 0.05) * (row.stacks || 1);
+    sum += defender.maxHp * ((row.maxHpRatio || 0.05) * (row.stacks || 1) * (row.damageMult ?? 1));
   }
+  if ((defender.elementalStatuses?.shocked || 0) > 0) sum += defender.maxHp * 0.03 * (defender.suShockDamageMult || 1);
   if (sum <= 0) {
     logs.push(t('battle.detonate.empty'));
     return 0;
@@ -138,6 +161,7 @@ export function detonateDotsOnTarget(defender: Combatant, attacker: Combatant, m
     if (ev) logs.push(ev);
   }
   defender.dotStacks = [];
+  if (defender.elementalStatuses) defender.elementalStatuses.shocked = 0;
   syncBurnLikeStatus(defender);
   return result.hpDamage;
 }

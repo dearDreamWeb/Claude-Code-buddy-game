@@ -4,9 +4,11 @@
 
 import { migrateElement } from './elementRegistry.js';
 import { t } from '../i18n/index.js';
-import { refreshElementalBurn, syncBurnLikeStatus } from './battleDotSystem.js';
+import { refreshElementalBurn, syncBurnLikeStatus, setElementalShock } from './battleDotSystem.js';
 import type { Combatant, SkillDefinition } from '../types/battle.js';
 import type { applyIncomingDamage as IncomingDamage } from './battleIncoming.js';
+import { consumeCombatantShield, grantCombatantShield } from './battleIncoming.js';
+import { healCombatant } from './battleHealing.js';
 
 export function applyElementalAnomaly(attacker: Combatant, defender: Combatant, skill: SkillDefinition, logs: string[], applyIncomingDamage: typeof IncomingDamage): void {
   if (!skill?.element) return;
@@ -30,7 +32,7 @@ export function applyElementalAnomaly(attacker: Combatant, defender: Combatant, 
       }
       if ((defender.elementalStatuses?.windshear || 0) > 0) {
         defenderStatuses.windshear = 0;
-        const result = applyIncomingDamage(defender, Math.max(1, Math.floor(defender.maxHp * 0.05)));
+        const result = applyIncomingDamage(defender, Math.max(1, Math.floor(defender.maxHp * 0.05 * (1 + (attacker.suAllDmg || 0)) * (1 + (attacker.suFireDmg || 0)))));
         logs.push(t('battle.elem.fireDetonate', { n: result.hpDamage }));
       }
       break;
@@ -51,13 +53,13 @@ export function applyElementalAnomaly(attacker: Combatant, defender: Combatant, 
       extendElementalStatus(defender, logs);
       break;
     case 'thunder':
-      defenderStatuses.shocked = Math.max(defenderStatuses.shocked || 0, 2);
+      setElementalShock(defender, attacker);
       logs.push(t('battle.elem.shock', { name: defender.name }));
       if ((defender.elementalStatuses.soaked || 0) > 0) {
         defenderStatuses.soaked = 0;
         defender.isStunned = true;
         defender.stunDuration = Math.max(defender.stunDuration || 0, 1);
-        const result = applyIncomingDamage(defender, Math.max(1, Math.floor(defender.maxHp * 0.06)));
+        const result = applyIncomingDamage(defender, Math.max(1, Math.floor(defender.maxHp * 0.06 * (1 + (attacker.suAllDmg || 0)))));
         logs.push(t('battle.elem.paralyze', { n: result.hpDamage }));
       }
       break;
@@ -66,10 +68,10 @@ export function applyElementalAnomaly(attacker: Combatant, defender: Combatant, 
       logs.push(t('battle.elem.radianceGain', { name: attacker.name }));
       if ((defender.elementalStatuses.shadowblight || 0) > 0) {
         defenderStatuses.shadowblight = 0;
-        const result = applyIncomingDamage(defender, Math.max(1, Math.floor(defender.maxHp * 0.07)));
+        const result = applyIncomingDamage(defender, Math.max(1, Math.floor(defender.maxHp * 0.07 * (1 + (attacker.suAllDmg || 0)))));
         const shield = Math.max(1, Math.floor(attacker.maxHp * 0.05 * (1 + (attacker.specializationBonuses?.shieldPower || 0))));
-        attacker.shield += shield;
-        logs.push(t('battle.elem.radianceBurst', { dmg: result.hpDamage, shield }));
+        const granted = grantCombatantShield(attacker, shield);
+        logs.push(t('battle.elem.radianceBurst', { dmg: result.hpDamage, shield: granted }));
       }
       break;
     case 'imaginary':
@@ -78,13 +80,13 @@ export function applyElementalAnomaly(attacker: Combatant, defender: Combatant, 
       if ((defender.elementalStatuses.radiance || 0) > 0) {
         defenderStatuses.radiance = 0;
         const heal = Math.max(1, Math.floor(attacker.maxHp * 0.06));
-        attacker.currentHp = Math.min(attacker.maxHp, attacker.currentHp + heal);
+        const healed = healCombatant(attacker, heal);
         if (defender.shield > 0) {
           const stolen = Math.min(defender.shield, Math.max(1, Math.floor(defender.shield * 0.4)));
-          defender.shield -= stolen;
+          consumeCombatantShield(defender, stolen);
           logs.push(t('battle.elem.shadowSteal', { name: defender.name, shield: stolen }));
         }
-        logs.push(t('battle.elem.shadowDrain', { name: attacker.name, heal }));
+        logs.push(t('battle.elem.shadowDrain', { name: attacker.name, heal: healed }));
       }
       break;
     case 'physical':
@@ -128,12 +130,17 @@ export function processElementalStatuses(combatant: Combatant, logs: string[], a
 
   if (combatant.elementalStatuses.shocked > 0) {
     const extraRate = combatant.elementalStatuses.windshear > 0 ? 0.01 : 0;
-    const result = applyIncomingDamage(combatant, Math.max(1, Math.floor(combatant.maxHp * (0.03 + extraRate))));
+    const raw = Math.max(1, Math.floor(combatant.maxHp * ((0.03 + extraRate) * (combatant.suShockDamageMult || 1)) + 1e-9));
+    const result = applyIncomingDamage(combatant, raw);
     logs.push(t('battle.elem.shockTick', {
       name: combatant.name,
       dmg: result.hpDamage,
       shield: result.absorbed > 0 ? t('battle.shieldAbsorb', { n: result.absorbed }) : '',
     }));
+    if (combatant.currentHp > 0 && combatant.suShockDetonate) {
+      const extra = applyIncomingDamage(combatant, raw * combatant.suShockDetonate);
+      logs.push(t('su.effect.detonate', { name: combatant.name, n: extra.hpDamage }));
+    }
     combatant.elementalStatuses.shocked -= 1;
     if (combatant.elementalStatuses.shocked <= 0) logs.push(t('battle.elem.shockEnd', { name: combatant.name }));
   }
@@ -142,9 +149,9 @@ export function processElementalStatuses(combatant: Combatant, logs: string[], a
 
   if (combatant.elementalStatuses.radiance > 0) {
     const heal = Math.max(1, Math.floor(combatant.maxHp * 0.03));
-    combatant.currentHp = Math.min(combatant.maxHp, combatant.currentHp + heal);
+    const healed = healCombatant(combatant, heal);
     combatant.currentMp = Math.min(combatant.maxMp, combatant.currentMp + 5);
-    logs.push(t('battle.elem.radianceTick', { name: combatant.name, heal }));
+    logs.push(t('battle.elem.radianceTick', { name: combatant.name, heal: healed }));
     combatant.elementalStatuses.radiance -= 1;
     if (combatant.elementalStatuses.radiance <= 0) logs.push(t('battle.elem.radianceEnd', { name: combatant.name }));
   }

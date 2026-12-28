@@ -10,6 +10,7 @@ import { enhanceRelic, enhanceLightCone, createRelic } from '../src/logic/Equipm
 import { equipRelic } from '../src/logic/EquipManager.js';
 import type { BattleRenderFrame } from '../src/types/battle.js';
 import type { Pet } from '../src/types/game.js';
+import { buildSuBattleOverrides, runSuBattle, runSuBossBattle } from '../src/services/simulatedUniverse/BattleAdapter.js';
 
 test('虚构叙事返回与其他终局模式一致的结算资源', async () => {
   const pets = ['rabbit', 'rat'].map(id => createPet(PET_TEMPLATES[id], id, 'common', 'calm'));
@@ -20,7 +21,7 @@ test('虚构叙事返回与其他终局模式一致的结算资源', async () =>
   assert.equal(result.newResources.stamina, save.player.resources.stamina - ENDGAME_MODES.fiction.staminaCost);
 });
 
-test('虚构叙事受击不计分，达到行动上限且敌人仍有存活与后备时不会获得清场奖励', async () => {
+test('虚构叙事受击不计分，虚构及模拟宇宙达到行动上限且敌人存活时不会获得清场奖励', async () => {
   const random = Math.random;
   try {
     Math.random = () => 0.5;
@@ -54,6 +55,23 @@ test('虚构叙事受击不计分，达到行动上限且敌人仍有存活与�
     assert.equal(result.report.win, false);
     assert.equal(result.report.goldAwarded, 0);
     assert.equal(result.newResources.gold, save.player.resources.gold);
+
+    const overrides = buildSuBattleOverrides({}, {});
+    for (const kind of ['battle', 'boss']) {
+      let suFinalFrame: BattleRenderFrame | undefined;
+      const render = async (_lines: string[], frame?: BattleRenderFrame) => {
+        if (frame?.phase === 'final') suFinalFrame = frame;
+      };
+      const suResult = kind === 'battle'
+        ? await runSuBattle(pets, save, 'battle', overrides, render, null, { difficultyId: 'IV' })
+        : await runSuBossBattle(pets, save, overrides, render, null, { difficultyId: 'IV' });
+      assert.ok(suResult.ok);
+      assert.ok(suFinalFrame);
+      assert.equal(suFinalFrame.action, 320);
+      assert.ok(suFinalFrame.enemies.some(enemy => enemy.currentHp > 0));
+      assert.equal(suResult.winner, 'enemy');
+      assert.equal(suResult.settlement.expGained, 0);
+    }
   } finally {
     Math.random = random;
   }

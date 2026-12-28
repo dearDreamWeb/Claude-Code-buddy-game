@@ -21,7 +21,7 @@ const SIM_EN = {
       'Obtain from combat, events, rest, and trade nodes; path blessings appear more often.',
     ]},
     { subtitle: 'Resonance & chords', lines: [
-      'At 5 path blessings: unlock Path Resonance (powerful skill). At 8: chord upgrade.',
+      'At 5 path blessings: unlock Path Resonance. At 7: chord upgrade. Casts automatically once per battle; Abundance and Nihility wait for a valid healing or DoT target.',
     ]},
     { subtitle: 'Curios', lines: [
       'Curios are passive run modifiers: resource, damage, survival, event, or blessing-linked.',

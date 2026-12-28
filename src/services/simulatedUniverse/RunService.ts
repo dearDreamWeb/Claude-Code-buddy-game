@@ -8,6 +8,8 @@ import { aggregateCurioEffects } from './CurioService.js';
 import { isResonanceUnlocked, isResonanceEnhanced } from '../../config/simulatedUniverse/resonance.js';
 import { DEFAULT_DIFFICULTY_ID, getDifficulty } from '../../config/simulatedUniverse/difficulty.js';
 import { chance } from '../../utils/random.js';
+import { getBlessingById } from '../../config/simulatedUniverse/blessings.js';
+import { getCurioById } from '../../config/simulatedUniverse/curios.js';
 
 import type { SuBlessing, SuCurio, SuEffects, SuNodeReward, SuRun, SuRunOptions } from '../../types/simUniverse.js';
 import type { TeamCarryState } from '../../types/battle.js';
@@ -37,6 +39,7 @@ export function createRun(chosenPath: string, curioEffects: SuEffects = {}, opts
     eventsSeen: [],
     tempBuffs: {},
     resonanceUsedThisBattle: false,
+    mapFragmentApplied: extraNode > 0,
     startedAt: Date.now(),
   };
 }
@@ -84,6 +87,7 @@ export function aggregateRunBuffs(run: SuRun) {
 
 /** 添加祝福到 run */
 export function addBlessing(run: SuRun, blessing: SuBlessing): SuRun {
+  blessing = getBlessingById(blessing.id) || blessing;
   if (run.blessings.some(item => item.id === blessing.id)) return run;
   const blessings = [...run.blessings, blessing];
   const doubleChance = aggregateCurioEffects(run.curios).doubleBlessingChance || 0;
@@ -96,7 +100,30 @@ export function addBlessing(run: SuRun, blessing: SuBlessing): SuRun {
 
 /** 添加奇物到 run */
 export function addCurio(run: SuRun, curio: SuCurio): SuRun {
-  return { ...run, curios: [...run.curios, curio] };
+  curio = getCurioById(curio.id) || curio;
+  if (run.curios.some(item => item.id === curio.id)) return run;
+  return applyMapFragment({ ...run, curios: [...run.curios, curio] });
+}
+
+/** 旧档按当前目录恢复已拥有条目的命途及效果，保留未知条目。 */
+export function normalizeRunCatalog(run: SuRun): SuRun {
+  const blessings = [...new Map(run.blessings.map(item => [item.id, getBlessingById(item.id) || item])).values()];
+  const curios = [...new Map(run.curios.map(item => [item.id, getCurioById(item.id) || item])).values()];
+  return applyMapFragment({ ...run, blessings, curios });
+}
+
+/** 星图碎片只扩展尚未完成的世界，首领节点保持在最后。 */
+export function applyMapFragment(run: SuRun): SuRun {
+  if (run.mapFragmentApplied || !aggregateCurioEffects(run.curios).extraNode) return run;
+  const worlds = run.nodeMap.worlds.map(world => {
+    if (world.nodes.every(node => node.completed)) return world;
+    const nodes = [...world.nodes];
+    const boss = nodes.findIndex(node => node.type === 'boss' && !node.completed);
+    const position = boss >= 0 ? boss : nodes.length;
+    nodes.splice(position, 0, { type: 'battle', index: position, worldIndex: world.worldIndex, completed: false });
+    return { ...world, nodes: nodes.map((node, index) => ({ ...node, index })) };
+  });
+  return { ...run, mapFragmentApplied: true, nodeMap: { worlds } };
 }
 
 /** 添加临时 buff */

@@ -23,18 +23,128 @@ import { getCurioById } from '../src/config/simulatedUniverse/curios.js';
 import { SU_EVENTS } from '../src/config/simulatedUniverse/events.js';
 import { MAX_STAMINA_OVERFLOW } from '../src/config/game.config.js';
 import { createCombatant } from '../src/core/battleCombatant.js';
-import { applyRunCarryEffects, applySuBattleBonuses, buildSuBattleOverrides } from '../src/services/simulatedUniverse/BattleAdapter.js';
+import { applyRunCarryEffects, applySuBattleBonuses, buildSuBattleOverrides, runSuBossBattle } from '../src/services/simulatedUniverse/BattleAdapter.js';
 import { createBattleResourceContext } from '../src/core/battleResourceContext.js';
 import { applyIncomingDamage, executeSkill, getAvailableSkills, processActorTurnStart } from '../src/core/battle.js';
 import { TIER1_ENEMIES } from '../src/config/enemies/tier1.js';
 import { buildSkillDeclaration } from '../src/services/BattleLogger.js';
 import { t } from '../src/i18n/index.js';
+import { addBleedDot, detonateDotsOnTarget } from '../src/core/battleDotSystem.js';
+import { runFollowUpChain } from '../src/core/battleFollowUp.js';
+import { createSummonCombatant } from '../src/core/battleSummon.js';
+import { runTeamBattle } from '../src/services/teamBattleRunner.js';
+import { applyToughnessOnHit } from '../src/core/battleToughness.js';
+import { SKILLS } from '../src/config/skills.config.js';
 
 test('模拟宇宙命途专属祝福保留命途并计入回响进度', () => {
   const blessing = getRandomBlessing('path_normal', 'hunt');
   assert.ok(blessing);
   assert.equal(blessing.path, 'hunt');
   assert.equal(countBlessingsByPath([blessing]).hunt, 1);
+});
+
+test('模拟宇宙追击、持续伤害、护盾和存护减伤按祝福倍率实际结算', () => {
+  const originalRandom = Math.random;
+  try {
+    Math.random = () => 0.5;
+    const makeUnit = (speciesId: string) => {
+      const template = PET_TEMPLATES[speciesId];
+      const pet = createPet(template, template.name, 'common', 'calm');
+      const unit = createCombatant({ ...pet, template }, true);
+      Object.assign(unit, { entityId: pet.id, atk: 100, def: 100, crit: 0, maxHp: 1000, currentHp: 1000 });
+      return unit;
+    };
+    const makeTarget = () => {
+      const enemy = createCombatant({ ...TIER1_ENEMIES[0], level: 1 });
+      Object.assign(enemy, { entityId: 'enemy', maxHp: 10000, currentHp: 10000, def: 0, shield: 0 });
+      return enemy;
+    };
+
+    const actor = makeUnit('rabbit');
+    const target = makeTarget();
+    const damageContext = createBattleResourceContext(buildSuBattleOverrides({ singleTargetDmg: 0.12, dotDmgBonus: 0.15 }, {}));
+    applySuBattleBonuses([actor], damageContext, null);
+    assert.equal(executeSkill(actor, target, 'wind_slash', damageContext).damage, 168);
+    const dotTarget = makeTarget();
+    addBleedDot(dotTarget, actor, 0.04, 3);
+    processActorTurnStart(dotTarget);
+    assert.equal(dotTarget.currentHp, 9540);
+    assert.equal(detonateDotsOnTarget(dotTarget, actor, 1, applyIncomingDamage, []), 460);
+
+    const defender = makeUnit('warp_aventurine');
+    const ally = makeUnit('rabbit');
+    const shieldContext = createBattleResourceContext(buildSuBattleOverrides({ shieldBonus: 0.20, presReduceDmg: 0.15 }, {}));
+    shieldContext._playerCombatants = [defender, ally];
+    applySuBattleBonuses([defender, ally], shieldContext, null);
+    executeSkill(defender, makeTarget(), 'warp_aventurine_skill', shieldContext);
+    assert.equal(defender.shield, 372);
+    assert.equal(ally.shield, 372);
+    defender.shield = 0;
+    ally.shield = 0;
+    assert.equal(applyIncomingDamage(defender, 100).hpDamage, 85);
+    assert.equal(applyIncomingDamage(ally, 100).hpDamage, 100);
+
+    const shieldAttacker = makeUnit('rabbit');
+    const shieldAttackContext = createBattleResourceContext(buildSuBattleOverrides({ shieldToAtk: 0.15 }, {}));
+    applySuBattleBonuses([shieldAttacker], shieldAttackContext, null);
+    shieldAttacker.shield = 100;
+    assert.equal(executeSkill(shieldAttacker, makeTarget(), 'wind_slash', shieldAttackContext).damage, 172);
+    const iceTarget = makeTarget();
+    iceTarget.toughness = 1;
+    const freezeContext = createBattleResourceContext(buildSuBattleOverrides({ freezeExtend: 1 }, {}));
+    applyToughnessOnHit(actor, iceTarget, SKILLS.water_blast, [], applyIncomingDamage, {}, freezeContext);
+    assert.equal(iceTarget.stunDuration, 2);
+
+    const hunter = makeUnit('rat');
+    hunter.battlePath = 'hunt';
+    const followUpTarget = makeTarget();
+    const followUpContext = createBattleResourceContext(buildSuBattleOverrides({ followUpDmg: 0.20 }, {}));
+    applySuBattleBonuses([actor, hunter], followUpContext, null);
+    Math.random = () => 0;
+    runFollowUpChain({ playerCombatants: [actor, hunter], enemyFrontline: [followUpTarget], battleCtx: followUpContext }, actor, followUpTarget, 'basic_attack', { damage: 1, logs: [], hadCrit: false });
+    assert.equal(followUpTarget.maxHp - followUpTarget.currentHp, 120);
+  } finally {
+    Math.random = originalRandom;
+  }
+});
+
+test('模拟宇宙难度倍率实际作用于 Boss 韧性', async () => {
+  const save = createWarpLaneDevSave();
+  const oldRandom = Math.random;
+  const toughness: number[] = [];
+  try {
+    for (const difficultyId of ['I', 'II', 'III', 'IV']) {
+      Math.random = () => 0.5;
+      let firstToughness: number | undefined;
+      await runSuBossBattle(save.pets, save, buildSuBattleOverrides({}, {}), (_logs, frame) => {
+        if (frame?.phase === 'start' && firstToughness === undefined) firstToughness = frame.enemies[0]?.maxToughness;
+      }, null, { difficultyId });
+      toughness.push(assertPresent(firstToughness));
+    }
+    assert.deepEqual(toughness, [1, 1.1, 1.2, 1.3].map(mult => Math.round(toughness[0] * mult)));
+  } finally {
+    Math.random = oldRandom;
+  }
+});
+
+test('记忆祝福实际提高召唤物攻击、生命并在行动之后为主人回能', async () => {
+  const template = PET_TEMPLATES.warp_jingyuan;
+  const pet = createPet(template, template.name, 'common', 'calm');
+  const owner = createCombatant({ ...pet, template }, true);
+  owner.entityId = pet.id;
+  owner.atk = 1000;
+  owner.spd = 1;
+  const baseSummon = createSummonCombatant(owner, pet, 'lightning_lord', true);
+  const enemy = createCombatant({ ...TIER1_ENEMIES[0], level: 1 });
+  enemy.spd = 1;
+  enemy.currentHp = 1;
+  const battleCtx = createBattleResourceContext(buildSuBattleOverrides({ summonAtkPct: 0.15, summonHpPct: 0.25, summonEnergy: 10 }, {}));
+  const result = await runTeamBattle([owner], [enemy], [], null, { battleCtx, teamPets: [pet] });
+  const summon = assertPresent(result.playerSummons[0]);
+  assert.equal(summon.atk, Math.floor(baseSummon.atk * 1.15));
+  assert.equal(summon.maxHp, Math.floor(baseSummon.maxHp * 1.25));
+  assert.equal(owner.currentEnergy, 10);
+  assert.equal(result.winner, 'player');
 });
 
 function makeSave() {
@@ -126,6 +236,7 @@ test('模拟宇宙完成战斗和休整后等待回车时退出，保存已结�
         assert.ok(storedRun.totalSuPoints > 0);
         assert.ok(storedRun.blessings.length > 0);
       } else {
+        assert.equal(storedRun.totalSuPoints, 10);
         assert.deepEqual(storedRun.carryState, run.carryState);
         assert.deepEqual(storedRun.pendingCarryEffects, [{ hpPct: 0.5 }]);
       }
@@ -307,6 +418,7 @@ test('模拟宇宙交易站购买后退出和重新进入，保留扣款、奇�
     assert.equal(finished.completed, true);
     assert.equal(finished.run.tradeOffer, undefined);
     assert.equal(finished.run.curios.length, 1);
+    assert.equal(finished.run.totalSuPoints, 20);
   } finally {
     inquirer.prompt = oldPrompt;
     console.log = oldLog;

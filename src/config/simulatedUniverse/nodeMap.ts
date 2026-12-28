@@ -1,7 +1,6 @@
 /**
  * 模拟宇宙 — 节点地图生成 & 节点类型
  */
-import { pickRandom } from '../../utils/random.js';
 
 import type { SuNodeMap, SuNodeType } from '../../types/simUniverse.js';
 
@@ -59,9 +58,8 @@ export function generateNodeMap(options: { extraNodePerWorld?: number } = {}): S
     const baseNodes: SuNodeType[] = [...tmpl.nodes];
     // 奇物"星图碎片"可额外插入节点
     for (let i = 0; i < extra; i++) {
-      const extraType = pickRandom([N.BATTLE, N.EVENT, N.TRADE]) ?? N.BATTLE;
-      const insertIdx = Math.max(1, Math.floor(Math.random() * (baseNodes.length - 1)));
-      baseNodes.splice(insertIdx, 0, extraType);
+      const boss = baseNodes.indexOf(N.BOSS);
+      baseNodes.splice(boss >= 0 ? boss : baseNodes.length, 0, N.BATTLE);
     }
     return {
       name: tmpl.name,

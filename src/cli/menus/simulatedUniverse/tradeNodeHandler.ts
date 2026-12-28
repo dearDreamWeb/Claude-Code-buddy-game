@@ -8,20 +8,30 @@ import { promptActionMenu, isMainMenuSignal, MAIN_MENU_SIGNAL } from '../../menu
 import { pressEnterToContinue } from '../battleMenuUtils.js';
 import { generateBlessingChoices } from '../../../services/simulatedUniverse/BlessingService.js';
 import { generateShopCurios } from '../../../services/simulatedUniverse/CurioService.js';
-import { addBlessing, addCurio, adjustRunGold, addCarryEffect } from '../../../services/simulatedUniverse/RunService.js';
+import { addBlessing, addCurio, adjustRunGold, addCarryEffect, aggregateRunBuffs } from '../../../services/simulatedUniverse/RunService.js';
 import { promptBlessingPick } from './blessingPicker.js';
 import { formatBlessing, formatCurio } from './displayHelpers.js';
 
 function getDiscount(run: SuRun) {
-  return 1 - (run.curios.find(c => c.effects?.shopDiscount)?.effects?.shopDiscount || 0);
+  return Math.max(0, 1 - (aggregateRunBuffs(run).curioEffects.shopDiscount || 0));
+}
+
+function refreshPrices(run: SuRun, offer: NonNullable<SuRun['tradeOffer']>) {
+  const discount = getDiscount(run);
+  for (const slot of offer.slots) if (!slot.sold) slot.price = Math.floor(120 * discount);
+  if (!offer.blessingSold) offer.blessingPrice = Math.floor(80 * discount);
+  if (!offer.healSold) offer.healPrice = Math.floor(60 * discount);
 }
 
 function ensureTradeOffer(run: SuRun): SuRun & { tradeOffer: import('../../../types/simUniverse.js').SuTradeOffer } {
-  if (run.tradeOffer) return { ...run, tradeOffer: run.tradeOffer };
+  if (run.tradeOffer) {
+    refreshPrices(run, run.tradeOffer);
+    return { ...run, tradeOffer: run.tradeOffer };
+  }
   const ownedCurioIds = run.curios.map(c => c.id);
   const shopCurios = generateShopCurios(2, ownedCurioIds);
   const ownedBlessingIds = run.blessings.map(b => b.id);
-  const bChoices = generateBlessingChoices(run.chosenPath, ownedBlessingIds);
+  const bChoices = generateBlessingChoices(run.chosenPath, ownedBlessingIds, aggregateRunBuffs(run).curioEffects, { difficultyId: run.difficultyId });
   const discount = getDiscount(run);
   const curioPrice = Math.floor(120 * discount);
   const blessingPrice = Math.floor(80 * discount);
@@ -35,7 +45,7 @@ function ensureTradeOffer(run: SuRun): SuRun & { tradeOffer: import('../../../ty
       blessingPrice,
       blessingChoices: bChoices,
       blessingSold: false,
-      healPrice: 60,
+      healPrice: Math.floor(60 * discount),
       healSold: false,
     },
   };
@@ -110,6 +120,10 @@ export async function handleTradeNodeLoop(run: SuRun, checkpoint: (run: SuRun) =
       run = adjustRunGold(run, -slot.price);
       run = addCurio(run, slot.item);
       slot.sold = true;
+      refreshPrices(run, offer);
+      if (!offer.blessingSold && (slot.item.effects.pathBlessingRate || slot.item.effects.blessingTierUp)) {
+        offer.blessingChoices = generateBlessingChoices(run.chosenPath, run.blessings.map(item => item.id), aggregateRunBuffs(run).curioEffects, { difficultyId: run.difficultyId });
+      }
       console.log(chalk.green(`购买奇物：${slot.item.name}`));
       await checkpoint(run);
       await pressEnterToContinue();

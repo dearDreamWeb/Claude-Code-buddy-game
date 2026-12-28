@@ -10,7 +10,7 @@ import { promptActionMenu, isMainMenuSignal, MAIN_MENU_SIGNAL } from '../../menu
 import { pickRandomEvent } from '../../../config/simulatedUniverse/events.js';
 import { generateBlessingChoices, getRandomBlessing } from '../../../services/simulatedUniverse/BlessingService.js';
 import { rollCurio } from '../../../services/simulatedUniverse/CurioService.js';
-import { addBlessing, addCurio, adjustRunGold, addTempBuff, addCarryEffect } from '../../../services/simulatedUniverse/RunService.js';
+import { addBlessing, addCurio, adjustRunGold, addTempBuff, addCarryEffect, aggregateRunBuffs } from '../../../services/simulatedUniverse/RunService.js';
 import { promptBlessingPick } from './blessingPicker.js';
 import { formatBlessing } from './displayHelpers.js';
 import { handleTradeNodeLoop } from './tradeNodeHandler.js';
@@ -31,11 +31,16 @@ export async function handleEventNode(run: SuRun) {
     const disabled = (c.cost?.gold || 0) > run.gold ? t('su.event.goldShort') : false;
     return { name: `${c.label}${costStr}`, value: i, disabled };
   });
+  if (aggregateRunBuffs(run).curioEffects.extraEventChoice) choices.push({ name: t('su.effect.compassReward'), value: -2, disabled: false });
   if (choices.every(choice => choice.disabled)) choices.push({ name: t('su.event.skip'), value: -1, disabled: false });
 
   const pick = await promptActionMenu('做出选择', choices, { includeBack: false });
   if (isMainMenuSignal(pick) || pick === 'back') return { run, signal: MAIN_MENU_SIGNAL };
   if (pick === -1) return { run: { ...run, eventsSeen: [...run.eventsSeen, evt.id] } };
+  if (pick === -2 && aggregateRunBuffs(run).curioEffects.extraEventChoice) {
+    console.log(chalk.green(t('su.effect.compassReward')));
+    return { run: adjustRunGold({ ...run, eventsSeen: [...run.eventsSeen, evt.id] }, 50) };
+  }
 
   const choice = evt.choices[pick];
   if (!choice || (choice.cost?.gold || 0) > run.gold) return { run, signal: MAIN_MENU_SIGNAL };
@@ -77,7 +82,7 @@ export async function handleRestNode(run: SuRun) {
     }
     if (pick === 'blessing') {
       const ownedIds = run.blessings.map(b => b.id);
-      const bChoices = generateBlessingChoices(run.chosenPath, ownedIds);
+      const bChoices = generateBlessingChoices(run.chosenPath, ownedIds, aggregateRunBuffs(run).curioEffects, { difficultyId: run.difficultyId });
       const { blessing, signal } = await promptBlessingPick(bChoices);
       if (signal) return { run, signal };
       if (blessing) {

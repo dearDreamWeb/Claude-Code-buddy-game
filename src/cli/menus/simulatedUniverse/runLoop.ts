@@ -12,7 +12,7 @@ import { getCurrentNode } from '../../../config/simulatedUniverse/nodeMap.js';
 import { NODE_TYPES } from '../../../config/simulatedUniverse/nodeMap.js';
 import {
   getRunSummary, aggregateRunBuffs, completeNode, updateCarry,
-  addBlessing, addCurio, recordNodeReward,
+  addBlessing, addCurio, recordNodeReward, normalizeRunCatalog,
 } from '../../../services/simulatedUniverse/RunService.js';
 import { generateBlessingChoices } from '../../../services/simulatedUniverse/BlessingService.js';
 import { rollCurio } from '../../../services/simulatedUniverse/CurioService.js';
@@ -21,7 +21,7 @@ import { calculateNodeReward } from '../../../services/simulatedUniverse/RewardS
 import { handleEventNode, handleRestNode, handleTradeNode } from './nodeHandlers.js';
 import { promptBlessingPick } from './blessingPicker.js';
 import { printRunStatus, printNodeMap, formatNodeType, printBlessingList, printCurioList } from './displayHelpers.js';
-import { getResonance, isResonanceUnlocked } from '../../../config/simulatedUniverse/resonance.js';
+import { getResonance, isResonanceUnlocked, isResonanceEnhanced } from '../../../config/simulatedUniverse/resonance.js';
 import { getDifficulty, DEFAULT_DIFFICULTY_ID } from '../../../config/simulatedUniverse/difficulty.js';
 import { countBlessingsByPath } from '../../../services/simulatedUniverse/BlessingService.js';
 import { printWarpVictoryVoices } from '../battleVoiceUtils.js';
@@ -33,6 +33,7 @@ import { getRelicSetName } from '../../../logic/Equipment.js';
  * 主 run 循环
  */
 export async function runLoop(run: SuRun, teamPets: Pet[], saveData: SaveData) {
+  run = normalizeRunCatalog(run);
   return withPromptSaveContext(
     () => ({ ...saveData, simUniverseState: { ...saveData.simUniverseState, activeRun: run } }),
     async () => {
@@ -78,6 +79,9 @@ export async function runLoop(run: SuRun, teamPets: Pet[], saveData: SaveData) {
         run = result.run;
         if (result.signal === 'failed') return { run, completed: false, failed: true, resources: saveData.player.resources };
 
+        if (node.type === NODE_TYPES.EVENT || node.type === NODE_TYPES.REST || node.type === NODE_TYPES.TRADE) {
+          run = grantNodeReward(run, node.type, node.worldIndex);
+        }
         // 标记完成
         run = completeNode(run, node.worldIndex, node.index);
         const restore = Math.max(0, aggregateRunBuffs(run).curioEffects.staminaPerNode || 0);
@@ -181,7 +185,7 @@ function printResonanceStatus(run: SuRun) {
   console.log(chalk.bold.hex('#FFD700')(t('su.reso.title')));
   console.log(t('su.reso.count', { n: pathCount }));
   if (isResonanceUnlocked(pathCount)) {
-    const enhanced = pathCount >= 8;
+    const enhanced = isResonanceEnhanced(pathCount);
     const name = enhanced ? reso.enhanced.name : reso.name;
     const desc = enhanced ? reso.enhanced.desc : reso.desc;
     console.log(chalk.green(t('su.reso.lineOk', {

@@ -14,6 +14,8 @@ import { runFollowUpChain } from '../core/battleFollowUp.js';
 import { addSp, createBattleResourceContext } from '../core/battleResourceContext.js';
 import { flushUltimateInterrupts } from '../core/battleUltimateInterrupt.js';
 import { spawnInitialSummons } from '../core/battleSummonSpawn.js';
+import { addEnergy } from '../core/battleSpEnergy.js';
+import { applySimUniverseOpeningEffects, tryApplySimUniverseResonance, finishUnusedResonance } from '../core/battleResonance.js';
 import {
   attachEnvironmentToCombatants,
   getTurbulenceLogsAndApply,
@@ -131,6 +133,9 @@ export async function runTeamBattle(
 
   const emitFrame = async (phase: BattleRenderFrame['phase'] | undefined, ...items: (string | string[] | null | undefined)[]) => {
     const lines = items.flat().filter((line): line is string => Boolean(line));
+    for (const unit of [...playerCombatants, ...playerSummons, ...enemyFrontline, ...enemySummons]) {
+      if (unit.pendingBattleLogs?.length) lines.push(...unit.pendingBattleLogs.splice(0));
+    }
     if (lines.length === 0) return;
     allLogs.push(...lines);
     if (onTurn) await onTurn(lines, phase ? buildBattleRenderFrame(phase, actionIdx,
@@ -152,6 +157,7 @@ export async function runTeamBattle(
     enemyFrontline,
     battleCtx,
   }));
+  await emitLogs(applySimUniverseOpeningEffects([...playerCombatants, ...playerSummons], [...enemyFrontline, ...enemySummons], battleCtx));
 
   if (battleCtx.environment) {
     attachEnvironmentToCombatants(
@@ -182,6 +188,7 @@ export async function runTeamBattle(
     await refreshFrontline();
 
     await emitLogs(...flushUltimateInterrupts({ playerCombatants, enemyFrontline, battleCtx }));
+    await emitLogs(tryApplySimUniverseResonance([...playerCombatants, ...playerSummons], [...enemyFrontline, ...enemySummons], battleCtx));
     await refreshFrontline();
     removeDefeatedOwnerLord();
     if (livingPlayerUnits().length === 0 || getLiving(enemyFrontline).length + getLiving(enemySummons).length === 0) break;
@@ -270,6 +277,15 @@ export async function runTeamBattle(
     actor.turnsTaken++;
     await emitLogs(result.logs);
 
+    if (actor.isPlayer && actor.isSummon && battleCtx.suBlessingEffects?.summonEnergy) {
+      const owner = playerCombatants.find(unit => unit.entityId === actor.summonerEntityId && unit.currentHp > 0);
+      if (owner) {
+        const before = owner.currentEnergy;
+        addEnergy(owner, Math.floor(battleCtx.suBlessingEffects.summonEnergy));
+        if (owner.currentEnergy > before) await emitLogs(t('su.battleEnergy', { name: owner.name, n: owner.currentEnergy - before }));
+      }
+    }
+
     const ctx = {
       playerCombatants,
       playerSummons,
@@ -279,6 +295,7 @@ export async function runTeamBattle(
       battleCtx,
     };
     await emitLogs(runFollowUpChain(ctx, actor, target, skillId, result));
+    await emitLogs(tryApplySimUniverseResonance([...playerCombatants, ...playerSummons], [...enemyFrontline, ...enemySummons], battleCtx));
 
     await emitLogs(...flushUltimateInterrupts({ playerCombatants, enemyFrontline, battleCtx }));
 
@@ -301,11 +318,15 @@ export async function runTeamBattle(
 
   removeDefeatedOwnerLord();
   await emitLogs(collectDefeatedLogs());
+  await emitLogs(finishUnusedResonance(battleCtx));
   const playerAlive = livingPlayerUnits().length;
   const enemyAlive = getLiving(enemyFrontline).length + getLiving(enemySummons).length + enemyReserve.length;
+  if (battleCtx.isSimUniverse && enemyAlive > 0 && actionIdx >= MAX_ACTIONS) {
+    await emitLogs(t('battle.timeout'));
+  }
   const winner = playerAlive > 0 && enemyAlive === 0
     ? 'player'
-    : playerAlive === 0
+    : playerAlive === 0 || battleCtx.isSimUniverse
       ? 'enemy'
       : livingPlayerUnits().reduce((sum, unit) => sum + unit.currentHp, 0)
         >= getLiving(enemyFrontline).reduce((sum, unit) => sum + unit.currentHp, 0)

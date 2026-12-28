@@ -20,47 +20,47 @@ function isSameCombatant(a: Combatant | null, b: Combatant | null): boolean {
 export function runFollowUpChain(ctx: FollowUpContext, actor: Combatant, target: Combatant | null, _skillId: string, skillResult: SkillResult | null): string[] {
   const logs: string[] = [];
   if (ctx.skipFollowUp || actor._skipFollowUpChain) return logs;
-  if (!skillResult || (skillResult.damage || 0) <= 0) return logs;
+  if (!skillResult || (!skillResult.didAttack && (skillResult.damage || 0) <= 0)) return logs;
   if (!actor.isPlayer) return logs;
 
   const allies = [...(ctx.playerCombatants || []), ...(ctx.playerSummons || [])];
-  const enemies = ctx.enemyFrontline || [];
+  const enemies = [...(ctx.enemyFrontline || []), ...(ctx.enemySummons || ctx.battleCtx?._enemySummons || [])];
+  const blessings = ctx.battleCtx?.suBlessingEffects;
+  let remaining = ctx.battleCtx?.isSimUniverse ? 1 + Math.floor(blessings?.followUpExtraCount || 0) : Infinity;
 
   const pickEnemy = () => {
-    if (target && target.currentHp > 0 && !target.isPlayer) return target;
-    return enemies.find(e => e.currentHp > 0 && !e.isPlayer);
+    if (target && target.currentHp > 0 && !target.isPlayer && !target.untargetable) return target;
+    return enemies.find(e => e.currentHp > 0 && !e.isPlayer && !e.untargetable);
   };
+
+  const addFollowUp = (unit: Combatant, label: string) => {
+    if (remaining <= 0 || unit.currentHp <= 0) return;
+    const followUpTarget = pickEnemy();
+    if (!followUpTarget) return;
+    remaining--;
+    unit._skipFollowUpChain = true;
+    try {
+      const result = executeSkill(unit, followUpTarget, 'basic_attack', ctx.battleCtx ?? null, { followUp: true });
+      if (ctx.battleCtx?.events) {
+        const event = ctx.battleCtx.events.emit(BATTLE_EVENT_TYPES.FOLLOW_UP, { ally: unit.name, target: followUpTarget.name });
+        if (event) logs.push(event);
+      }
+      logs.push(t(label, { name: unit.name }), ...result.logs);
+    } finally { unit._skipFollowUpChain = false; }
+  };
+
+  if (blessings?.extraAtkChance && Math.random() < blessings.extraAtkChance) addFollowUp(actor, 'su.effect.extraAttack');
+  if (actor.isSummon && blessings?.summonFollowUpChance && Math.random() < blessings.summonFollowUpChance) addFollowUp(actor, 'su.effect.extraAttack');
 
   for (const ally of allies) {
     if (ally.currentHp <= 0 || isSameCombatant(ally, actor)) continue;
     if (ally.battlePath !== PATH_IDS.hunt) continue;
     if (Math.random() > 0.28) continue;
-    const followUpTarget = pickEnemy();
-    if (!followUpTarget) continue;
-    ally._skipFollowUpChain = true;
-    const { logs: fl } = executeSkill(ally, followUpTarget, 'basic_attack', ctx.battleCtx ?? null);
-    ally._skipFollowUpChain = false;
-    if (ctx.battleCtx?.events) {
-      const ev = ctx.battleCtx.events.emit(BATTLE_EVENT_TYPES.FOLLOW_UP, { ally: ally.name, target: followUpTarget.name });
-      if (ev) logs.push(ev);
-    }
-    logs.push(t('battle.fu.hunt', { name: ally.name }));
-    logs.push(...fl);
+    addFollowUp(ally, 'battle.fu.hunt');
   }
 
   if (actor.battlePath === PATH_IDS.destruction && skillResult.hadCrit && Math.random() < 0.22) {
-    const followUpTarget = pickEnemy();
-    if (followUpTarget) {
-      actor._skipFollowUpChain = true;
-      const { logs: fl } = executeSkill(actor, followUpTarget, 'basic_attack', ctx.battleCtx ?? null);
-      actor._skipFollowUpChain = false;
-      if (ctx.battleCtx?.events) {
-        const ev = ctx.battleCtx.events.emit(BATTLE_EVENT_TYPES.FOLLOW_UP, { ally: actor.name, target: followUpTarget.name });
-        if (ev) logs.push(ev);
-      }
-      logs.push(t('battle.fu.dest', { name: actor.name }));
-      logs.push(...fl);
-    }
+    addFollowUp(actor, 'battle.fu.dest');
   }
 
   return logs;

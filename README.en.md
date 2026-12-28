@@ -178,7 +178,7 @@ Memory of Chaos (3-node chains + star rating), Pure Fiction (multi-wave + fictio
 
 ### Simulated Universe
 
-Run-based roguelike mode: choose a path → progress through nodes (battle/elite/event/rest/trade/boss) → collect blessings and curios → defeat boss → settle rewards; 8 paths × 5 blessings × 3 tiers with real combat impact; path resonance and construct upgrades; 20 curios in 5 categories; 6 planar ornament sets; weekly scoring with 6-stage rewards (resets Monday 4:00 AM).
+Run-based roguelike mode: choose a path → progress through nodes (battle/elite/event/rest/trade/boss) → collect blessings and curios → defeat boss → settle rewards; 8 paths with 7 blessings each across normal, rare, and core tiers; unlock Resonance at 5 path blessings and upgrade at 7, with an automatic cast once per battle; 20 curios in 5 categories; 6 planar ornament sets; weekly scoring with 6-stage rewards (resets Monday 4:00 AM).
 
 ### Equipment: Relics / Light Cones / Traces
 

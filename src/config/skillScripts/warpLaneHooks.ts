@@ -5,6 +5,7 @@
 import { applyActionForward } from '../../core/battleActionTimeline.js';
 import { addSp, getSp, getMaxSp } from '../../core/battleResourceContext.js';
 import { t } from '../../i18n/index.js';
+import { grantCombatantShield } from '../../core/battleIncoming.js';
 import type { BattleContext, Combatant, SkillScriptHook } from '../../types/battle.js';
 
 function aliveAllies(attacker: Combatant, battleCtx: BattleContext | null | undefined): Combatant[] {
@@ -122,9 +123,9 @@ export const WARP_LANE_SCRIPT_HOOKS: Record<string, SkillScriptHook> = {
       for (const u of pool) {
         // 盾值：ATK*40% + DEF*90% + 180（HSR 数值梯度）
         const sh = Math.max(1, Math.floor((a?.atk || 0) * 0.40 + (a?.def || 0) * 0.90 + 180));
-        u.shield = (u.shield || 0) + sh;
+        const granted = grantCombatantShield(u, sh);
         u.aventurineResistAura = 3;
-        total += sh;
+        total += granted;
       }
       if (pool.length) logs.push(t('battle.hook.avenShield', { total }));
       return logs;
@@ -144,8 +145,7 @@ export const WARP_LANE_SCRIPT_HOOKS: Record<string, SkillScriptHook> = {
       for (const u of pool) {
         // 终结技叠盾：DEF*50% + 150
         const sh = Math.max(1, Math.floor((a?.def || 0) * 0.50 + 150));
-        u.shield = (u.shield || 0) + sh;
-        total += sh;
+        total += grantCombatantShield(u, sh);
       }
       if (pool.length) logs.push(t('battle.hook.avenFollowShield', { total }));
       return logs;

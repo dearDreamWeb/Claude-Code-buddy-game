@@ -4,6 +4,7 @@
 
 import { SKILLS } from '../config/skills.config.js';
 import { t } from '../i18n/index.js';
+import { grantCombatantShield } from './battleIncoming.js';
 import type { BossPhase, Combatant, SkillDefinition } from '../types/battle.js';
 
 const PHASE_NAME_KEY = new Map([
@@ -107,8 +108,8 @@ export function checkBossPhaseTransition(combatant: Combatant | null | undefined
   }
   if (phase.onEnter?.shieldPct) {
     const shield = Math.max(1, Math.floor(combatant.maxHp * phase.onEnter.shieldPct * (1 + (combatant.specializationBonuses?.shieldPower || 0))));
-    combatant.shield += shield;
-    logs.push(t('battle.boss.phaseShield', { name: combatant.name, n: shield }));
+    const granted = grantCombatantShield(combatant, shield);
+    logs.push(t('battle.boss.phaseShield', { name: combatant.name, n: granted }));
   }
   return logs;
 }
@@ -140,6 +141,6 @@ export function triggerLastStand(combatant: Combatant, logs: string[]): void {
 
   const shieldAmount = Math.max(1, Math.floor(combatant.maxHp * combatant.lastStandRate));
   combatant.lastStandUsed = true;
-  combatant.shield += shieldAmount;
-  logs.push(t('battle.lc.lastStand', { name: combatant.name, n: shieldAmount }));
+  const granted = grantCombatantShield(combatant, shieldAmount);
+  logs.push(t('battle.lc.lastStand', { name: combatant.name, n: granted }));
 }

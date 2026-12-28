@@ -5,7 +5,7 @@
 
 import { migrateElement } from './elementRegistry.js';
 import { applyActionDelay } from './battleActionTimeline.js';
-import { addBleedDot, refreshElementalBurn } from './battleDotSystem.js';
+import { addBleedDot, refreshElementalBurn, setElementalShock } from './battleDotSystem.js';
 import { BATTLE_EVENT_TYPES } from './battleEventBus.js';
 import { t } from '../i18n/index.js';
 import { getElementLabel } from '../config/elements.config.js';
@@ -84,7 +84,7 @@ export function applyToughnessOnHit(attacker: Combatant, defender: Combatant, sk
     defender.breakJustApplied = true;
     defender.isBroken = true;
     const br = (attacker.breakDmg || 0);
-    const breakDmg = Math.max(1, Math.floor(defender.maxHp * (0.07 + br * 0.12)));
+    const breakDmg = Math.max(1, Math.floor(defender.maxHp * (0.07 + br * 0.12) * (1 + (attacker.suAllDmg || 0)) * (skillEl === 'fire' ? 1 + (attacker.suFireDmg || 0) : 1)));
     const r = applyIncomingDamage(defender, breakDmg);
     logs.push(t('battle.break.core', { name: defender.name, dmg: r.hpDamage }));
     if (battleCtx?.events) {
@@ -117,18 +117,23 @@ function applyBreakEffectByElement(el: CanonicalElement, attacker: Combatant, de
       refreshElementalBurn(defender, attacker, 3, 0.08);
       logs.push(t('battle.break.burnSet', { name: defender.name }));
       break;
-    case 'ice':
+    case 'ice': {
       defender.isStunned = true;
-      defender.stunDuration = Math.max(defender.stunDuration || 0, 1);
+      const extension = attacker.isPlayer ? Math.floor(battleCtx?.suBlessingEffects?.freezeExtend || 0) : 0;
+      defender.stunDuration = Math.max(defender.stunDuration || 0, 1 + extension);
+      if (attacker.isPlayer && attacker.suShatterDmg) {
+        defender.suFrozenSourceAtk = attacker.atk * (1 + (attacker.suAllDmg || 0));
+        defender.suShatterDmg = attacker.suShatterDmg;
+      }
       logs.push(t('battle.break.freeze', { name: defender.name }));
       if (battleCtx?.events) {
         const z = battleCtx.events.emit(BATTLE_EVENT_TYPES.FREEZE, { target: defender.name });
         if (z) logs.push(z);
       }
       break;
+    }
     case 'thunder':
-      defender.elementalStatuses = defender.elementalStatuses || {};
-      defender.elementalStatuses.shocked = Math.max(defender.elementalStatuses.shocked || 0, 2);
+      setElementalShock(defender, attacker);
       logs.push(t('battle.break.shock', { name: defender.name }));
       break;
     case 'wind':

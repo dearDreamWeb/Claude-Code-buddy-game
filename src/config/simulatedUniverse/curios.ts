@@ -103,7 +103,7 @@ export const CURIOS: SuCurio[] = [
   // ── 祝福联动类 ──
   {
     id: 'curio_blessing_amp', name: '祝福放大器', category: C.BLESSING,
-    desc: '所有祝福效果 +15%',
+    desc: '所有祝福的数值效果 +15%（整数次数与消耗取整，开关效果不变）',
     effects: { blessingAmp: 0.15 },
   },
   {

@@ -13,7 +13,8 @@ export function computeWarpHitCount(skill: SkillDefinition, battleCtx: BattleCon
 }
 
 export function computeWarpCrit(attacker: Combatant, attackerStats: Pick<Combatant, 'crit'>, battleCtx: BattleContext | null | undefined) {
-  const critDmgUse = attacker.critDmg
+  const temporaryCritDmg = (attacker.buffs || []).filter(buff => buff.stat === 'critDmg' && buff.duration > 0).reduce((sum, buff) => sum + buff.value, 0);
+  const critDmgUse = attacker.critDmg + temporaryCritDmg
     + (attacker.sparkleCritDmgBonus || 0)
     + (battleCtx?.partyCritFromGame?.critDmgFlat || 0);
   let critRateUse = attackerStats.crit;

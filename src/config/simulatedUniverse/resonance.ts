@@ -8,7 +8,7 @@ import { PATH_IDS } from '../paths.config.js';
 /** 回响解锁阈值 */
 export const RESONANCE_UNLOCK_COUNT = 5;
 /** 构音升级阈值 */
-export const RESONANCE_ENHANCE_COUNT = 8;
+export const RESONANCE_ENHANCE_COUNT = 7;
 
 /**
  * 回响定义

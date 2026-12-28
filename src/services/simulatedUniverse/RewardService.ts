@@ -37,7 +37,8 @@ export function calculateNodeReward(nodeType: string, curioEffects: SuEffects = 
   const diff = getDifficulty(opts.difficultyId || DEFAULT_DIFFICULTY_ID);
   const goldBonus = (1 + (curioEffects.goldBonus || 0)) * diff.rewardMult;
   const expBonus = (1 + (curioEffects.expBonus || 0)) * diff.rewardMult;
-  const planarChance = (table.planarChance || 0) + (diff.planarDropBonus || 0);
+  const combatNode = nodeType === 'battle' || nodeType === 'elite' || nodeType === 'boss';
+  const planarChance = combatNode ? (table.planarChance || 0) + (diff.planarDropBonus || 0) : 0;
 
   const gold = table.gold ? Math.floor(randInt(table.gold[0], table.gold[1]) * goldBonus) : 0;
   const exp = table.exp ? Math.floor(randInt(table.exp[0], table.exp[1]) * expBonus) : 0;

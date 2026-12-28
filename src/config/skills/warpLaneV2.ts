@@ -80,7 +80,7 @@ export const WARP_LANE_V2_SKILLS = {
     type: 'ultimate',
     element: 'quantum',
     damageMult: 0.88,
-    effect: { hits: 1, defPenetration: 0.1 },
+    effect: { hits: 1, defPenetration: 0.1, targetShape: 'all' },
     mpCost: 0,
     cooldown: 0,
     unlockRarity: 'mythic',

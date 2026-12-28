@@ -31,7 +31,7 @@ export function generateBlessingChoices(chosenPath: string, ownedIds: readonly s
   const choices = [];
   for (let i = 0; i < 3 && pool.length > 0; i++) {
     const usePathPool = chance(pathRate);
-    let candidate;
+    let candidate: typeof ALL_BLESSINGS[number] | undefined;
     if (usePathPool) {
       const pathPool = pool.filter(b => b.path === chosenPath);
       candidate = pathPool.length > 0 ? pickRandom(pathPool) : pickRandom(pool);
@@ -40,7 +40,11 @@ export function generateBlessingChoices(chosenPath: string, ownedIds: readonly s
     }
     if (!candidate) break;
     // 档位提升
-    if (candidate.tier === BLESSING_TIERS.NORMAL && chance(0.15 + tierUpBonus)) {
+    if (candidate.tier === BLESSING_TIERS.RARE && tierUpBonus > 0 && chance(tierUpBonus)) {
+      const path = candidate.path;
+      const corePool = pool.filter(b => b.tier === BLESSING_TIERS.CORE && b.path === path);
+      if (corePool.length > 0) candidate = pickRandom(corePool) ?? candidate;
+    } else if (candidate.tier === BLESSING_TIERS.NORMAL && chance(0.15 + tierUpBonus)) {
       const path = candidate.path;
       const rarePool = pool.filter(b => b.tier === BLESSING_TIERS.RARE && b.path === path);
       if (rarePool.length > 0) candidate = pickRandom(rarePool) ?? candidate;
